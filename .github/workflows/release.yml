@@ -1,0 +1,107 @@
+name: Test and release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version to publish from main, e.g. v0.0.1'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check version and release intent
+        id: version
+        env:
+          REQUESTED: ${{ inputs.tag }}
+        run: |
+          tag=$(scripts/ci.sh --tag)
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            [[ $GITHUB_REF == refs/heads/main && $REQUESTED == "$tag" ]]
+          elif [[ $GITHUB_REF == refs/tags/* ]]; then
+            [[ $GITHUB_REF_NAME == "$tag" ]]
+          elif [[ $GITHUB_REF != refs/heads/main || $tag != v0.0.1 ||
+                  $(git log -1 --format=%B | sed -n '1p') != 'Publish v0.0.1' ]]; then
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Install verified Godot 4.7.2
+        working-directory: ${{ runner.temp }}
+        env:
+          RELEASE: ${{ steps.version.outputs.tag }}
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable
+          curl -fsSL --retry 4 "${url}_linux.x86_64.zip" -o godot.zip
+          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip' | sha256sum -c -
+          unzip -q godot.zip
+          mv Godot_v4.7.2-stable_linux.x86_64 godot
+          chmod +x godot
+          echo "GODOT=$PWD/godot" >> "$GITHUB_ENV"
+          if [[ -n $RELEASE ]]; then
+            curl -fsSL --retry 4 "${url}_export_templates.tpz" -o templates.tpz
+            echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz' | sha256sum -c -
+            dest="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+            mkdir -p "$dest"
+            unzip -qj templates.tpz 'templates/android_*.apk' 'templates/macos.zip' 'templates/windows_*x86_64*.exe' templates/version.txt -d "$dest"
+            echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+            test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          fi
+
+      - name: Run regression tests and package release builds
+        run: scripts/ci.sh ${{ steps.version.outputs.tag && '--release' || '' }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.version.outputs.tag != ''
+        with:
+          name: packages
+          path: dist/${{ steps.version.outputs.tag }}/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  publish:
+    if: github.event_name != 'pull_request' && needs.test.outputs.tag != ''
+    needs: test
+    concurrency: publish-${{ needs.test.outputs.tag }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: packages
+      - name: Create GitHub Release
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.test.outputs.tag }}
+        run: |
+          sha256sum --check SHA256SUMS
+          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$TAG" <<< "$existing"; then
+            [[ $(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha) == "$GITHUB_SHA" ]]
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "血之召唤 HD $TAG" \
+            --notes 'Windows x86_64 和 macOS 通用版未签名。Android arm64 为临时签名的调试版，不能保证覆盖安装。下载后可用 SHA256SUMS 校验。' \
+            BloodSummonHD-"$TAG"-windows-x86_64.zip BloodSummonHD-"$TAG"-macos-universal.zip \
+            BloodSummonHD-"$TAG"-android-arm64-debug.apk SHA256SUMS
