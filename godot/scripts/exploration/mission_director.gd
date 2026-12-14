@@ -69,6 +69,7 @@ func commit_npc(npc_id: String, option_index: int) -> Dictionary:
 		return destination.merged({"ok": true, "message": "传送。"})
 	var context := {
 		"choice": int(option.get("choice", -1)),
+		"defer_save": npc.has("rescue"),
 		"nested_choice": npc_id in ["npc-s103-00", "npc-s046-03"],
 		"pay": 1 if bool(npc.get("free_payment", false)) else -1,
 		"npc_id": npc_id, "once": once_flag if bool(npc.get("once", false)) else "",
@@ -190,6 +191,8 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 	var currency := 0
 	var destination := {}
 	var dialogue: Array[String] = []
+	var pages: Array[Dictionary] = []
+	var focus := Vector2i(-1, -1)
 	var requirement_deltas := {}
 	var ignored_victory_items: Array[int] = [37, 38]
 	for raw in commands:
@@ -200,12 +203,27 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 		match str(cmd.get("op", "")):
 			"halt":
 				break
+			"pcenter":
+				focus = Vector2i(int(args[0]), int(args[1]))
+			"scenter":
+				focus = Vector2i(-1, -1)
 			"say":
 				if args.size() >= 3 and not str(args[2]).is_valid_int():
-					dialogue.append(str(args[2]))
+					# The second argument identifies the portrait, even for an
+					# off-screen speaker (-1). Do not use the world sprite id.
+					var actor := str(HEROES.get(int(args[1]), ""))
+					var speaker := str(DataDB.characters.get(actor, {}).get("name", "小精灵"))
+					var text := str(args[2]).trim_prefix("(%s：)" % speaker)
+					pages.append({"speaker": speaker, "portrait": actor, "text": text, "focus": focus})
+					dialogue.append(text)
 			"info":
 				if args.size() > 0 and (str(args[0]).contains("获得") or str(args[0]).begins_with("找到")):
-					dialogue.append(str(args[0]))
+					var notice := str(args[0]).replace("(", "").replace(")", "")
+					dialogue.append(notice)
+					if not pages.is_empty() and pages.back().get("speaker") == "":
+						pages.back()["text"] += "\n" + notice
+					else:
+						pages.append({"speaker": "", "text": notice})
 			"item":
 				if args.size() != 2:
 					return _failure("道具配置无效。")
@@ -238,8 +256,13 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 				if not GameState.party.has(hero) and hero != recruit:
 					return _failure("学习该技能的角色不在队伍中。")
 				if GameState.party.has(hero) and GameState.has_service_skill(hero, skill):
+					if source_ref == "entry":
+						continue # Legacy skill ownership must not block the rest of a story event.
 					return _failure("该技能已经学会，或已有更高阶。")
 				learned.append({"hero": hero, "skill": skill})
+				if source_ref == "entry":
+					pages.append({"speaker": "", "text": "%s学会了%s。" % [
+						DataDB.characters[hero]["name"], DataDB.skills[skill]["name"]]})
 			"aplayer":
 				if args.size() > 0:
 					recruit = str(HEROES.get(int(args[0]), ""))
@@ -286,8 +309,11 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 	if not once.is_empty():
 		GameState.flags[once] = true
 	GameState.state_changed.emit()
-	GameState.save_game()
-	var result := {"ok": true, "message": "\n".join(dialogue), "rested": heal}
+	# A rescue transfers the party after the last line. Persist only on arrival
+	# so closing the game mid-conversation cannot strand a committed rescue.
+	if not context.get("defer_save", false):
+		GameState.save_game()
+	var result := {"ok": true, "message": "\n".join(dialogue), "pages": pages, "rested": heal}
 	result.merge(destination)
 	return result
 

@@ -192,7 +192,8 @@ func _process(delta: float) -> void:
 	if not held.is_empty() and _can_accept_world_input():
 		_try_step(held, true)
 	if _player != null and _camera != null:
-		_camera.position = _player.position
+		var focus: Vector2i = _hud.dialogue_focus
+		_camera.position = _tile_center(focus) if focus.x >= 0 else _player.position
 	if _moving and _player_sprite != null:
 		_walk_clock += delta
 		# Natural JRPG stride: alternate left-step (col 0) and right-step (col 2) per tile, returning to neutral (col 1) at landing
@@ -235,7 +236,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			or event.is_action_pressed("interact")
 			or event.is_action_pressed("confirm")
 		):
-			_hud.close_message(true)
+			if event.is_action_pressed("cancel"):
+				_hud.close_message()
+			else:
+				_hud.advance_message()
 			get_viewport().set_input_as_handled()
 		return
 	if _overlay_open:
@@ -252,7 +256,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_menu()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("map"):
+	if event.is_action_pressed("map") or event.is_action_pressed("confirm"):
 		_open_map()
 		get_viewport().set_input_as_handled()
 		return
@@ -988,9 +992,8 @@ func _notify_mission_enter_room(room_id: String) -> void:
 	var director := _mission_director()
 	if director != null and director.has_method("on_enter_room"):
 		var result: Dictionary = director.call("on_enter_room", room_id)
-		var message := str(result.get("message", ""))
-		if bool(result.get("ok", false)) and not message.is_empty():
-			_hud.show_message(DataDB.room_display_name(room_id), message, "gold")
+		if result.get("ok", false) and not result.get("pages", []).is_empty():
+			_hud.show_dialogue(result["pages"])
 
 
 func _open_map() -> void:
@@ -1080,6 +1083,22 @@ func _on_shop_purchase(message: String) -> void:
 		_hud.show_toast(message, "leaf", 1.8)
 
 
+func _begin_rescue(npc: Dictionary) -> void:
+	var result := MissionDirector.commit_npc(npc["id"], 0)
+	if not result.get("ok", false):
+		_hud.show_toast(str(result["message"]), "rose")
+		return
+	_transitioning = true
+	_refresh_control_state()
+	_hud.show_message(DataDB.room_display_name(current_room_id), "铁门已打开。")
+	await _hud.message_closed
+	await _room_renderer.open_door(npc["rescue"]["flag"])
+	_hud.show_dialogue(result["pages"])
+	await _hud.message_closed
+	GameState.recruit_hero(npc["rescue"]["hero"])
+	_teleport_original_service(result)
+
+
 func _teleport_original_service(result: Dictionary) -> void:
 	var room_id := str(result.get("destination_room", ""))
 	var destination := DataDB.room(room_id)
@@ -1130,12 +1149,12 @@ func _on_game_state_changed() -> void:
 
 
 func _on_mission_started(_mission_id: String, _text: String) -> void:
-	_hud.show_toast("新任务开启", "gold", 2.6)
+	_hud.call_deferred("show_toast", "新任务开启", "gold", 2.6)
 
 
 func _on_key_item_received(item_id: String) -> void:
 	var item: Dictionary = DataDB.items.get(item_id, {})
-	_hud.show_toast("获得关键道具：%s" % str(item.get("name", item_id)), "gold", 2.8)
+	_hud.call_deferred("show_toast", "获得关键道具：%s" % str(item.get("name", item_id)), "gold", 2.8)
 
 
 func _can_accept_world_input() -> bool:

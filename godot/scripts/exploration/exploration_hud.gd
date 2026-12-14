@@ -26,6 +26,11 @@ var _message_card: PanelContainer
 var _message_title: Label
 var _message_body: RichTextLabel
 var _message_close: Button
+var _message_portrait: TextureRect
+var _portrait_on_right := false
+var _message_scroll: ScrollContainer
+var _pages: Array = []
+var dialogue_focus := Vector2i(-1, -1)
 var _flash_rect: ColorRect
 var _vignette_rect: TextureRect
 var _heal_light: TextureRect
@@ -75,10 +80,9 @@ func show_room_banner(room: Dictionary) -> void:
 func show_toast(message: String, tone: String = "gold", duration: float = 2.4) -> void:
 	if message.is_empty():
 		return
-	if _toast_showing:
+	if _toast_queue.is_empty() or _toast_queue.back()["message"] != message:
 		_toast_queue.append({"message": message, "tone": tone, "duration": duration})
-		return
-	_show_toast_now(message, tone, duration)
+	_drain_toasts()
 
 
 func _show_toast_now(message: String, tone: String, duration: float) -> void:
@@ -97,6 +101,8 @@ func _show_toast_now(message: String, tone: String, duration: float) -> void:
 
 func set_controls_enabled(value: bool) -> void:
 	_controls_enabled = value
+	if value:
+		_drain_toasts()
 	if _menu_button != null:
 		_menu_button.disabled = not value
 		_menu_button.modulate = Color(1, 1, 1, 1) if value else Color(1, 1, 1, 0.55)
@@ -107,6 +113,8 @@ func set_controls_enabled(value: bool) -> void:
 func set_world_hud_visible(value: bool) -> void:
 	if _root != null:
 		_root.visible = value
+		if value:
+			_drain_toasts()
 	if not value:
 		set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
 
@@ -128,8 +136,45 @@ func hide_room_banner() -> void:
 	_hide_banner()
 
 
+func show_dialogue(pages: Array) -> void:
+	_pages = pages.duplicate()
+	advance_message()
+
+
+func advance_message() -> void:
+	if _pages.is_empty():
+		close_message()
+		return
+	var page: Dictionary = _pages.pop_front()
+	var actor := str(page.get("portrait", ""))
+	_message_portrait.texture = null if actor.is_empty() else load("res://assets/characters/%s/portrait.png" % actor)
+	_message_portrait.visible = _message_portrait.texture != null
+	dialogue_focus = page.get("focus", Vector2i(-1, -1))
+	_portrait_on_right = actor == "kong"
+	if dialogue_focus.x >= 0:
+		# Keep the highlighted doorway visible when the camera reaches a room edge.
+		_portrait_on_right = dialogue_focus.x * 2 < int(DataDB.room(GameState.current_room)["width"])
+	_message_portrait.flip_h = not _portrait_on_right
+	_layout_portrait()
+	_present_message(str(page.get("speaker", "")), str(page["text"]), "gold")
+
+
 func show_message(title_value: String, body_value: String, tone: String = "gold") -> void:
+	_pages.clear()
+	_message_portrait.hide()
+	dialogue_focus = Vector2i(-1, -1)
+	_present_message(title_value, body_value, tone)
+
+
+func _present_message(title_value: String, body_value: String, tone: String) -> void:
 	hide_room_banner()
+	_message_title.visible = not title_value.is_empty()
+	_message_scroll.scroll_vertical = 0
+	_message_close.text = "继续" if not _pages.is_empty() else "关闭"
+	if _pages.is_empty():
+		UIStyle.apply_button_icon(_message_close, "close", 18)
+	else:
+		_message_close.icon = null
 	_message_title.text = title_value
 	_message_body.text = body_value
 	_message_card.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(
@@ -139,6 +184,8 @@ func show_message(title_value: String, body_value: String, tone: String = "gold"
 	))
 	_message_dim.visible = true
 	_message_card.visible = true
+	if _message_open:
+		return
 	_message_card.modulate = Color(1, 1, 1, 0)
 	_message_open = true
 	set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
@@ -151,10 +198,15 @@ func close_message(emit_signal: bool = true) -> void:
 	if not _message_open:
 		return
 	_message_open = false
+	_pages.clear()
+	dialogue_focus = Vector2i(-1, -1)
+	_message_portrait.hide()
+	_message_portrait.texture = null
 	_message_dim.visible = false
 	_message_card.visible = false
 	if emit_signal:
 		message_closed.emit()
+	_drain_toasts()
 
 
 func is_message_open() -> bool:
@@ -411,6 +463,14 @@ func _build_overlay_layer() -> void:
 	_message_dim.gui_input.connect(_on_message_dim_input)
 	overlay_host.add_child(_message_dim)
 
+	_message_portrait = TextureRect.new()
+	_message_portrait.name = "SpeakerPortrait"
+	_message_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_message_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_message_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_message_portrait.hide()
+	overlay_host.add_child(_message_portrait)
+
 	_message_card = PanelContainer.new()
 	_message_card.name = "MessageCard"
 	_message_card.anchor_left = 0.5
@@ -432,6 +492,7 @@ func _build_overlay_layer() -> void:
 	var rule := HSeparator.new()
 	content.add_child(rule)
 	var body_scroll := ScrollContainer.new()
+	_message_scroll = body_scroll
 	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body_scroll.clip_contents = true
@@ -545,19 +606,28 @@ func _apply_responsive_layout() -> void:
 		_place_control(_banner_panel, Rect2((design.x - 280.0) * 0.5, 150.0, 280.0, 40.0))
 		_place_control(_toast_panel, Rect2((design.x - 400.0) * 0.5, 278.0, 400.0, 46.0))
 		var message_width := minf(700.0, design.x - 24.0)
-		_place_control(_message_card, Rect2((design.x - message_width) * 0.5, design.y - 292.0, message_width, 280.0))
+		var message_height := minf(224.0, design.y - 100.0)
+		_place_control(_message_card, Rect2((design.x - message_width) * 0.5, design.y - message_height - 12.0, message_width, message_height))
 	else:
 		_place_control(_menu_button, Rect2(design.x - 144.0, design.y - 64.0, 126.0, 46.0))
 		_place_control(_banner_panel, Rect2((design.x - 420.0) * 0.5, 86.0, 420.0, 58.0))
 		_place_control(_toast_panel, Rect2((design.x - 520.0) * 0.5, 250.0, 520.0, 50.0))
-		_place_control(_message_card, Rect2((design.x - 820.0) * 0.5, design.y - 300.0, 820.0, 280.0))
+		_place_control(_message_card, Rect2((design.x - 820.0) * 0.5, design.y - 246.0, 820.0, 226.0))
 
+	_layout_portrait()
 	_banner_panel.pivot_offset = _banner_panel.size * 0.5
 	_room_label.add_theme_font_size_override("font_size", 16 if compact else 18)
 	_banner_area_label.add_theme_font_size_override("font_size", 13)
 	_banner_room_label.add_theme_font_size_override("font_size", 19 if compact else 24)
 	_banner_subtitle_label.add_theme_font_size_override("font_size", 15)
 	_banner_area_label.visible = false
+
+func _layout_portrait() -> void:
+	var box := _message_card.get_rect()
+	var dim := clampf(box.position.y + 12.0, 32.0, 286.0)
+	var x := box.end.x - dim - 18.0 if _portrait_on_right else box.position.x + 18.0
+	_place_control(_message_portrait, Rect2(x, box.position.y - dim + 12.0, dim, dim))
+
 
 func _place_control(control: Control, rect: Rect2) -> void:
 	if control == null:
@@ -615,16 +685,18 @@ func _on_menu_pressed() -> void:
 
 
 func _on_message_close_pressed() -> void:
-	close_message(true)
+	advance_message()
 
 
 func _on_message_dim_input(event: InputEvent) -> void:
 	if not _message_open:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		close_message(true)
+		_message_dim.accept_event()
+		advance_message()
 	elif event is InputEventScreenTouch and event.pressed and event.index == 0:
-		close_message(true)
+		_message_dim.accept_event()
+		advance_message()
 
 
 func _hide_banner() -> void:
@@ -634,6 +706,12 @@ func _hide_banner() -> void:
 func _hide_toast() -> void:
 	_toast_panel.visible = false
 	_toast_showing = false
+	_drain_toasts()
+
+
+func _drain_toasts() -> void:
+	if _toast_showing or _message_open or not _controls_enabled or not _root.visible:
+		return
 	if not _toast_queue.is_empty():
 		var next: Dictionary = _toast_queue.pop_front()
 		_show_toast_now(str(next["message"]), str(next["tone"]), float(next["duration"]))

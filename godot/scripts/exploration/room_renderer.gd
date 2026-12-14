@@ -8,7 +8,9 @@ const EXPLORATION_HUD = preload("res://scripts/exploration/exploration_hud.gd")
 # multiplicative tint on the green sheet darkens the wings and muddies skin.
 const GUIDE_SHADES := [0x141f55, 0xa76bfe, 0xd4c6ff, 0x1f29d7, 0x868ef5, 0x647ccb]
 const HEALER_SHADES := [0x0b2a1a, 0x77dca5, 0xc7f1ed, 0x29a270, 0x85dbb7, 0x5eaa7f]
+const MAGIC_FAIRY := 21
 const FAIRY_PALETTES := {
+	MAGIC_FAIRY: [0x32175d, 0xbc6cff, 0xffecff, 0x8a28df, 0xe5adff, 0xb668fa],
 	17: [0x162053, 0x2468ff, 0xb6f9ff, 0x214bde, 0x98dbff, 0x3e98ff],
 	18: [0x083124, 0x35df86, 0xcaffdf, 0x159454, 0x8affa7, 0x48c984],
 	19: [0x562116, 0xff8c18, 0xffefae, 0xde5f0d, 0xffce57, 0xffaa26],
@@ -250,6 +252,12 @@ func _rebuild_markers() -> void:
 				var active := DataDB.npc_active(exp.current_room_id, interactable)
 				# An active map overlay supersedes even the hidden chest alias
 				# generated for scene 46. Its bare tabletop remains after pickup.
+				var npc := DataDB.original_npc(interactable["id"])
+				if active and npc.has("rescue"):
+					var captive: Dictionary = npc["rescue"]
+					_add_door(interactable, captive)
+					_add_actor(exp._tile_from_array(captive["tile"], Vector2i.ZERO), captive["hero"])
+					continue
 				if active and interactable.has("book_tile"):
 					type_value = "book"
 				elif interactable.has("chest") and (active or DataDB.chest_opened(interactable)):
@@ -359,8 +367,25 @@ func _add_fairy(root: Node2D, art: int, phase: float) -> void:
 	})
 
 
+func _add_actor(tile: Vector2i, hero: String) -> void:
+	var entry: Dictionary = exp._walk_entry_for_character(hero)
+	var sprite := Sprite2D.new()
+	sprite.name = hero
+	sprite.texture = load(entry["path"])
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.hframes = int(entry["columns"])
+	sprite.vframes = int(entry["rows"])
+	sprite.frame = entry["row_order"].find("down") * sprite.hframes + 1
+	sprite.position = exp._tile_center(tile)
+	sprite.offset.y = (float(exp.tile_size) - float(entry["frame_height"])) * 0.5
+	exp._marker_layer.add_child(sprite)
+
+
 func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase: float) -> void:
 	var art := int(data.get("visual_art", data.get("art", 0)))
+	if type_value == "npc" and MissionDirector.HEROES.has(art):
+		_add_actor(tile, MissionDirector.HEROES[art])
+		return
 	if type_value == "npc" and art in [30, 42]:
 		return # Invisible scenery hotspots have no world sprite.
 	var prop_root := Node2D.new()
@@ -374,6 +399,8 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 			book.scale = Vector2(4, 4)
 			prop_root.add_child(book)
 		"npc":
+			if art == 20 and data.get("service") == "magic":
+				art = MAGIC_FAIRY
 			if FAIRY_PALETTES.has(art):
 				_add_fairy(prop_root, art, phase)
 			else:

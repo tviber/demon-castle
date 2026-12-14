@@ -232,11 +232,6 @@
       "encounters": [],
       "onEnter": "intro-gate",
       "onEnterFlag": "introGate",
-      "world_map": {
-        "x": 16,
-        "y": 65,
-        "floor": 0
-      },
       "legacy_exits": [
         {
           "room": "gate-bailey",
@@ -618,11 +613,6 @@
       "bg": "/assets/backdrops/bg-gate.webp",
       "description": "破碎的圣徒雕像环绕着外庭。雨水在石缝间汇聚成细流，门洞深处有什么东西正拖着铁剑靠近。",
       "encounters": [],
-      "world_map": {
-        "x": 40,
-        "y": 52,
-        "floor": 0
-      },
       "legacy_exits": [
         {
           "room": "gate-approach",
@@ -992,7 +982,6 @@
       "bg": null,
       "description": "白色墓碑与旧礼拜堂散落在月色下，安静却并不空无一人。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 20,
         "y": 2,
@@ -1347,11 +1336,6 @@
         "orig-map-4-a",
         "orig-map-4-b"
       ],
-      "world_map": {
-        "x": 76,
-        "y": 42,
-        "floor": 0
-      },
       "legacy_exits": [
         {
           "room": "throne-antechamber",
@@ -1821,7 +1805,6 @@
         "orig-map-5-a",
         "orig-map-5-b"
       ],
-      "world_map": null,
       "map": {
         "x": 23,
         "y": 11,
@@ -2217,7 +2200,6 @@
         "orig-map-6-a",
         "orig-map-6-b"
       ],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 18,
@@ -3147,11 +3129,6 @@
         "orig-map-7-a",
         "orig-map-7-b"
       ],
-      "world_map": {
-        "x": 68,
-        "y": 35,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "gate-bailey",
@@ -4215,11 +4192,6 @@
         "orig-map-8-a",
         "orig-map-8-b"
       ],
-      "world_map": {
-        "x": 37,
-        "y": 38,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "clock-stairs",
@@ -4808,11 +4780,6 @@
         "orig-map-9-a",
         "orig-map-9-b"
       ],
-      "world_map": {
-        "x": 18,
-        "y": 18,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "gate-hall",
@@ -5751,11 +5718,6 @@
         "orig-map-10-a",
         "orig-map-10-b"
       ],
-      "world_map": {
-        "x": 58,
-        "y": 27,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "clock-gears",
@@ -6582,11 +6544,6 @@
         "orig-map-11-a",
         "orig-map-11-b"
       ],
-      "world_map": {
-        "x": 44,
-        "y": 62,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "clock-bell",
@@ -6998,11 +6955,6 @@
         "orig-map-12-a",
         "orig-map-12-b"
       ],
-      "world_map": {
-        "x": 72,
-        "y": 74,
-        "floor": -1
-      },
       "legacy_exits": [
         {
           "room": "clock-bridge",
@@ -7279,11 +7231,6 @@
       "bg": "/assets/backdrops/bg-catacomb.webp",
       "description": "石阶被地下水淹去一半。墙上的烛火没有温度，蓝色的倒影在每一步之间轻轻摇晃。",
       "encounters": [],
-      "world_map": {
-        "x": 16,
-        "y": 18,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "catacomb-cistern",
@@ -7631,11 +7578,6 @@
         }
       },
       "encounters": [],
-      "world_map": {
-        "x": 38,
-        "y": 30,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "catacomb-stairs",
@@ -7921,11 +7863,6 @@
         }
       },
       "encounters": [],
-      "world_map": {
-        "x": 58,
-        "y": 20,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "catacomb-cistern",
@@ -8506,11 +8443,6 @@
         "orig-map-16-a",
         "orig-map-16-b"
       ],
-      "world_map": {
-        "x": 82,
-        "y": 14,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "catacomb-ossuary",
@@ -8782,11 +8714,6 @@
         }
       },
       "encounters": [],
-      "world_map": {
-        "x": 52,
-        "y": 55,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "catacomb-ossuary",
@@ -9150,7 +9077,6 @@
       "bg": null,
       "description": "被血月照亮的巨大城堡，石廊、沙龙与藏书塔层层相叠。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 9,
@@ -9390,11 +9316,6 @@
       "bg": "/assets/backdrops/bg-catacomb.webp",
       "description": "堂内的冰已经融化，只剩下湿漉漉的石阶与空荡的祭坛。芭芭拉已经不在这里，但冰水还留着她的祷词回声。",
       "encounters": [],
-      "world_map": {
-        "x": 76,
-        "y": 68,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "catacomb-chapel",
@@ -9758,7 +9679,6 @@
         "orig-map-20-a",
         "orig-map-20-b"
       ],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 3,
@@ -10153,7 +10073,6 @@
         "orig-map-21-a",
         "orig-map-21-b"
       ],
-      "world_map": null,
       "map": {
         "x": 4,
         "y": 13,
@@ -10547,11 +10466,6 @@
       "bg": "/assets/backdrops/bg-gallery.webp",
       "description": "金色门框后是一条长得不合常理的走廊。最先映入眼帘的镜子干净极了，却映不出站在它面前的人。",
       "encounters": [],
-      "world_map": {
-        "x": 13,
-        "y": 22,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "gate-hall",
@@ -10958,11 +10872,6 @@
         }
       },
       "encounters": [],
-      "world_map": {
-        "x": 38,
-        "y": 30,
-        "floor": 1
-      },
       "legacy_exits": [
         {
           "room": "gallery-approach",
@@ -11486,11 +11395,6 @@
         "orig-map-24-a",
         "orig-map-24-b"
       ],
-      "world_map": {
-        "x": 61,
-        "y": 36,
-        "floor": 2
-      },
       "legacy_exits": [
         {
           "room": "gallery-mirror-hall",
@@ -11903,11 +11807,6 @@
         }
       },
       "encounters": [],
-      "world_map": {
-        "x": 82,
-        "y": 54,
-        "floor": 2
-      },
       "legacy_exits": [
         {
           "room": "gallery-rest",
@@ -12199,11 +12098,6 @@
       "bg": "/assets/backdrops/bg-gallery.webp",
       "description": "镜面已经黯淡，威廉留下的黑刺碎成满地紫晶。最深处那面完好的镜子，映出的却是一口地下石棺。",
       "encounters": [],
-      "world_map": {
-        "x": 91,
-        "y": 77,
-        "floor": 2
-      },
       "legacy_exits": [
         {
           "room": "gallery-portrait-hall",
@@ -12576,11 +12470,6 @@
         "orig-map-27-a",
         "orig-map-27-b"
       ],
-      "world_map": {
-        "x": 16,
-        "y": 70,
-        "floor": -1
-      },
       "legacy_exits": [
         {
           "room": "gallery-sanctum",
@@ -13150,11 +13039,6 @@
         "orig-map-28-a",
         "orig-map-28-b"
       ],
-      "world_map": {
-        "x": 35,
-        "y": 53,
-        "floor": -2
-      },
       "legacy_exits": [
         {
           "room": "library-atrium",
@@ -13519,11 +13403,6 @@
         "orig-map-29-a",
         "orig-map-29-b"
       ],
-      "world_map": {
-        "x": 22,
-        "y": 28,
-        "floor": -3
-      },
       "legacy_exits": [
         {
           "room": "library-stacks",
@@ -13971,11 +13850,6 @@
         "orig-map-30-a",
         "orig-map-30-b"
       ],
-      "world_map": {
-        "x": 58,
-        "y": 36,
-        "floor": -3
-      },
       "legacy_exits": [
         {
           "room": "library-atrium",
@@ -14401,11 +14275,6 @@
         "orig-map-31-a",
         "orig-map-31-b"
       ],
-      "world_map": {
-        "x": 78,
-        "y": 18,
-        "floor": -4
-      },
       "legacy_exits": [
         {
           "room": "library-atrium",
@@ -15089,7 +14958,6 @@
         "orig-map-32-a",
         "orig-map-32-b"
       ],
-      "world_map": null,
       "map": {
         "x": 8,
         "y": 5,
@@ -15855,7 +15723,6 @@
         "orig-map-33-a",
         "orig-map-33-b"
       ],
-      "world_map": null,
       "map": {
         "x": 15,
         "y": 4,
@@ -16568,7 +16435,6 @@
         "orig-map-34-a",
         "orig-map-34-b"
       ],
-      "world_map": null,
       "map": {
         "x": 15,
         "y": 18,
@@ -17064,7 +16930,6 @@
         "orig-map-35-a",
         "orig-map-35-b"
       ],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 2,
@@ -17660,7 +17525,6 @@
         "orig-map-36-a",
         "orig-map-36-b"
       ],
-      "world_map": null,
       "map": {
         "x": 6,
         "y": 12,
@@ -18051,7 +17915,6 @@
         "orig-map-37-a",
         "orig-map-37-b"
       ],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 8,
@@ -18427,7 +18290,6 @@
         "orig-map-38-a",
         "orig-map-38-b"
       ],
-      "world_map": null,
       "map": {
         "x": 6,
         "y": 12,
@@ -18700,7 +18562,6 @@
       "bg": null,
       "description": "彩窗与圣光仍然眷顾的石造圣所，是旅人少有的喘息之地。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 8,
         "y": 12,
@@ -19241,7 +19102,6 @@
         "orig-map-40-a",
         "orig-map-40-b"
       ],
-      "world_map": null,
       "map": {
         "x": 13,
         "y": 15,
@@ -19673,7 +19533,6 @@
         "orig-map-41-a",
         "orig-map-41-b"
       ],
-      "world_map": null,
       "map": {
         "x": 10,
         "y": 4,
@@ -20985,7 +20844,6 @@
         "orig-map-42-a",
         "orig-map-42-b"
       ],
-      "world_map": null,
       "map": {
         "x": 15,
         "y": 15,
@@ -21442,7 +21300,6 @@
         "orig-map-43-a",
         "orig-map-43-b"
       ],
-      "world_map": null,
       "map": {
         "x": 7,
         "y": 5,
@@ -21939,7 +21796,6 @@
         "orig-map-44-a",
         "orig-map-44-b"
       ],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 4,
@@ -22199,7 +22055,6 @@
       "bg": null,
       "description": "被血月照亮的巨大城堡，石廊、沙龙与藏书塔层层相叠。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 5,
@@ -22478,7 +22333,6 @@
       "bg": null,
       "description": "被血月照亮的巨大城堡，石廊、沙龙与藏书塔层层相叠。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 12,
         "y": 7,
@@ -22772,7 +22626,6 @@
       "bg": null,
       "description": "被血月照亮的巨大城堡，石廊、沙龙与藏书塔层层相叠。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 12,
         "y": 5,
@@ -23022,7 +22875,6 @@
       "bg": null,
       "description": "被血月照亮的巨大城堡，石廊、沙龙与藏书塔层层相叠。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 6,
         "y": 10,
@@ -23259,7 +23111,6 @@
       "bg": null,
       "description": "被血月照亮的巨大城堡，石廊、沙龙与藏书塔层层相叠。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 7,
         "y": 10,
@@ -23811,7 +23662,6 @@
         }
       },
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 10,
         "y": 4,
@@ -24689,7 +24539,6 @@
       "bg": null,
       "description": "被血月照亮的巨大城堡，石廊、沙龙与藏书塔层层相叠。",
       "encounters": [],
-      "world_map": null,
       "map": {
         "x": 16,
         "y": 6,
@@ -25199,7 +25048,6 @@
         "orig-map-52-a",
         "orig-map-52-b"
       ],
-      "world_map": null,
       "map": {
         "x": 2,
         "y": 12,
@@ -25656,7 +25504,6 @@
         "orig-map-53-a",
         "orig-map-53-b"
       ],
-      "world_map": null,
       "map": {
         "x": 13,
         "y": 13,
@@ -26058,7 +25905,6 @@
         "orig-map-54-a",
         "orig-map-54-b"
       ],
-      "world_map": null,
       "map": {
         "x": 15,
         "y": 14,
@@ -26349,7 +26195,6 @@
         "orig-map-55-a",
         "orig-map-55-b"
       ],
-      "world_map": null,
       "map": {
         "x": 12,
         "y": 12,
@@ -27975,11 +27820,6 @@
         "orig-map-60-a",
         "orig-map-60-b"
       ],
-      "world_map": {
-        "x": 22,
-        "y": 62,
-        "floor": 6
-      },
       "legacy_exits": [
         {
           "room": "library-seal",
@@ -29441,7 +29281,6 @@
         "orig-map-61-a",
         "orig-map-61-b"
       ],
-      "world_map": null,
       "map": {
         "x": 9,
         "y": 6,
@@ -30987,7 +30826,6 @@
         "orig-map-62-a",
         "orig-map-62-b"
       ],
-      "world_map": null,
       "map": {
         "x": 9,
         "y": 7,
@@ -31444,7 +31282,6 @@
         "orig-map-63-a",
         "orig-map-63-b"
       ],
-      "world_map": null,
       "map": {
         "x": 9,
         "y": 3,
@@ -31753,7 +31590,6 @@
         "orig-map-64-a",
         "orig-map-64-b"
       ],
-      "world_map": null,
       "map": {
         "x": 9,
         "y": 3,
@@ -32181,7 +32017,6 @@
         "orig-map-65-a",
         "orig-map-65-b"
       ],
-      "world_map": null,
       "map": {
         "x": 16,
         "y": 10,
@@ -32630,7 +32465,6 @@
         "orig-map-66-a",
         "orig-map-66-b"
       ],
-      "world_map": null,
       "map": {
         "x": 13,
         "y": 16,
@@ -33053,7 +32887,6 @@
         "orig-map-70-a",
         "orig-map-70-b"
       ],
-      "world_map": null,
       "map": {
         "x": 9,
         "y": 5,
@@ -33439,7 +33272,6 @@
         "orig-map-71-a",
         "orig-map-71-b"
       ],
-      "world_map": null,
       "map": {
         "x": 13,
         "y": 4,
@@ -34376,7 +34208,6 @@
         "orig-map-72-a",
         "orig-map-72-b"
       ],
-      "world_map": null,
       "map": {
         "x": 12,
         "y": 5,
@@ -34793,7 +34624,6 @@
         "orig-map-73-a",
         "orig-map-73-b"
       ],
-      "world_map": null,
       "map": {
         "x": 16,
         "y": 18,
@@ -35258,7 +35088,6 @@
         "orig-map-74-a",
         "orig-map-74-b"
       ],
-      "world_map": null,
       "map": {
         "x": 11,
         "y": 11,

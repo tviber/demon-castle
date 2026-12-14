@@ -163,7 +163,7 @@ def compile_services(source, service_data):
     for s in source["scenes"]:
         scene = s["scene"]
         scene_id = str(scene)
-        if scene in (7, 25, 42, 107):
+        if scene in (7, 25, 27, 42, 50, 105, 107):
             entry[scene_id] = commands(s["script"]["commands"])
         for raw in s["hotspots"]:
             if any(c["op"] == "smission" for c in raw["commands"]) and any(c["op"] == "fight" for c in raw["commands"]):
@@ -231,6 +231,12 @@ def compile_services(source, service_data):
                 model["once"] = True
             if pair == (31, 2):
                 model["requires_event"] = 36
+                captive = s["sprites"][4]
+                model["rescue"] = {
+                    "hero": "barbara", "tile": [captive["x"], captive["y"]],
+                    "doorFrames": [v["binary_fields"][3] for v in (s["sprites"][3], p)],
+                    "flag": "door-iron-37", "originalTrigger": 37,
+                }
                 model["once"] = True
             if pair == (51, 14):
                 model["requires_event"] = 114

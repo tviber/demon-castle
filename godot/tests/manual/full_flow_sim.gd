@@ -2575,18 +2575,6 @@ func _equipment_score(equipment_id: String, hero_id: String) -> float:
 func _apply_story_assist() -> void:
 	if not _assist:
 		return
-	# The cutscene data for rescuing Barbara/Simpe only grants equipment, and
-	# no other effect ever adds them to the party.  Restore the story-implied
-	# roster so the rest of the route can still be exercised.
-	if bool(GameState.flags.get("sigilIce", false)) and not GameState.party.has("barbara"):
-		GameState.recruit_hero("barbara", 20)
-		_assumptions.append({
-			"kind": "missing_recruit",
-			"hero": "barbara",
-			"reason": "ice-apostle-post 没有任何 recruit 效果，但剧情文本写的是芭芭拉获救",
-		})
-		_checkpoint("story_assist_recruit", {"hero": "barbara", "level": int(GameState.party.get("barbara", {}).get("level", 0))})
-		_add_issue("blocker", "missing_recruit_effect", "冰魔使徒战后剧情没有 recruit barbara，队伍无法按剧情扩编")
 	if bool(GameState.flags.get("sigilFire", false)) and not GameState.party.has("simpe"):
 		GameState.recruit_hero("simpe", 20)
 		_assumptions.append({

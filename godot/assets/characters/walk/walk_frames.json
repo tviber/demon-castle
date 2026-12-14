@@ -33,9 +33,9 @@
     "rows": 4,
     "row_order": [
       "up",
-      "left",
+      "right",
       "down",
-      "right"
+      "left"
     ]
   },
   "simpe": {
@@ -46,9 +46,9 @@
     "rows": 4,
     "row_order": [
       "up",
-      "left",
+      "right",
       "down",
-      "right"
+      "left"
     ]
   },
   "barbara": {
@@ -59,9 +59,9 @@
     "rows": 4,
     "row_order": [
       "up",
-      "left",
+      "right",
       "down",
-      "right"
+      "left"
     ]
   },
   "asura": {

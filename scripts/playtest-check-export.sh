@@ -28,6 +28,10 @@ with ZipFile(sys.argv[1]) as archive:
 bad = sorted(name for name in names if name.startswith(("dev/", "tests/"))
              or any(marker in name for marker in ("human_playtest", "agent_routes")))
 assert not bad, f"Playtest files present in release pack: {bad}"
+assert "assets/ui/app-icon.png" in names, "Pack is missing the runtime icon"
+launcher_files = sorted(name for name in names if name.startswith("assets/ui/launcher/")
+                        or name.endswith((".ico", ".icns")))
+assert not launcher_files, f"Native launcher assets duplicated in the game pack: {launcher_files}"
 assert "scenes/main.tscn" in names or "scenes/main.tscn.remap" in names, "Pack is missing the main scene"
 assert "data/rooms_walk.json" in names, "Pack is missing room data"
 print(f"PLAYTEST_EXPORT_OK preset={sys.argv[2]} files={len(names)}")

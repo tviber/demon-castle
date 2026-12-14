@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Version to publish from main, e.g. v0.0.1'
+        description: 'Version to publish from main, e.g. v0.0.2'
         required: true
         type: string
 
@@ -36,8 +36,8 @@ jobs:
             [[ $GITHUB_REF == refs/heads/main && $REQUESTED == "$tag" ]]
           elif [[ $GITHUB_REF == refs/tags/* ]]; then
             [[ $GITHUB_REF_NAME == "$tag" ]]
-          elif [[ $GITHUB_REF != refs/heads/main || $tag != v0.0.1 ||
-                  $(git log -1 --format=%B | sed -n '1p') != 'Publish v0.0.1' ]]; then
+          elif [[ $GITHUB_REF != refs/heads/main ||
+                  $(git log -1 --format=%s) != "Publish $tag" ]]; then
             exit 0
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -65,7 +65,17 @@ jobs:
           fi
 
       - name: Run regression tests and package release builds
-        run: scripts/ci.sh ${{ steps.version.outputs.tag && '--release' || '' }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if [[ -z $TAG ]]; then
+            scripts/ci.sh
+            exit 0
+          fi
+          scripts/ci.sh --release
+          if [[ -f docs/releases/$TAG.md ]]; then
+            cp "docs/releases/$TAG.md" "dist/$TAG/release-notes.md"
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.version.outputs.tag != ''
@@ -101,7 +111,10 @@ jobs:
           if grep -Fxq "refs/tags/$TAG" <<< "$existing"; then
             [[ $(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha) == "$GITHUB_SHA" ]]
           fi
+          if [[ ! -s release-notes.md ]]; then
+            printf '%s\n' 'Windows x86_64 和 macOS 通用版未签名。Android arm64 使用 CI 临时密钥签名，可能无法覆盖安装。可用 SHA256SUMS 校验。' > release-notes.md
+          fi
           gh release create "$TAG" --target "$GITHUB_SHA" --title "血之召唤 HD $TAG" \
-            --notes 'Windows x86_64 和 macOS 通用版未签名。Android arm64 为临时签名的调试版，不能保证覆盖安装。下载后可用 SHA256SUMS 校验。' \
+            --notes-file release-notes.md \
             BloodSummonHD-"$TAG"-windows-x86_64.zip BloodSummonHD-"$TAG"-macos-universal.zip \
-            BloodSummonHD-"$TAG"-android-arm64-debug.apk SHA256SUMS
+            BloodSummonHD-"$TAG"-android-arm64.apk SHA256SUMS

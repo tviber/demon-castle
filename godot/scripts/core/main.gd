@@ -1,5 +1,6 @@
 extends Node
 
+const DoorShutter = preload("res://scripts/exploration/door_shutter.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const SaveSlots = preload("res://scripts/exploration/save_slots_overlay.gd")
@@ -30,6 +31,11 @@ var pending_scripted_battle: Dictionary = {}
 var cutscene_title := ""
 var cutscene_stage_default: Dictionary = {}
 var cutscene_next_battle: Dictionary = {}
+var _prologue := false
+var _stage_changing := false
+var _stage_pan: Tween
+var _walk_sheets: Dictionary
+var _cutscene_partner: TextureRect
 var _cutscene_dracula_split := false
 var _cutscene_split_tiles: Array = []
 var _cutscene_stage_tile_size := 64
@@ -48,6 +54,7 @@ var _last_cutscene_portrait_id := ""
 
 
 func _ready() -> void:
+	_walk_sheets = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/walk/walk_frames.json"))
 	set_process_unhandled_input(true)
 	_show_title()
 
@@ -361,6 +368,9 @@ func _show_intro_slide() -> void:
 
 
 func _on_story_input(event: InputEvent, advance: Callable) -> void:
+	# Android may deliver both a touch and its emulated mouse press.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or \
 			(event is InputEventScreenTouch and event.pressed and event.index == 0):
 		if active_overlay != null:
@@ -661,6 +671,8 @@ func _play_cutscene(cutscene_id: String, on_done: Callable = Callable()) -> void
 	if world != null and world.has_method("set_world_paused"):
 		world.set_world_paused(true)
 	var scene: Dictionary = cutscenes[cutscene_id]
+	_prologue = cutscene_id.begins_with("intro-")
+	_stage_changing = false
 	cutscene_lines = scene.get("lines", [])
 	cutscene_index = 0
 	cutscene_effects = scene.get("effects", [])
@@ -711,7 +723,6 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 
 	_cutscene_stage_actors = Node2D.new()
 	_cutscene_stage_actors.name = "StageActors"
-	_cutscene_stage_actors.z_index = 4
 	_cutscene_stage_world.add_child(_cutscene_stage_actors)
 
 	var bottom_grad := Gradient.new()
@@ -777,7 +788,7 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_last_cutscene_portrait_id = ""
 
 	# Floating character bust portrait directly above the dialogue box (no enclosing black frame)
-	var portrait_dim := 184.0 if compact else 286.0
+	var portrait_dim := minf(184.0 if compact else 286.0, box_pos.y + 10.0)
 	_cutscene_portrait = TextureRect.new()
 	_cutscene_portrait.name = "Portrait"
 	_cutscene_portrait.size = Vector2(portrait_dim, portrait_dim)
@@ -787,6 +798,10 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_cutscene_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cutscene_portrait.visible = false
 	screen.add_child(_cutscene_portrait)
+	_cutscene_partner = _cutscene_portrait.duplicate()
+	_cutscene_partner.name = "OtherPortrait"
+	_cutscene_partner.modulate = Color(0.56, 0.54, 0.61)
+	screen.add_child(_cutscene_partner)
 
 	var box := PanelContainer.new()
 	box.name = "StoryCard"
@@ -878,16 +893,75 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_fade_in(screen)
 
 
+func _reveal_stage(shutter: CanvasLayer) -> void:
+	await shutter.move_to(0.0)
+	shutter.queue_free()
+
+
 func _render_cutscene_line() -> void:
 	if active_overlay == null:
 		return
 	if cutscene_index >= cutscene_lines.size():
 		_finish_cutscene(false)
 		return
-	var line: Dictionary = cutscene_lines[int(cutscene_index)]
+	var line: Dictionary = cutscene_lines[cutscene_index]
+	var screen := active_overlay
+	var my_index := cutscene_index
+	var shutter: CanvasLayer
+	if line.get("shutter", false):
+		_stage_changing = true
+		shutter = DoorShutter.new()
+		screen.add_child(shutter)
+		shutter.layer = ui_layer.layer + 1
+		await shutter.move_to(1.0)
+		if screen != active_overlay or cutscene_index != my_index:
+			return
+	if line.has("music"):
+		AudioManager.play_theme(str(line.music))
+	# A stage is a keyframe. Hold it through all the intervening dialogue.
+	if _prologue:
+		if line.has("stage"):
+			cutscene_stage_default = line.stage.duplicate(true)
+			_cutscene_dracula_split = false
+		if line.has("splitTiles"):
+			_cutscene_dracula_split = true
+			_cutscene_split_tiles = line.splitTiles
+		if line.has("focus"):
+			cutscene_stage_default.focus = line.focus
+		if line.has("turn"):
+			for actor in cutscene_stage_default.actors:
+				actor.dir = line.turn.get(actor.id, actor.dir)
 	_render_cutscene_stage(line)
-	if str(line.get("fx", "")) == "dracula_split":
-		_play_dracula_split_fx(line)
+	if shutter:
+		_reveal_stage(shutter)
+		_stage_changing = false
+	match str(line.get("fx", "")):
+		"dracula_split":
+			_play_dracula_split_fx(line)
+		"dracula_blink":
+			var dracula: Node2D = _cutscene_actor_holders.get("boss-dracula")
+			if dracula:
+				var blink := dracula.create_tween().set_loops(4)
+				blink.tween_property(dracula, "modulate:a", 0.0, 0.11)
+				blink.tween_property(dracula, "modulate:a", 1.0, 0.11)
+	_cutscene_partner.hide()
+	var title_card := screen.get_node_or_null("Intertitle")
+	if title_card:
+		title_card.queue_free()
+	if line.has("intertitle"):
+		var card := ColorRect.new()
+		card.name = "Intertitle"
+		card.color = Color.BLACK
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		screen.add_child(card)
+		var title := _label(str(line.intertitle), 32, Color.WHITE)
+		title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(title)
+		_fade_in(title)
 	# ---- Text-less "beat" line: pure stage motion, auto-advances ----
 	# No narration box is shown; the stage (walk tween above) speaks for itself.
 	var is_beat := bool(line.get("beat", false)) or (
@@ -904,9 +978,8 @@ func _render_cutscene_line() -> void:
 		if _cutscene_speaker_badge != null:
 			_cutscene_speaker_badge.visible = false
 		var beat_time := float(line.get("beat", 0.6))
-		var my_index := cutscene_index
 		await get_tree().create_timer(maxf(0.15, beat_time)).timeout
-		if active_overlay != null and overlay_kind == "cutscene" and cutscene_index == my_index:
+		if screen == active_overlay and overlay_kind == "cutscene" and cutscene_index == my_index:
 			_advance_cutscene()
 		return
 	var compact := UILayout.is_compact(self)
@@ -926,15 +999,23 @@ func _render_cutscene_line() -> void:
 	var portrait_id := _speaker_actor_id(line)
 	var portrait_tex := _portrait_for(line)
 	var is_right_side := not portrait_id.is_empty() and not (portrait_id in ["kong", "helen", "william", "simpe", "barbara", "asura"])
+	if _prologue and portrait_id == "kong":
+		is_right_side = true
 	if _cutscene_portrait != null:
 		_cutscene_portrait.texture = portrait_tex
+		_cutscene_portrait.flip_h = _prologue and portrait_id == "helen"
 		_cutscene_portrait.visible = portrait_tex != null
 		if portrait_tex != null:
 			var p_size := _cutscene_portrait.size
 			var inset_x := 14.0 if compact else 28.0
 			var target_x := (_cutscene_box_rect.position.x + _cutscene_box_rect.size.x - p_size.x - inset_x) if is_right_side else (_cutscene_box_rect.position.x + inset_x)
 			var target_y := _cutscene_box_rect.position.y - p_size.y + (14.0 if compact else 22.0)
-			if portrait_id != _last_cutscene_portrait_id:
+			if line.get("duet", false):
+				_cutscene_partner.texture = _portrait_for({"portrait": "helen" if is_right_side else "kong"})
+				_cutscene_partner.flip_h = is_right_side
+				_cutscene_partner.position = Vector2(_cutscene_box_rect.get_center().x * 2.0 - target_x - p_size.x, target_y)
+				_cutscene_partner.show()
+			if portrait_id != _last_cutscene_portrait_id and not line.get("duet", false):
 				var slide_dx := 18.0 if is_right_side else -18.0
 				_cutscene_portrait.position = Vector2(target_x + slide_dx, target_y)
 				_cutscene_portrait.modulate = Color(1, 1, 1, 0.0)
@@ -954,7 +1035,7 @@ func _render_cutscene_line() -> void:
 			var badge_x := (_cutscene_box_rect.position.x + _cutscene_box_rect.size.x - badge_size.x - 24.0) if (is_right_side and portrait_tex != null) else (_cutscene_box_rect.position.x + 24.0)
 			_cutscene_speaker_badge.position = Vector2(badge_x, badge_y)
 			if speaker_label != null:
-				speaker_label.add_theme_color_override("font_color", WINE if is_right_side else GOLD)
+				speaker_label.add_theme_color_override("font_color", WINE if is_right_side and portrait_id != "kong" else GOLD)
 	var is_last := cutscene_index >= cutscene_lines.size() - 1
 	if hint_label != null:
 		hint_label.text = "%d / %d" % [
@@ -1000,25 +1081,29 @@ func _render_cutscene_stage(line: Dictionary) -> void:
 	zoom = clampf(maxf(zoom, 1.08), 1.08, 1.45)
 	_cutscene_stage_world.scale = Vector2(zoom, zoom)
 	var target_screen := Vector2(design.x * 0.5, design.y * 0.40)
-	var desired_pos := target_screen - focus_px * zoom
-	desired_pos.x = clampf(desired_pos.x, minf(0.0, design.x - map_w * zoom), 0.0)
-	desired_pos.y = clampf(desired_pos.y, minf(0.0, design.y - map_h * zoom), 0.0)
-	_cutscene_stage_world.position = desired_pos
+	var bounds := (design - Vector2(map_w, map_h) * zoom).min(Vector2.ZERO)
+	var desired_pos := (target_screen - focus_px * zoom).clamp(bounds, Vector2.ZERO)
+	if _stage_pan != null and _stage_pan.is_valid():
+		_stage_pan.kill()
+	if line.has("pan_from"):
+		var start := Vector2(float(line.pan_from[0]) + 0.5, float(line.pan_from[1]) + 0.5)
+		_cutscene_stage_world.position = (target_screen - start * tile_size * zoom).clamp(bounds, Vector2.ZERO)
+	if line.has("walk_time") and (room_id == _cutscene_actor_room or line.has("pan_from")):
+		_stage_pan = _cutscene_stage_world.create_tween()
+		_stage_pan.tween_property(_cutscene_stage_world, "position", desired_pos, float(line.walk_time))
+	else:
+		_cutscene_stage_world.position = desired_pos
 
 	var sig := room_id + "|" + str(stage.get("actors", []))
 	var stage_changed := sig != _cutscene_stage_signature
-	var room_changed := room_id != _cutscene_actor_room
+	var room_changed := room_id != _cutscene_actor_room or bool(line.get("cut", false))
 	_cutscene_stage_signature = sig
 	var speaker_id := _speaker_actor_id(line)
 	_cutscene_stage_tile_size = tile_size
-	# ---- Reusable "stage walk" primitive ----
-	# Every line in the same room now glides the existing cast to their new
-	# tiles instead of rebuilding them at the destination.  Cast members who
-	# arrive walk in from off-stage and departing ones fade out, so no stage
-	# cutscene teleports its actors.  "walk"/"walk_time" only tune the pacing.
+	# Retain actors and animate between keyframes unless this is a hard cut.
 	var walk_actors_v: Variant = stage.get("actors", [])
 	if (
-		room_id == _cutscene_actor_room
+		not room_changed
 		and not _cutscene_dracula_split
 		and walk_actors_v is Array
 		and not (walk_actors_v as Array).is_empty()
@@ -1066,15 +1151,12 @@ func _render_cutscene_stage(line: Dictionary) -> void:
 			continue
 		var actor: Dictionary = raw_actor
 		var holder := _create_stage_actor(actor, tile_size, fx, fy, speaker_id)
-		# A room change is a scene cut: walk the cast in from just off-stage
-		# instead of snapping them onto their new tiles.
-		if room_changed and not bool(actor.get("split_clone", false)):
-			var target := holder.position
-			holder.position = target + Vector2(0.0, float(tile_size) * 1.5)
-			holder.modulate = Color(1.0, 1.0, 1.0, 0.0)
-			var entry_tw := holder.create_tween().set_parallel(true)
-			entry_tw.tween_property(holder, "position", target, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			entry_tw.tween_property(holder, "modulate:a", 1.0, 0.3)
+		if room_changed and actor.has("from"):
+			holder.position = _stage_actor_position({"tile": actor.from}, tile_size, fx, fy)
+			_walk_stage_actor(holder, actor, tile_size, float(line.get("walk_time", 0.55)))
+		elif room_changed and not _prologue and str(actor.get("kind", "hero")) == "hero":
+			holder.position.y += float(tile_size) * 1.5
+			_walk_stage_actor(holder, actor, tile_size, 0.45)
 	if stage_changed:
 		_cutscene_stage_world.modulate.a = 0.2
 		var tw := create_tween()
@@ -1130,8 +1212,8 @@ func _create_stage_actor(actor: Dictionary, tile_size: int, fallback_x: float, f
 			sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			sp.hframes = 3
 			sp.vframes = 4
-			var row_idx := _walk_row_index(str(actor.get("dir", "down")))
-			sp.frame = row_idx * 3 + 1
+			sp.name = "WalkSheet"
+			_set_walk_frame(sp, actor_id, str(actor.get("dir", "down")), 1)
 			sp.offset = Vector2(0.0, -60.0 + float(tile_size) * 0.5 + (-4.0 if is_speaking else 0.0))
 			holder.add_child(sp)
 	return holder
@@ -1163,22 +1245,16 @@ func _animate_stage_walk(actors: Array, tile_size: int, duration: float, speaker
 		if aid.is_empty():
 			continue
 		wanted[aid] = true
-		var target := _stage_actor_position(actor, tile_size, 0.0, 0.0)
 		var holder: Node2D = _cutscene_actor_holders.get(aid)
-		if holder == null or not is_instance_valid(holder):
-			# New cast member: walk in from just off-stage instead of popping in.
+		if not is_instance_valid(holder):
 			holder = _create_stage_actor(actor, tile_size, 0.0, 0.0, speaker_id)
-			holder.position = target + Vector2(0.0, float(tile_size) * 2.0)
-			holder.modulate = Color(1.0, 1.0, 1.0, 0.0)
-			var enter_tw := holder.create_tween().set_parallel(true)
-			enter_tw.tween_property(holder, "position", target, step_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-			enter_tw.tween_property(holder, "modulate:a", 1.0, maxf(0.05, step_time * 0.6))
-		else:
-			if holder.position.distance_to(target) > 0.5:
-				var tw := create_tween()
-				tw.tween_property(holder, "position", target, step_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_set_stage_speaker_ring(holder, not speaker_id.is_empty() and aid == speaker_id, str(actor.get("kind", "hero")))
-		_set_stage_actor_dir(holder, str(actor.get("dir", "down")))
+			if actor.has("from"):
+				holder.position = _stage_actor_position({"tile": actor.from}, tile_size, 0, 0)
+			else:
+				holder.modulate.a = 0.0
+				holder.create_tween().tween_property(holder, "modulate:a", 1.0, 0.25)
+		_set_stage_speaker_ring(holder, aid == speaker_id, str(actor.get("kind", "hero")))
+		_walk_stage_actor(holder, actor, tile_size, step_time)
 	# Departing cast members fade away instead of vanishing between lines.
 	for raw_id in _cutscene_actor_holders.keys():
 		var aid := str(raw_id)
@@ -1193,11 +1269,39 @@ func _animate_stage_walk(actors: Array, tile_size: int, duration: float, speaker
 		tw.tween_callback(holder.queue_free)
 
 
-func _set_stage_actor_dir(holder: Node2D, direction: String) -> void:
-	for child in holder.get_children():
-		if child is Sprite2D and (child as Sprite2D).hframes == 3:
-			(child as Sprite2D).frame = _walk_row_index(direction) * 3 + 1
-			return
+func _set_walk_frame(sprite: Sprite2D, actor_id: String, direction: String, column: int) -> void:
+	var rows: Array = _walk_sheets[actor_id].row_order
+	# Both side rows of Asura's sheet face left.
+	sprite.flip_h = actor_id == "asura" and direction == "right"
+	sprite.frame = rows.find(direction) * sprite.hframes + column
+
+
+func _walk_stage_actor(holder: Node2D, actor: Dictionary, tile_size: int, duration: float) -> void:
+	var old: Tween = holder.get_meta("walk") if holder.has_meta("walk") else null
+	if old != null and old.is_valid():
+		old.kill()
+	var target := _stage_actor_position(actor, tile_size, 0, 0)
+	var travel := target - holder.position
+	var sprite := holder.get_node_or_null("WalkSheet") as Sprite2D
+	var facing := str(actor.get("dir", "down"))
+	if travel.length() < 0.5:
+		if sprite:
+			_set_walk_frame(sprite, actor.id, facing, 1)
+		return
+	var tween := holder.create_tween()
+	holder.set_meta("walk", tween)
+	tween.tween_property(holder, "position", target, duration)
+	if sprite:
+		# The keyframe describes where to look *after* walking, not the gait.
+		var heading := "up" if travel.y < 0.0 else "down"
+		if absf(travel.x) > absf(travel.y):
+			heading = "left" if travel.x < 0.0 else "right"
+		var steps := maxi(2, roundi(duration / 0.115))
+		_set_walk_frame(sprite, actor.id, heading, 0)
+		tween.parallel().tween_method(func(progress: float) -> void:
+			_set_walk_frame(sprite, actor.id, heading, [0, 1, 2, 1][int(progress) % 4]),
+			0.0, float(steps), duration)
+		tween.tween_callback(_set_walk_frame.bind(sprite, actor.id, facing, 1))
 
 
 func _play_dracula_split_fx(line: Dictionary) -> void:
@@ -1292,18 +1396,6 @@ func _make_stage_mirror_gate(holder: Node2D) -> void:
 	holder.add_child(shimmer)
 
 
-func _walk_row_index(dir: String) -> int:
-	match dir.to_lower():
-		"up":
-			return 0
-		"left":
-			return 1
-		"right":
-			return 3
-		_:
-			return 2
-
-
 func _speaker_actor_id(line: Dictionary) -> String:
 	var pid := str(line.get("portrait", ""))
 	if not pid.is_empty():
@@ -1336,11 +1428,19 @@ func _portrait_for(line: Dictionary) -> Texture2D:
 
 
 func _advance_cutscene() -> void:
+	if _stage_changing or overlay_kind != "cutscene":
+		return
 	cutscene_index += 1
 	_render_cutscene_line()
 
 
 func _finish_cutscene(skipped: bool = true) -> void:
+	var enter_castle := (
+		_prologue and (skipped or cutscene_next_battle.is_empty())
+		and is_instance_valid(world) and GameState.current_room == "gate-approach"
+	)
+	_prologue = false
+	_stage_changing = false
 	var effects := cutscene_effects.duplicate(true)
 	var flag := cutscene_flag
 	var callback := cutscene_done
@@ -1362,6 +1462,7 @@ func _finish_cutscene(skipped: bool = true) -> void:
 	_cutscene_stage_label = null
 	_cutscene_stage_panel = null
 	_cutscene_portrait = null
+	_cutscene_partner = null
 	_cutscene_speaker_badge = null
 	_last_cutscene_portrait_id = ""
 	cutscene_done = Callable()
@@ -1369,8 +1470,17 @@ func _finish_cutscene(skipped: bool = true) -> void:
 		GameState.apply_story_effects(effects)
 	if not flag.is_empty():
 		GameState.flags[flag] = true
+	if enter_castle:
+		# Scene 125 ends at the south threshold of the main gate. Land one
+		# step inside it so walking down still returns to the entrance.
+		GameState.event_seen["intro-gate-aftermath"] = true
+		GameState.enter_room("gate-bailey", Vector2i(11, 35), true, 2)
+		GameState.player_direction = "up"
 	GameState.save_game()
 	_clear_overlay()
+	if enter_castle:
+		_reload_world()
+		return
 	if not skipped and not next_battle.is_empty():
 		var enc_id := str(next_battle.get("encounter", ""))
 		if not enc_id.is_empty() and DataDB.encounters.has(enc_id):

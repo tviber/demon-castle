@@ -18,7 +18,6 @@ func _ready() -> void:
 	_state_out = ""
 	_sweep = false
 	_max_phase = OS.get_environment("SIM_MAX_PHASE").strip_edges()
-	_gate_hall_checked = true # Do not run the manual same-room teleport probe.
 	_seed_value = 20261214
 	seed(_seed_value)
 
@@ -53,6 +52,10 @@ func _check_data_issues() -> void:
 
 
 func _phase_flags_ok(phase: Dictionary) -> bool:
+	if phase.key == "15:23":
+		return GameState.flags.get("original-event-22", false)
+	if phase.key == "22:00":
+		return GameState.flags.get("original-event-37", false)
 	if phase.has("npc"):
 		return _reached.has(phase.key)
 	return super(phase)
@@ -62,6 +65,8 @@ func _tick() -> void:
 	var world = _main.world
 	if is_instance_valid(world) and world._hud != null and world._hud.is_message_open():
 		_dialogue[world.current_room_id] = world._hud._message_body.text
+		for page in world._hud._pages:
+			_dialogue[world.current_room_id] += "\n" + str(page["text"])
 	await super()
 
 

@@ -168,10 +168,6 @@
           "skill": "holy-orb"
         },
         {
-          "level": 1,
-          "skill": "kong-mend"
-        },
-        {
           "level": 18,
           "skill": "blood-summon"
         }
@@ -8332,176 +8328,210 @@
         "title": "序章 · 圣血源汇合",
         "subtitle": "恶魔城正门",
         "stage": {
-          "room": "gate-bailey",
-          "label": "恶魔城正门",
+          "room": "gate-approach",
           "focus": [
-            10,
-            20
+            14,
+            5
           ],
           "actors": [
             {
               "id": "william",
-              "kind": "hero",
               "tile": [
-                10,
-                20
+                14,
+                5
               ],
-              "dir": "down"
-            },
-            {
-              "id": "simpe",
-              "kind": "hero",
-              "tile": [
-                9,
-                21
-              ],
-              "dir": "up"
-            },
-            {
-              "id": "barbara",
-              "kind": "hero",
-              "tile": [
-                11,
-                21
-              ],
-              "dir": "up"
+              "dir": "up",
+              "from": [
+                14,
+                19
+              ]
             }
           ]
         },
         "lines": [
           {
-            "beat": 0.5,
-            "stage": {
-              "room": "gate-bailey",
-              "label": "恶魔城正门",
-              "focus": [
-                10,
-                20
-              ],
-              "actors": [
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    10,
-                    26
-                  ],
-                  "dir": "up"
-                }
-              ]
-            }
+            "beat": 2.22,
+            "walk_time": 2.1,
+            "pan_from": [
+              14,
+              19
+            ],
+            "music": "gate"
           },
           {
-            "beat": 0.95,
-            "walk": true,
-            "walk_time": 0.8,
+            "beat": 3.42,
+            "walk_time": 3.3,
             "stage": {
               "room": "gate-bailey",
-              "label": "恶魔城正门",
               "focus": [
-                10,
-                20
+                11,
+                12
               ],
               "actors": [
                 {
                   "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    10,
-                    20
-                  ],
-                  "dir": "down"
-                }
-              ]
-            }
-          },
-          {
-            "beat": 0.5,
-            "stage": {
-              "room": "gate-bailey",
-              "label": "恶魔城正门",
-              "focus": [
-                10,
-                20
-              ],
-              "actors": [
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    10,
-                    20
-                  ],
-                  "dir": "down"
-                },
-                {
-                  "id": "simpe",
-                  "kind": "hero",
-                  "tile": [
-                    9,
-                    26
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "barbara",
-                  "kind": "hero",
                   "tile": [
                     11,
-                    26
+                    12
                   ],
-                  "dir": "up"
-                }
-              ]
-            }
-          },
-          {
-            "beat": 1.05,
-            "walk": true,
-            "walk_time": 0.9,
-            "stage": {
-              "room": "gate-bailey",
-              "label": "恶魔城正门",
-              "focus": [
-                10,
-                20
-              ],
-              "actors": [
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    10,
-                    20
-                  ],
-                  "dir": "down"
-                },
-                {
-                  "id": "simpe",
-                  "kind": "hero",
-                  "tile": [
-                    9,
-                    21
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "barbara",
-                  "kind": "hero",
-                  "tile": [
+                  "dir": "up",
+                  "from": [
                     11,
-                    21
-                  ],
-                  "dir": "up"
+                    35
+                  ]
                 }
               ]
-            }
+            },
+            "pan_from": [
+              11,
+              35
+            ],
+            "shutter": true
           },
           {
             "speaker": "威廉",
             "portrait": "william",
-            "text": "时间刚好！哈哈……辛普、芭芭拉！",
-            "walk": true
+            "text": "恶魔城堡，久违了！"
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "大门紧闭，看来我是第一个到达这里。",
+            "walk_time": 0.45,
+            "focus": [
+              11,
+              10
+            ]
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "你守护的欧洲大陆距离这里最近，当然应该第一个到达。"
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "！"
+          },
+          {
+            "beat": 0.25,
+            "focus": [
+              11,
+              12
+            ],
+            "turn": {
+              "william": "right"
+            }
+          },
+          {
+            "beat": 0.25,
+            "turn": {
+              "william": "left"
+            }
+          },
+          {
+            "beat": 0.35,
+            "turn": {
+              "william": "down"
+            }
+          },
+          {
+            "beat": 0.92,
+            "walk_time": 0.8,
+            "stage": {
+              "room": "gate-bailey",
+              "focus": [
+                11,
+                16
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    11,
+                    12
+                  ],
+                  "dir": "down"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    11,
+                    21
+                  ],
+                  "dir": "up",
+                  "from": [
+                    11,
+                    25
+                  ]
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    10,
+                    21
+                  ],
+                  "dir": "up",
+                  "from": [
+                    10,
+                    25
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "我们也没有来晚吧。"
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "时间刚好！哈哈．．．辛普、芭芭拉！"
+          },
+          {
+            "beat": 0.4,
+            "stage": {
+              "room": "gate-bailey",
+              "focus": [
+                11,
+                11
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    11,
+                    10
+                  ],
+                  "dir": "down"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    12,
+                    11
+                  ],
+                  "dir": "left"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    10,
+                    11
+                  ],
+                  "dir": "right"
+                }
+              ]
+            },
+            "shutter": true,
+            "cut": true
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "多年不见了，我的同伴们。"
           },
           {
             "speaker": "威廉",
@@ -8509,9 +8539,19 @@
             "text": "芭芭拉，你守护的美洲大陆恶魔很少，日子过得一定很悠闲，你现在还经常给小动物治病吗？"
           },
           {
+            "speaker": "芭芭拉",
+            "portrait": "barbara",
+            "text": "！"
+          },
+          {
             "speaker": "威廉",
             "portrait": "william",
             "text": "还有辛普，听说你在非洲大陆曾经一天就消灭了上百个恶魔，看来勇猛不减当年，我真怀疑你会不会变老。"
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "恶战即将来临，你还有心情说这些。"
           },
           {
             "speaker": "芭芭拉",
@@ -8524,9 +8564,43 @@
             "text": "好，言归正传。守护亚洲大陆的箜和南极洲大陆的海伦还没有到。"
           },
           {
+            "speaker": "芭芭拉",
+            "portrait": "barbara",
+            "text": "他们距离大西洋上的这座孤岛太远，估计还在路上，会比我们晚两天到。"
+          },
+          {
             "speaker": "威廉",
             "portrait": "william",
-            "text": "两天时间足够我们消灭掉恶魔城中所有小喽罗，找出魔王德古拉的巢穴所在位置。"
+            "text": "两天！"
+          },
+          {
+            "beat": 0.25,
+            "turn": {
+              "william": "left"
+            }
+          },
+          {
+            "beat": 0.25,
+            "turn": {
+              "william": "up"
+            }
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "两天时间足够我们消灭掉恶魔城中所有小喽罗，找出魔王德古拉的巢穴所在位子。"
+          },
+          {
+            "beat": 0.25,
+            "turn": {
+              "simpe": "up",
+              "barbara": "up"
+            }
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "你是说我们三个先进去？"
           },
           {
             "speaker": "芭芭拉",
@@ -8534,49 +8608,166 @@
             "text": "不行，打败德古拉必须我们五个圣血源战士的力量。"
           },
           {
+            "beat": 0.25,
+            "turn": {
+              "william": "down"
+            }
+          },
+          {
             "speaker": "威廉",
             "portrait": "william",
             "text": "我们进去只是消灭些小喽罗扫清障碍，在里面等他们一样，辛普的手也一定痒痒了。"
           },
           {
-            "beat": 0.7,
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "嗯，我们三个一同进去应该没有问题。"
+          },
+          {
+            "speaker": "芭芭拉",
+            "portrait": "barbara",
+            "text": "那好吧，大家小心点。"
+          },
+          {
+            "beat": 0.58,
+            "walk_time": 0.46,
             "stage": {
-              "room": "gate-hall",
-              "label": "一楼前厅",
+              "room": "gate-bailey",
               "focus": [
-                12,
-                15
+                11,
+                9
               ],
               "actors": [
                 {
                   "id": "william",
-                  "kind": "hero",
                   "tile": [
-                    12,
-                    17
+                    11,
+                    8
                   ],
                   "dir": "up"
                 },
                 {
                   "id": "simpe",
-                  "kind": "hero",
                   "tile": [
-                    11,
-                    17
+                    12,
+                    11
                   ],
                   "dir": "up"
                 },
                 {
                   "id": "barbara",
-                  "kind": "hero",
                   "tile": [
-                    13,
-                    17
+                    10,
+                    11
                   ],
                   "dir": "up"
                 }
               ]
             }
+          },
+          {
+            "beat": 0.56,
+            "walk_time": 0.44,
+            "stage": {
+              "room": "gate-bailey",
+              "focus": [
+                11,
+                9
+              ],
+              "actors": [
+                {
+                  "id": "simpe",
+                  "tile": [
+                    12,
+                    9
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    10,
+                    11
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.56,
+            "walk_time": 0.44,
+            "stage": {
+              "room": "gate-bailey",
+              "focus": [
+                11,
+                9
+              ],
+              "actors": [
+                {
+                  "id": "barbara",
+                  "tile": [
+                    10,
+                    9
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 1.12,
+            "walk_time": 1.0,
+            "stage": {
+              "room": "gate-hall",
+              "focus": [
+                17,
+                19
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    17,
+                    19
+                  ],
+                  "dir": "up",
+                  "from": [
+                    17,
+                    24
+                  ]
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    18,
+                    20
+                  ],
+                  "dir": "up",
+                  "from": [
+                    18,
+                    25
+                  ]
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    16,
+                    20
+                  ],
+                  "dir": "up",
+                  "from": [
+                    16,
+                    25
+                  ]
+                }
+              ]
+            },
+            "pan_from": [
+              17,
+              23
+            ],
+            "shutter": true
           }
         ],
         "next_battle": {
@@ -8715,17 +8906,12 @@
           {
             "speaker": "冰魔使徒",
             "portrait": "boss-ice-apostle",
-            "text": "不准靠近。"
-          },
-          {
-            "speaker": "海伦",
-            "portrait": "helen",
-            "text": "打倒它才能救人。"
+            "text": "恶魔城的地下水牢，是由我冰属性恶魔首领把守，没有人能从我这里被救出去！"
           },
           {
             "speaker": "箜",
             "portrait": "kong",
-            "text": "动手。"
+            "text": "我想试试！"
           }
         ],
         "stage": {
@@ -8768,56 +8954,17 @@
       },
       "ice-apostle-post": {
         "id": "ice-apostle-post",
-        "title": "芭芭拉获救",
-        "subtitle": "霜之圣印",
+        "title": "地下室水牢",
+        "subtitle": "",
         "background": "/assets/backdrops/bg-catacomb.webp",
         "lines": [
           {
             "speaker": "箜",
             "portrait": "kong",
-            "text": "我们来晚了，你怎么样，芭芭拉？"
-          },
-          {
-            "speaker": "芭芭拉",
-            "portrait": "barbara",
-            "text": "我没有事，对不起给你们添麻烦了，我们不该提前闯入恶魔城堡。"
-          },
-          {
-            "speaker": "箜",
-            "portrait": "kong",
-            "text": "威廉和辛普呢，他们没有和你在一起？"
-          },
-          {
-            "speaker": "芭芭拉",
-            "portrait": "barbara",
-            "text": "被德古拉打倒后，我就被困在这里，不知道他们的下落。"
-          },
-          {
-            "speaker": "海伦",
-            "portrait": "helen",
-            "text": "恶魔城中隐约还有辛普的微弱气息，但却感觉不到威廉的气息，难道他已经．．．"
-          },
-          {
-            "speaker": "箜",
-            "portrait": "kong",
-            "text": "他们都是拥有圣之血源的强大战士，绝不会轻易倒下。"
-          },
-          {
-            "speaker": "海伦",
-            "portrait": "helen",
-            "text": "这里很危险，我们先离开吧，芭芭拉需要找个地方休息。"
-          },
-          {
-            "speaker": "箜",
-            "portrait": "kong",
-            "text": "好，回(忆之小屋)去。"
+            "text": "我们应该把芭芭拉救出去。"
           }
         ],
         "effects": [
-          {
-            "type": "recruit",
-            "id": "barbara"
-          },
           {
             "type": "flag",
             "id": "sigilIce"
@@ -10721,38 +10868,127 @@
         "title": "两天以后 · 恶魔城入口",
         "subtitle": "箜与海伦抵达",
         "stage": {
-          "room": "gate-approach",
-          "label": "两天以后 · 恶魔城入口",
+          "room": "orig-66",
           "focus": [
             13,
-            13
+            10
           ],
           "actors": [
             {
-              "id": "kong",
-              "kind": "hero",
+              "id": "boss-dracula",
               "tile": [
                 13,
-                14
+                8
               ],
-              "dir": "up"
+              "dir": "down",
+              "kind": "enemy"
             },
             {
-              "id": "helen",
-              "kind": "hero",
+              "id": "william",
               "tile": [
                 13,
                 12
               ],
-              "dir": "down"
+              "dir": "up"
+            },
+            {
+              "id": "simpe",
+              "tile": [
+                14,
+                12
+              ],
+              "dir": "up"
+            },
+            {
+              "id": "barbara",
+              "tile": [
+                12,
+                12
+              ],
+              "dir": "up"
             }
           ]
         },
         "lines": [
           {
+            "speaker": "魔王德古拉",
+            "portrait": "boss-dracula",
+            "text": "哈哈哈．．．",
+            "music": "intro",
+            "splitTiles": [
+              [
+                12,
+                9
+              ],
+              [
+                14,
+                9
+              ]
+            ]
+          },
+          {
+            "beat": 1.8,
+            "intertitle": "两天以后．．．"
+          },
+          {
             "speaker": "箜",
             "portrait": "kong",
-            "text": "终于赶到了恶魔城，不知道同伴们现在情况怎样，要尽快与他们会合。"
+            "text": "终于赶到了恶魔城，不知道同伴们现在情况怎样，要尽快与他们会合。",
+            "stage": {
+              "room": "gate-approach",
+              "focus": [
+                14,
+                20
+              ],
+              "actors": [
+                {
+                  "id": "kong",
+                  "tile": [
+                    14,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "helen",
+                  "tile": [
+                    13,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            },
+            "music": "gate"
+          },
+          {
+            "beat": 1.32,
+            "walk_time": 1.2,
+            "stage": {
+              "room": "gate-approach",
+              "focus": [
+                14,
+                12
+              ],
+              "actors": [
+                {
+                  "id": "kong",
+                  "tile": [
+                    14,
+                    12
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "helen",
+                  "tile": [
+                    13,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
           },
           {
             "speaker": "箜",
@@ -10760,19 +10996,128 @@
             "text": "是海伦！"
           },
           {
+            "beat": 0.97,
+            "walk_time": 0.85,
+            "stage": {
+              "room": "gate-approach",
+              "focus": [
+                14,
+                7
+              ],
+              "actors": [
+                {
+                  "id": "kong",
+                  "tile": [
+                    14,
+                    7
+                  ],
+                  "dir": "left"
+                },
+                {
+                  "id": "helen",
+                  "tile": [
+                    13,
+                    7
+                  ],
+                  "dir": "right"
+                }
+              ]
+            }
+          },
+          {
             "speaker": "海伦",
             "portrait": "helen",
-            "text": "你也到了，箜。情况不妙，威廉他们似乎出事了！"
+            "text": "你也到了，箜。情况不妙，威廉他们似乎出事了！",
+            "duet": true
+          },
+          {
+            "speaker": "海伦",
+            "portrait": "helen",
+            "text": "现在只能感觉到他们很微弱的气息。",
+            "duet": true,
+            "turn": {
+              "helen": "up"
+            }
           },
           {
             "speaker": "箜",
             "portrait": "kong",
-            "text": "是的，来的路上我已经感觉到自己的能力在不断地下降。"
+            "text": "是的，来的路上我已经感觉到自己的能力在不断的下降。",
+            "duet": true
+          },
+          {
+            "speaker": "海伦",
+            "portrait": "helen",
+            "text": "我们是五为一体的圣之血源战士，一起作战的时候是最强的。但是如果其中有人出事，其他人的战斗力也会受到影响。",
+            "duet": true
           },
           {
             "speaker": "箜",
             "portrait": "kong",
-            "text": "事不宜迟，我们立刻进恶魔城，一定要救出他们。放心吧，我们是圣血源的战士，任何困难都能够对付。"
+            "text": "事不宜迟，我们立刻进恶魔城，一定要救出他们。",
+            "duet": true
+          },
+          {
+            "speaker": "海伦",
+            "portrait": "helen",
+            "text": "好，进去后多加小心，现在我们的圣血源能力只剩下五分之二，战斗力还不到以前的一半。",
+            "duet": true
+          },
+          {
+            "speaker": "箜",
+            "portrait": "kong",
+            "text": "放心吧，我们是圣血源的战士，任何困难都能够对付。",
+            "duet": true
+          },
+          {
+            "beat": 0.62,
+            "walk_time": 0.5,
+            "stage": {
+              "room": "gate-approach",
+              "focus": [
+                14,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "kong",
+                  "tile": [
+                    14,
+                    4
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "helen",
+                  "tile": [
+                    13,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.62,
+            "walk_time": 0.5,
+            "stage": {
+              "room": "gate-approach",
+              "focus": [
+                14,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "helen",
+                  "tile": [
+                    13,
+                    4
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
           }
         ],
         "effects": [
@@ -10787,147 +11132,240 @@
         "subtitle": "一楼前厅 → 德古拉大殿",
         "stage": {
           "room": "gate-hall",
-          "label": "一楼前厅",
           "focus": [
-            12,
-            15
+            17,
+            19
           ],
           "actors": [
             {
               "id": "william",
-              "kind": "hero",
               "tile": [
-                12,
-                17
+                17,
+                19
               ],
               "dir": "up"
             },
             {
               "id": "simpe",
-              "kind": "hero",
               "tile": [
-                11,
-                17
+                18,
+                20
               ],
               "dir": "up"
             },
             {
               "id": "barbara",
-              "kind": "hero",
               "tile": [
-                13,
-                17
+                16,
+                20
               ],
               "dir": "up"
-            },
-            {
-              "id": "asura",
-              "kind": "hero",
-              "tile": [
-                12,
-                13
-              ],
-              "dir": "down"
             }
           ]
         },
         "lines": [
           {
-            "beat": 0.5,
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "很久没有这样杀敌了，真是痛快。",
+            "music": "gate"
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "不错，下一战你们休息吧，我一个人就够了。"
+          },
+          {
+            "speaker": "芭芭拉",
+            "portrait": "barbara",
+            "text": "你们两个！！"
+          },
+          {
+            "speaker": "阿修罗",
+            "portrait": "asura",
+            "text": "不愧是圣之血源的战士们，实力果然很强大。"
+          },
+          {
+            "speaker": "众人",
+            "portrait": "",
+            "text": "？"
+          },
+          {
+            "beat": 0.84,
+            "walk_time": 0.72,
             "stage": {
               "room": "gate-hall",
-              "label": "一楼前厅",
               "focus": [
-                12,
-                15
+                28,
+                10
               ],
               "actors": [
                 {
-                  "id": "asura",
-                  "kind": "hero",
-                  "tile": [
-                    11,
-                    9
-                  ],
-                  "dir": "down"
-                },
-                {
                   "id": "william",
-                  "kind": "hero",
                   "tile": [
-                    12,
-                    17
+                    17,
+                    19
                   ],
                   "dir": "up"
                 },
                 {
                   "id": "simpe",
-                  "kind": "hero",
                   "tile": [
-                    11,
-                    17
+                    18,
+                    20
                   ],
                   "dir": "up"
                 },
                 {
                   "id": "barbara",
-                  "kind": "hero",
                   "tile": [
-                    13,
-                    17
+                    16,
+                    20
                   ],
                   "dir": "up"
+                },
+                {
+                  "id": "asura",
+                  "tile": [
+                    28,
+                    10
+                  ],
+                  "dir": "down"
                 }
               ]
             }
           },
           {
-            "beat": 1.05,
-            "walk": true,
-            "walk_time": 0.9,
+            "beat": 1.12,
+            "walk_time": 1.0,
             "stage": {
               "room": "gate-hall",
-              "label": "一楼前厅",
               "focus": [
-                12,
-                15
+                28,
+                16
               ],
               "actors": [
                 {
-                  "id": "asura",
-                  "kind": "hero",
-                  "tile": [
-                    12,
-                    13
-                  ],
-                  "dir": "down"
-                },
-                {
                   "id": "william",
-                  "kind": "hero",
                   "tile": [
-                    12,
-                    17
+                    17,
+                    19
                   ],
                   "dir": "up"
                 },
                 {
                   "id": "simpe",
-                  "kind": "hero",
                   "tile": [
-                    11,
-                    17
+                    18,
+                    20
                   ],
                   "dir": "up"
                 },
                 {
                   "id": "barbara",
-                  "kind": "hero",
                   "tile": [
-                    13,
-                    17
+                    16,
+                    20
                   ],
                   "dir": "up"
+                },
+                {
+                  "id": "asura",
+                  "tile": [
+                    28,
+                    16
+                  ],
+                  "dir": "down"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 1.92,
+            "walk_time": 1.8,
+            "stage": {
+              "room": "gate-hall",
+              "focus": [
+                17,
+                16
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    17,
+                    19
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    18,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    16,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "asura",
+                  "tile": [
+                    17,
+                    16
+                  ],
+                  "dir": "left"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.46,
+            "walk_time": 0.34,
+            "stage": {
+              "room": "gate-hall",
+              "focus": [
+                17,
+                18
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    17,
+                    19
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    18,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    16,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "asura",
+                  "tile": [
+                    17,
+                    17
+                  ],
+                  "dir": "down"
                 }
               ]
             }
@@ -10935,8 +11373,12 @@
           {
             "speaker": "阿修罗",
             "portrait": "asura",
-            "text": "只要魔王德古拉不死，这里的恶魔就会不断复活，你们永远杀不完！",
-            "walk": true
+            "text": "只要魔王德古拉不死，这里的恶魔就会不断复活，你们永远杀不完！"
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "你是什么人，竟然比我们先到恶魔城？"
           },
           {
             "speaker": "阿修罗",
@@ -10949,16 +11391,121 @@
             "text": "这个我们也清楚，但是德古拉巢穴的入口是恶魔城中最隐蔽的地方，找到它要花很多时间。"
           },
           {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "难道你．．．"
+          },
+          {
             "speaker": "阿修罗",
             "portrait": "asura",
             "text": "不错，我可以带你们去德古拉巢穴的入口处，如果有胆量就跟我来，在这里收拾小喽罗逞能算什么。"
           },
           {
-            "speaker": "阿修罗",
-            "portrait": "asura",
+            "beat": 1.26,
+            "walk_time": 1.14,
+            "stage": {
+              "room": "gate-hall",
+              "focus": [
+                17,
+                18
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    17,
+                    19
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    18,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    16,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "asura",
+                  "tile": [
+                    25,
+                    17
+                  ],
+                  "dir": "right"
+                }
+              ]
+            }
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "收拾小喽罗逞能？这家伙口气真大呀。",
+            "stage": {
+              "room": "gate-hall",
+              "focus": [
+                17,
+                19
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    17,
+                    19
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    18,
+                    20
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    16,
+                    20
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "怎么样，你们相信他刚才所说的吗？",
+            "turn": {
+              "william": "down"
+            }
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "如果是真的，这倒是一个很好的机会。"
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "那好，我们跟过去看看。"
+          },
+          {
+            "beat": 1.52,
+            "walk_time": 1.4,
             "stage": {
               "room": "orig-65",
-              "label": "德古拉大殿入口",
               "focus": [
                 16,
                 7
@@ -10966,7 +11513,49 @@
               "actors": [
                 {
                   "id": "asura",
-                  "kind": "hero",
+                  "tile": [
+                    16,
+                    7
+                  ],
+                  "dir": "right",
+                  "from": [
+                    7,
+                    7
+                  ]
+                },
+                {
+                  "id": "william",
+                  "tile": [
+                    8,
+                    7
+                  ],
+                  "dir": "right",
+                  "from": [
+                    6,
+                    7
+                  ]
+                }
+              ]
+            },
+            "shutter": true,
+            "pan_from": [
+              8,
+              7
+            ],
+            "music": "final_maze"
+          },
+          {
+            "beat": 0.37,
+            "walk_time": 0.25,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                7
+              ],
+              "actors": [
+                {
+                  "id": "asura",
                   "tile": [
                     16,
                     6
@@ -10975,7 +11564,35 @@
                 },
                 {
                   "id": "william",
-                  "kind": "hero",
+                  "tile": [
+                    8,
+                    7
+                  ],
+                  "dir": "right"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 1.4,
+            "walk_time": 1.28,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                7
+              ],
+              "actors": [
+                {
+                  "id": "asura",
+                  "tile": [
+                    16,
+                    6
+                  ],
+                  "dir": "down"
+                },
+                {
+                  "id": "william",
                   "tile": [
                     16,
                     7
@@ -10984,7 +11601,6 @@
                 },
                 {
                   "id": "simpe",
-                  "kind": "hero",
                   "tile": [
                     17,
                     7
@@ -10993,7 +11609,6 @@
                 },
                 {
                   "id": "barbara",
-                  "kind": "hero",
                   "tile": [
                     15,
                     7
@@ -11001,219 +11616,53 @@
                   "dir": "up"
                 }
               ]
-            },
+            }
+          },
+          {
+            "speaker": "阿修罗",
+            "portrait": "asura",
             "text": "这里就是德古拉大殿的入口，现在是最好的时机，该做什么不用我多说。"
           },
           {
             "speaker": "威廉",
             "portrait": "william",
-            "stage": {
-              "room": "orig-65",
-              "label": "德古拉大殿入口",
-              "focus": [
-                16,
-                7
-              ],
-              "actors": [
-                {
-                  "id": "asura",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    6
-                  ],
-                  "dir": "down"
-                },
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "simpe",
-                  "kind": "hero",
-                  "tile": [
-                    17,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "barbara",
-                  "kind": "hero",
-                  "tile": [
-                    15,
-                    7
-                  ],
-                  "dir": "up"
-                }
-              ]
-            },
             "text": "真的是德古拉的巢穴，看来不用等箜和海伦到来我们就能把德古拉消灭在萌芽状态。"
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
+            "text": "的确如此，难得的机会。"
           },
           {
             "speaker": "芭芭拉",
             "portrait": "barbara",
-            "stage": {
-              "room": "orig-65",
-              "label": "德古拉大殿入口",
-              "focus": [
-                16,
-                7
-              ],
-              "actors": [
-                {
-                  "id": "asura",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    6
-                  ],
-                  "dir": "down"
-                },
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "simpe",
-                  "kind": "hero",
-                  "tile": [
-                    17,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "barbara",
-                  "kind": "hero",
-                  "tile": [
-                    15,
-                    7
-                  ],
-                  "dir": "up"
-                }
-              ]
-            },
             "text": "你们不要冲动，德古拉并不好对付，还是等五个圣血源战士到齐再进去吧。"
           },
           {
             "speaker": "威廉",
             "portrait": "william",
-            "stage": {
-              "room": "orig-65",
-              "label": "德古拉大殿入口",
-              "focus": [
-                16,
-                7
-              ],
-              "actors": [
-                {
-                  "id": "asura",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    6
-                  ],
-                  "dir": "down"
-                },
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "simpe",
-                  "kind": "hero",
-                  "tile": [
-                    17,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "barbara",
-                  "kind": "hero",
-                  "tile": [
-                    15,
-                    7
-                  ],
-                  "dir": "up"
-                }
-              ]
-            },
-            "text": "两天以后？那时的德古拉比现在要强大几倍，更难对付。相信我，现在是个好机会，我们能战胜德古拉。"
+            "text": "两天以后？那时的德古拉比现在要强大几倍，更难对付。"
+          },
+          {
+            "speaker": "芭芭拉",
+            "portrait": "barbara",
+            "text": "．．．"
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "相信我，现在是个好机会，我们能战胜德古拉。"
           },
           {
             "speaker": "阿修罗",
             "portrait": "asura",
-            "stage": {
-              "room": "orig-65",
-              "label": "德古拉大殿入口",
-              "focus": [
-                16,
-                7
-              ],
-              "actors": [
-                {
-                  "id": "asura",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    6
-                  ],
-                  "dir": "down"
-                },
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    16,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "simpe",
-                  "kind": "hero",
-                  "tile": [
-                    17,
-                    7
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "barbara",
-                  "kind": "hero",
-                  "tile": [
-                    15,
-                    7
-                  ],
-                  "dir": "up"
-                }
-              ]
-            },
             "text": "好，我帮你们挡住德古拉手下的四大恶魔使徒。"
           },
           {
-            "speaker": "辛普",
-            "portrait": "simpe",
+            "beat": 0.4,
+            "walk_time": 0.28,
             "stage": {
               "room": "orig-65",
-              "label": "德古拉大殿入口",
               "focus": [
                 16,
                 7
@@ -11221,16 +11670,14 @@
               "actors": [
                 {
                   "id": "asura",
-                  "kind": "hero",
                   "tile": [
                     16,
-                    6
+                    5
                   ],
-                  "dir": "down"
+                  "dir": "up"
                 },
                 {
                   "id": "william",
-                  "kind": "hero",
                   "tile": [
                     16,
                     7
@@ -11239,7 +11686,6 @@
                 },
                 {
                   "id": "simpe",
-                  "kind": "hero",
                   "tile": [
                     17,
                     7
@@ -11248,7 +11694,6 @@
                 },
                 {
                   "id": "barbara",
-                  "kind": "hero",
                   "tile": [
                     15,
                     7
@@ -11256,109 +11701,386 @@
                   "dir": "up"
                 }
               ]
-            },
-            "text": "一起来吧，芭芭拉，我们需要你。"
+            }
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "就凭你一个人？"
+          },
+          {
+            "speaker": "阿修罗",
+            "portrait": "asura",
+            "text": "哼，明知故问。",
+            "turn": {
+              "asura": "down"
+            }
+          },
+          {
+            "beat": 0.4,
+            "walk_time": 0.28,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                7
+              ],
+              "actors": [
+                {
+                  "id": "asura",
+                  "tile": [
+                    16,
+                    4
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "william",
+                  "tile": [
+                    16,
+                    7
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    17,
+                    7
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    15,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "没礼貌的家伙！我们也走吧。",
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                7
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    16,
+                    7
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    17,
+                    7
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    15,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.68,
+            "walk_time": 0.56,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "william",
+                  "tile": [
+                    16,
+                    4
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "simpe",
+                  "tile": [
+                    17,
+                    7
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    15,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.34,
+            "walk_time": 0.22,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "simpe",
+                  "tile": [
+                    17,
+                    6
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    15,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.34,
+            "walk_time": 0.22,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "simpe",
+                  "tile": [
+                    16,
+                    6
+                  ],
+                  "dir": "left"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    15,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.34,
+            "walk_time": 0.22,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "simpe",
+                  "tile": [
+                    16,
+                    5
+                  ],
+                  "dir": "down"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    15,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
           },
           {
             "speaker": "辛普",
             "portrait": "simpe",
+            "text": "一起来吧，芭芭拉，我们需要你。"
+          },
+          {
+            "beat": 0.38,
+            "walk_time": 0.26,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "simpe",
+                  "tile": [
+                    16,
+                    4
+                  ],
+                  "dir": "up"
+                },
+                {
+                  "id": "barbara",
+                  "tile": [
+                    15,
+                    7
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.38,
+            "walk_time": 0.26,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "barbara",
+                  "tile": [
+                    16,
+                    7
+                  ],
+                  "dir": "right"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 0.67,
+            "walk_time": 0.55,
+            "stage": {
+              "room": "orig-65",
+              "focus": [
+                16,
+                6
+              ],
+              "actors": [
+                {
+                  "id": "barbara",
+                  "tile": [
+                    16,
+                    4
+                  ],
+                  "dir": "up"
+                }
+              ]
+            }
+          },
+          {
+            "beat": 2.92,
+            "walk_time": 2.8,
             "stage": {
               "room": "orig-66",
-              "label": "德古拉大殿",
               "focus": [
                 13,
-                9
+                10
               ],
               "actors": [
                 {
                   "id": "boss-dracula",
-                  "kind": "enemy",
                   "tile": [
                     13,
                     8
                   ],
-                  "dir": "down"
+                  "dir": "down",
+                  "kind": "enemy"
                 },
                 {
                   "id": "william",
-                  "kind": "hero",
                   "tile": [
                     13,
                     12
                   ],
-                  "dir": "up"
+                  "dir": "up",
+                  "from": [
+                    13,
+                    30
+                  ]
                 },
                 {
                   "id": "simpe",
-                  "kind": "hero",
                   "tile": [
                     14,
                     12
                   ],
-                  "dir": "up"
+                  "dir": "up",
+                  "from": [
+                    14,
+                    31
+                  ]
                 },
                 {
                   "id": "barbara",
-                  "kind": "hero",
                   "tile": [
                     12,
                     12
                   ],
-                  "dir": "up"
+                  "dir": "up",
+                  "from": [
+                    12,
+                    31
+                  ]
                 }
               ]
             },
+            "pan_from": [
+              13,
+              30
+            ],
+            "shutter": true,
+            "music": "dracula"
+          },
+          {
+            "speaker": "魔王德古拉",
+            "portrait": "boss-dracula",
+            "text": "你们是圣血源战士！怎么会这么快就找到我的大殿，真难以相信。"
+          },
+          {
+            "speaker": "威廉",
+            "portrait": "william",
+            "text": "是啊，连我们也不敢相信，这么快就能见面，看来这次你运气不好。"
+          },
+          {
+            "speaker": "辛普",
+            "portrait": "simpe",
             "text": "德古拉，今天就送你回自己的世界去。"
           },
           {
             "speaker": "魔王德古拉",
             "portrait": "boss-dracula",
-            "stage": {
-              "room": "orig-66",
-              "label": "德古拉大殿",
-              "focus": [
-                13,
-                9
-              ],
-              "actors": [
-                {
-                  "id": "boss-dracula",
-                  "kind": "enemy",
-                  "tile": [
-                    13,
-                    8
-                  ],
-                  "dir": "down"
-                },
-                {
-                  "id": "william",
-                  "kind": "hero",
-                  "tile": [
-                    13,
-                    12
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "simpe",
-                  "kind": "hero",
-                  "tile": [
-                    14,
-                    12
-                  ],
-                  "dir": "up"
-                },
-                {
-                  "id": "barbara",
-                  "kind": "hero",
-                  "tile": [
-                    12,
-                    12
-                  ],
-                  "dir": "up"
-                }
-              ]
-            },
             "text": "哼哼，我倒想看看现在的圣血源战士实力如何，来吧！"
           }
         ],
@@ -11388,24 +12110,22 @@
         "subtitle": "德古拉大殿",
         "stage": {
           "room": "orig-66",
-          "label": "德古拉大殿",
           "focus": [
             13,
-            9
+            10
           ],
           "actors": [
             {
               "id": "boss-dracula",
-              "kind": "enemy",
               "tile": [
                 13,
                 8
               ],
-              "dir": "down"
+              "dir": "down",
+              "kind": "enemy"
             },
             {
               "id": "william",
-              "kind": "hero",
               "tile": [
                 13,
                 12
@@ -11414,7 +12134,6 @@
             },
             {
               "id": "simpe",
-              "kind": "hero",
               "tile": [
                 14,
                 12
@@ -11423,7 +12142,6 @@
             },
             {
               "id": "barbara",
-              "kind": "hero",
               "tile": [
                 12,
                 12
@@ -11434,12 +12152,32 @@
         },
         "lines": [
           {
+            "speaker": "魔王德古拉",
+            "portrait": "boss-dracula",
+            "text": "圣之血源战士，果然厉害！",
+            "music": "dracula"
+          },
+          {
             "speaker": "威廉",
             "portrait": "william",
             "text": "都说过这一仗我们能获胜，辛普、芭芭拉。"
           },
           {
-            "beat": 0.7,
+            "speaker": "魔王德古拉",
+            "portrait": "boss-dracula",
+            "text": "哼，你们似乎高兴得太早了！"
+          },
+          {
+            "speaker": "众人",
+            "portrait": "",
+            "text": "？"
+          },
+          {
+            "beat": 0.96,
+            "fx": "dracula_blink"
+          },
+          {
+            "beat": 0.72,
             "fx": "dracula_split",
             "fxTiles": [
               [

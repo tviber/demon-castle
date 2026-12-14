@@ -389,3 +389,104 @@ func run_magic_door(runner: Node, screenshots: String) -> Dictionary:
 	await host.get_tree().process_frame
 	return {"id": "magic-door-first-open", "group": "feedback", "fixture": ["clock-bell", 10, 12, 9],
 		"fixture_flags": [], "fixture_items": {"magic-key": 1}, "steps": rows, "passed": not failed}
+
+
+func _portrait(actor: String, phrase: String) -> bool:
+	var hud = world._hud
+	var bust := hud._message_portrait as TextureRect
+	return _expect("portrait " + actor + ": " + phrase, hud.is_message_open() and bust.is_visible_in_tree() and
+			bust.texture == load("res://assets/characters/%s/portrait.png" % actor) and
+			hud._message_title.text == DataDB.characters[actor]["name"] and phrase in hud._message_body.text and
+			not "：)" in hud._message_body.text and not world._can_accept_world_input())
+
+
+func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.enter_room("gate-bailey", Vector2i(10, 10), false, 2)
+	await _boot()
+	await _tap(KEY_UP)
+	if _expect("walk from main gate into foyer", await _wait_for_room("gate-hall")):
+		_portrait("kong", "先找哪里")
+		await _shot(screenshots, "foyer-kong")
+		await _tap(KEY_ENTER)
+		_portrait("helen", "左边长廊")
+		await _tap(KEY_ENTER)
+		_portrait("helen", "大门入口")
+		await host.get_tree().create_timer(0.45).timeout
+		_expect("guide centers original left doorway", world._camera.position == world._tile_center(Vector2i(6, 9)))
+		await _shot(screenshots, "foyer-helen")
+		await _tap(KEY_ENTER)
+		_portrait("helen", "地图")
+		await _tap(KEY_ENTER)
+		_portrait("kong", "出发")
+		await _tap(KEY_ENTER)
+		_expect("mission and camera return after the last line", await _ready() and GameState.mission_state("1") == 1 and
+			world._hud.dialogue_focus.x < 0 and not world._hud._message_portrait.visible and not world._overlay_open)
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "foyer-portraits", "group": "feedback", "fixture": ["gate-bailey", 2, 10, 10],
+		"fixture_flags": [], "steps": rows, "passed": not failed}
+
+
+func run_basement_portraits(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.enter_room("clock-sanctum", Vector2i(7, 6), false, 12)
+	await _boot()
+	await _tap(KEY_UP)
+	if _expect("enter basement through northern passage", await _wait_for_room("library-atrium")):
+		_portrait("kong", "同伴的微弱气息")
+		await _tap(KEY_ENTER)
+		_portrait("helen", "恶魔已经发现我们")
+		await _shot(screenshots, "basement-helen")
+		await _tap(KEY_ENTER)
+		_portrait("kong", "让它们来吧")
+		await _tap(KEY_ENTER)
+		_expect("basement event 30 persists", await _ready() and GameState.flags.get("original-event-30", false))
+		await _walk("R", "clock-sanctum", 12, 7, 6)
+		await _walk("U", "library-atrium", 27, 13, 19)
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "basement-portraits", "group": "feedback", "fixture": ["clock-sanctum", 12, 7, 6],
+		"fixture_flags": [], "steps": rows, "passed": not failed}
+
+
+func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.enter_room("library-seal", Vector2i(7, 26), false, 31)
+	GameState.flags["original-event-36"] = true
+	GameState.flags["iceApostleDefeated"] = true
+	await _boot()
+	if _expect("post-battle cell and captive", await _ready() and not GameState.has_service_skill("kong", "kong-mend")
+			and world._marker_layer.has_node("door-iron-37") and world._marker_layer.has_node("barbara")):
+		await _shot(screenshots, "rescue-cell")
+		await _tap(KEY_UP)
+		_expect("door opens before the rescue conversation", await _message_contains("铁门已打开"))
+		await _tap(KEY_ENTER)
+		await host.get_tree().create_timer(0.55).timeout
+		_portrait("kong", "我们来晚了")
+		await _tap(KEY_ENTER)
+		_portrait("barbara", "我没有事")
+		await _shot(screenshots, "rescue-barbara")
+		for phrase in ["威廉和辛普", "困在这里", "微弱气息", "绝不会轻易倒下", "离开吧", "忆之小屋"]:
+			await _tap(KEY_ENTER)
+			_expect(phrase, phrase in world._hud._message_body.text)
+		await _tap(KEY_ENTER)
+		if _expect("finish rescue, then return to hut", await _wait_for_room("orig-50") and
+				GameState.flags.get("original-event-37", false) and GameState.current_original_scene == 50):
+			_portrait("kong", "好好休息")
+			await _tap(KEY_ENTER)
+			_portrait("barbara", "一起去")
+			await _tap(KEY_ENTER)
+			_portrait("helen", "身体很虚弱")
+			await _shot(screenshots, "hut-lesson")
+			await _dismiss()
+			_expect("Barbara grants healing once and progress survives loading", await _ready() and GameState.save_game()
+				and GameState.load_game() and GameState.party.has("barbara") and GameState.flags.get("original-event-38", false)
+				and GameState.skills_for_hero("kong").count("kong-mend") == 1)
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "water-rescue", "group": "feedback", "fixture": ["library-seal", 31, 7, 26],
+		"fixture_flags": ["original-event-36", "iceApostleDefeated"], "steps": rows, "passed": not failed}

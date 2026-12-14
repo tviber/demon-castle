@@ -11,6 +11,7 @@ func _ready() -> void:
 	_check_round_trip()
 	_check_backup_recovery()
 	_check_legacy_migration()
+	_check_story_skills()
 	_check_import_export_round_trip()
 	_check_load_failures()
 	if _failures.is_empty():
@@ -28,6 +29,17 @@ func _ready() -> void:
 	for failure in _failures:
 		push_error("SAVE_ROBUSTNESS_FAIL: " + failure)
 	get_tree().quit(1)
+
+
+func _check_story_skills() -> void:
+	GameState.new_game()
+	var mend := DataDB.original_skill_id(102)
+	var payload := GameState._build_save_payload()
+	_check(GameState._apply_save_payload(payload) and mend not in GameState.skills_for_hero("kong"),
+		"new save granted the rescue skill early")
+	payload.erase("story_skill_grants")
+	_check(GameState._apply_save_payload(payload) and mend in GameState.skills_for_hero("kong"),
+		"legacy save lost its starting skill")
 
 
 func _check_round_trip() -> void:

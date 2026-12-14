@@ -1,66 +1,108 @@
 extends Node
 
-# Regression for cutscene staging: actors must walk into / across / out of a
-# scene instead of teleporting between stage lines.
-
+# Walk the real prologue, stubbing only battle results. The full-route test
+# plays those battles but fast-forwards cutscenes, so it cannot verify staging.
 var _main: Node
 var _failures: Array[String] = []
+var _capture := OS.get_environment("DC_STAGE_SHOTS")
+var _walk_frames := {}
+var _dracula: Array[String] = []
+var _dialogue_count := 0
+var _duet_count := 0
+var _seen := {}
 
 
 func _check(ok: bool, label: String) -> void:
-	print("STAGE_WALK_CHECK=%s %s" % ["ok" if ok else "FAIL", label])
-	if not ok:
+	if not ok and not label in _failures:
 		_failures.append(label)
-
-
-func _actor_y(actor_id: String) -> float:
-	var holder: Node2D = _main._cutscene_actor_holders.get(actor_id)
-	if holder == null or not is_instance_valid(holder):
-		return -1.0
-	return holder.position.y
+		push_error("STAGE_WALK_FAIL " + label)
 
 
 func _ready() -> void:
 	get_window().size = Vector2i(1280, 720)
-	await get_tree().process_frame
-	await get_tree().process_frame
 	_main = load("res://scenes/main.tscn").instantiate()
 	add_child(_main)
-	await get_tree().create_timer(0.8).timeout
-
-	_main._play_cutscene("intro-gate")
-	# Sample every 40ms across the four staging beats of the prologue.
-	var samples: Array = []
-	for _i in range(85):
+	await get_tree().process_frame
+	_main._begin_new_game()
+	_main._skip_intro()
+	await get_tree().process_frame
+	var battles := []
+	for tick in 3000:
+		if _main.battle_scene != null:
+			var encounter: String = _main.pending_scripted_battle.encounter
+			battles.append(encounter)
+			_main._on_battle_finished({"victory": not _main.pending_scripted_battle.scripted_defeat})
+		elif _main.overlay_kind != "cutscene":
+			break
+		elif not _main._stage_changing:
+			var line: Dictionary = _main.cutscene_lines[_main.cutscene_index]
+			if line.has("beat"):
+				_sample_walk()
+				if line.has("intertitle"):
+					_check(_main.active_overlay.has_node("Intertitle"), "missing two-days-later card")
+				if not _capture.is_empty() and line.has("walk_time") and line.walk_time > 1.0:
+					await _shot("%d-walk-%d" % [battles.size(), _main.cutscene_index])
+			else:
+				await _check_dialogue(line)
+				var press := InputEventAction.new()
+				press.action = "confirm"
+				press.pressed = true
+				Input.parse_input_event(press)
+				var release := press.duplicate()
+				release.pressed = false
+				Input.parse_input_event(release)
 		await get_tree().create_timer(0.04).timeout
-		samples.append({
-			"idx": int(_main.cutscene_index),
-			"william": _actor_y("william"),
-			"simpe": _actor_y("simpe"),
-		})
-
-	for idx in [0, 1]:
-		var ys: Dictionary = {}
-		for s in samples:
-			if int(s["idx"]) == idx and float(s["william"]) >= 0.0:
-				ys[str(roundf(float(s["william"])))] = true
-		_check(ys.size() >= 3, "intro-gate line %d: William walks in (distinct y=%d)" % [idx, ys.size()])
-
-	var simpe_ys: Dictionary = {}
-	for s in samples:
-		if int(s["idx"]) == 2 and float(s["simpe"]) >= 0.0:
-			simpe_ys[str(roundf(float(s["simpe"])))] = true
-	_check(simpe_ys.size() >= 3, "intro-gate line 2: new cast member walks in (distinct y=%d)" % [simpe_ys.size()])
-
-	var simpe_walk_ys: Dictionary = {}
-	for s in samples:
-		if int(s["idx"]) == 3 and float(s["simpe"]) >= 0.0:
-			simpe_walk_ys[str(roundf(float(s["simpe"])))] = true
-	_check(simpe_walk_ys.size() >= 3, "intro-gate line 3: Simpe walks to position (distinct y=%d)" % [simpe_walk_ys.size()])
-
-	_main._finish_cutscene()
+	_check(battles == ["prologue-hall-mobs", "prologue-dracula-solo", "prologue-dracula-twin"], "battle order")
+	for actor in ["william", "simpe", "barbara", "kong", "helen"]:
+		_check(_walk_frames.get(actor, {}).size() == 3, actor + " did not animate all three upward walk frames")
+	_check(_dialogue_count == 68, "expected 68 source dialogue lines; got " + str(_dialogue_count))
+	_check(_dracula.size() == 6 and _dracula[0].begins_with("你们是圣血源战士") and _dracula[-1].begins_with("哈哈哈"), "Dracula before/after both fights")
+	_check(_duet_count == 7, "Kong and Helen conversation")
+	var world: Node = _main.world
+	_check(world.current_room_id == "gate-bailey" and world.player_tile == Vector2i(11, 35), "scene 125 handoff")
+	world._try_step("down")
+	await get_tree().create_timer(1.0).timeout
+	_check(world.current_room_id == "gate-approach" and not world._paused, "walk back to the entrance without restarting prologue")
 	if _failures.is_empty():
-		print("STAGE_WALK_OK")
-	else:
-		push_error("STAGE_WALK_FAIL: %d checks failed" % _failures.size())
+		print("STAGE_WALK_OK lines=", _dialogue_count, " dracula=", _dracula.size(), " duet=", _duet_count)
 	get_tree().quit(0 if _failures.is_empty() else 1)
+
+
+func _sample_walk() -> void:
+	for id in _main._cutscene_actor_holders:
+		var actor: Node2D = _main._cutscene_actor_holders[id]
+		if not actor.has_node("WalkSheet"):
+			continue
+		var sheet: Sprite2D = actor.get_node("WalkSheet")
+		var before: Vector2 = actor.get_meta("previous", actor.position)
+		if actor.position.y < before.y - 0.5 and actor.position.x == before.x:
+			if actor.has_meta("walk") and actor.get_meta("walk").is_running():
+				_check(sheet.frame < 3, id + " facing backwards while going up")
+				_walk_frames.get_or_add(id, {})[sheet.frame] = true
+		actor.set_meta("previous", actor.position)
+
+
+func _check_dialogue(line: Dictionary) -> void:
+	_dialogue_count += 1
+	var label: RichTextLabel = _main.active_overlay.find_child("Body", true, false)
+	_check(label.is_visible_in_tree() and label.text == line.text, "missing dialogue: " + line.text)
+	if not line.portrait.is_empty():
+		var portrait: TextureRect = _main._cutscene_portrait
+		_check(portrait.is_visible_in_tree() and portrait.texture != null and line.portrait in portrait.texture.resource_path, "missing portrait: " + line.speaker)
+	if line.speaker == "魔王德古拉":
+		_dracula.append(line.text)
+	if line.get("duet", false):
+		_duet_count += 1
+		var partner: TextureRect = _main._cutscene_partner
+		_check(partner.is_visible_in_tree() and partner.texture != _main._cutscene_portrait.texture, "both portraits visible")
+	if not _capture.is_empty():
+		await _shot(line.portrait + ("-duet" if line.get("duet", false) else ""))
+
+
+func _shot(key: String) -> void:
+	if _seen.has(key):
+		return
+	_seen[key] = true
+	await get_tree().create_timer(0.31).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_capture.path_join(key + ".png"))

@@ -1,6 +1,7 @@
 extends Node
 
 const MAIN = preload("res://scenes/main.tscn")
+const MAP_PANEL = preload("res://scripts/exploration/map_panel.gd")
 const BATTLE = preload("res://scenes/battle.tscn")
 const SHOP = preload("res://scripts/exploration/shop_overlay.gd")
 const NPC_SERVICE = preload("res://scripts/exploration/npc_service_overlay.gd")
@@ -266,18 +267,74 @@ func _hut_variant() -> void:
 	_check(GameState.save_game() and GameState.load_game() and int(DataDB.call("active_scene_for_room", "orig-50")) == 104, "hut scene variant did not survive reload")
 
 
+func _press_map_key(code: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		event.keycode = code
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+		await get_tree().process_frame
+
+
 func _map_and_world_input() -> void:
+	for room: Dictionary in DataDB.rooms_walk.values():
+		for scene in room["source_scenes"]:
+			var region := MAP_PANEL.region_for(int(scene))
+			_check(MAP_PANEL.FIRST.has(region) != MAP_PANEL.SECOND.has(region),
+				"scene %d must resolve to exactly one map page" % int(scene))
+	for page in [MAP_PANEL.FIRST, MAP_PANEL.SECOND]:
+		var occupied: Array[Rect2] = []
+		for parts: Array in page.values():
+			for rect: Rect2 in parts:
+				for other in occupied:
+					_check(not rect.intersects(other), "overlapping map rooms")
+				occupied.append(rect)
+	_check(MAP_PANEL.SECOND[42].size() == 4 and MAP_PANEL.region_for(31) == 12,
+		"multipart middle hall or grouped dungeon was split")
+	_check(MAP_PANEL.SECOND.has(MAP_PANEL.region_for(103)) and MAP_PANEL.FIRST.has(MAP_PANEL.region_for(14)),
+		"bedroom variants resolved by physical map instead of scene")
 	await _settle_world()
-	_world._open_map()
-	await get_tree().process_frame
+	await _press_map_key(KEY_ENTER)
 	var map_overlay: Variant = _world._active_overlay
 	if not (map_overlay is Control) or not map_overlay.has_method("handle_back"):
 		_check(false, "exploration did not open MapScreen")
 		return
 	_check(not _world._can_accept_world_input(), "opening map leaked input to world")
-	map_overlay.handle_back()
-	await get_tree().process_frame
+	_check(map_overlay._here == 104 and not map_overlay._upper, "wrong memory hut entrance")
+	map_overlay._lit = true
+	_check(map_overlay._region_color(104, 0) == Color.RED and map_overlay._region_color(50, 0) == MAP_PANEL.HUT,
+		"current hut must flash independently of its other entrances")
+	map_overlay._blink()
+	_check(map_overlay._region_color(104, 0) == MAP_PANEL.HUT, "blink did not restore green room")
+	await _press_map_key(KEY_KP_1)
 	_check(_world._can_accept_world_input(), "closing map did not restore exploration controls")
+	_world._activate_room("orig-42", Vector2i(-1, -1), "up", false, false, false, false, 42)
+	await _press_map_key(KEY_1)
+	map_overlay = _world._active_overlay
+	if map_overlay != null:
+		_check(map_overlay._upper and map_overlay._here == 42, "middle hall opened wrong map page")
+		map_overlay._lit = true
+		for index in 4:
+			_check(map_overlay._region_color(42, index) == Color.RED, "middle hall pulse must cover all four parts")
+		await _press_map_key(KEY_ENTER)
+	else:
+		_check(false, "1 did not open the map")
+	_check(_world._can_accept_world_input(), "confirm did not return to exploration")
+	var start: Vector2i = _world.player_tile
+	await _press_map_key(KEY_TAB)
+	if _world._active_overlay != null:
+		await _press_map_key(KEY_LEFT)
+		_check(not _world._active_overlay._upper and _world.player_tile == start, "paging moved the player")
+		await _press_map_key(KEY_ESCAPE)
+	else:
+		_check(false, "Tab did not open the map")
+	_check(_world._can_accept_world_input(), "Esc did not close the map")
+	_world._hud.show_message("海伦", "地图")
+	await _press_map_key(KEY_1)
+	_check(_world._hud.is_message_open() and not _world._overlay_open, "map shortcut stole dialogue input")
+	await _press_map_key(KEY_ENTER)
+	_check(_world._can_accept_world_input() and _world.player_tile == start, "dialogue confirm leaked to the world")
 	_world.set_world_paused(true)
 	get_node("/root/MapScreen").call("open_map", _world, _world.current_room_id)
 	await get_tree().process_frame
@@ -379,9 +436,12 @@ func _services() -> void:
 		GameState.new_game()
 		GameState.flags["original-event-12"] = true
 		_world._activate_room("gallery-portrait-hall", Vector2i(-1, -1), "down", false, false, false, false, 25)
-		_check(_world._hud.is_message_open() and "谢谢你们送我回来" in _world._hud._message_body.text,
-			"mission and reward text from the library entry script was discarded")
-		_world._hud.close_message(false)
+		_check(_world._hud.is_message_open() and "这里就是藏书馆" in _world._hud._message_body.text,
+			"library introduction did not precede the escort reward")
+		_world._hud.advance_message()
+		_check("谢谢你们送我回来" in _world._hud._message_body.text, "escort reward dialogue was discarded")
+		_world._hud.close_message()
+		await get_tree().process_frame
 		if _world._hud._toast_tween != null and _world._hud._toast_tween.is_valid():
 			_world._hud._toast_tween.kill()
 		_world._hud._toast_queue.clear()

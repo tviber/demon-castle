@@ -29,6 +29,8 @@ func _run() -> void:
 		"healing-light": "run_healing_light",
 		"original-table-book": "run_original_book", "original-foyer": "run_original_foyer",
 		"magic-door-first-open": "run_magic_door",
+		"foyer-portraits": "run_foyer_portraits", "basement-portraits": "run_basement_portraits",
+		"water-rescue": "run_water_rescue",
 	}
 	for id in feedback_cases:
 		if only not in ["", "feedback", id]:
@@ -107,6 +109,9 @@ func _replay(route: Dictionary) -> Dictionary:
 	if str(route["id"]).begins_with("left-hall-south-"):
 		# Model revisiting the foyer after its one-time opening mission.
 		fixture_flags.assign(["original-event-96"])
+	elif route["id"] == "furnace-library-roundtrip":
+		# Revisit. The first journey is covered by basement-portraits.
+		fixture_flags.assign(["original-event-30"])
 	for flag in fixture_flags:
 		GameState.flags[flag] = true
 	GameState.enter_room(str(initial[0]), Vector2i(int(initial[2]), int(initial[3])), false, int(initial[1]))

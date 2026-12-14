@@ -244,7 +244,7 @@ func _build_status_view() -> void:
 	var stats = GameState.effective_hero_stats(exp._selected_id)
 	var level := int(hero.get("level", 1))
 	var xp := int(hero.get("xp", 0))
-	var next_xp := GameState.xp_for_next_level(level)
+	var next_xp := GameState.xp_for_next_level(level, exp._selected_id)
 
 	exp._content_box.add_child(exp._make_hero_card(exp._selected_id, GameState.active_party.has(exp._selected_id), Callable()))
 
@@ -283,7 +283,7 @@ func _build_status_view() -> void:
 		UIStyle.STEEL_SOFT if flee_bonus > 0 else UIStyle.TEXT_MUTED
 	))
 	stat_grid.add_child(UIStyle.make_label(
-		"升级经验  %d / %d" % [xp, next_xp] if level < GameState.MAX_LEVEL else "已达最高等级",
+		"升级还需  %d 经验" % maxi(0, next_xp - xp) if level < GameState.MAX_LEVEL else "已达最高等级",
 		16,
 		UIStyle.GOLD
 	))

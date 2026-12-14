@@ -3,74 +3,121 @@ extends Control
 signal closed
 
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
-const FLOOR_NAMES := {-4: "地下四层", -3: "地下三层", -2: "地下二层", -1: "地下一层", 0: "外围", 1: "一层", 2: "二层", 3: "三层", 4: "四层", 5: "五层", 6: "最终迷宫", 7: "时空之门"}
-const AREA_FLOORS := {"gate": 1, "graveyard": 1, "castle": 1, "catacomb": 2, "clocktower": 3,
-	"gallery": 4, "library": 5, "throne": 6}
-const GRID_COLUMNS := 9
-const GRID_ROWS := 8
+const ROOM := Color("18a0e7")
+const PASSAGE := Color("2a53d2")
+const HUT := Color("1fcc23")
+const SEAL := Color("e7df19")
+const BLINK_SECONDS := 4.0 / 16.0
+
+# Keys are representative scene numbers, not physical room IDs. Backgrounds
+# are shared by distinct bedrooms, side passages and memory hut entrances.
+# This landscape schematic is drawn on a new grid; no bitmap is needed.
+const FIRST := {
+	1: [Rect2(31, 45, 10, 4)], 2: [Rect2(31, 40, 10, 4)], 7: [Rect2(26, 33, 20, 6)],
+	5: [Rect2(9, 35, 17, 2)], 6: [Rect2(9, 26, 2, 9)], 32: [Rect2(7, 22, 6, 4)],
+	8: [Rect2(28, 17, 2, 16)], 9: [Rect2(42, 17, 2, 16)],
+	13: [Rect2(20, 28, 7, 4)], 14: [Rect2(20, 23, 7, 4)], 15: [Rect2(20, 18, 7, 4)],
+	50: [Rect2(31, 26, 6, 4)], 91: [Rect2(33, 18, 6, 6)],
+	16: [Rect2(44, 30, 8, 2)], 17: [Rect2(47, 25, 6, 4)],
+	101: [Rect2(44, 22, 8, 2)], 18: [Rect2(47, 18, 6, 3)], 19: [Rect2(54, 18, 5, 3)],
+	20: [Rect2(46, 35, 16, 2)], 21: [Rect2(60, 31, 2, 4)], 39: [Rect2(58, 25, 6, 6)],
+	10: [Rect2(5, 15, 30, 2)], 11: [Rect2(36, 15, 31, 2)],
+	12: [Rect2(2, 10, 6, 4)], 49: [Rect2(10, 10, 6, 4)],
+	23: [Rect2(18, 10, 7, 4)], 22: [Rect2(26, 10, 7, 4)],
+	104: [Rect2(44, 10, 6, 4)], 40: [Rect2(51, 6, 9, 8)], 51: [Rect2(61, 10, 6, 4)],
+	60: [Rect2(54, 1, 6, 4)], 41: [Rect2(44, 5, 6, 4)],
+	44: [Rect2(34, 6, 10, 2)], 4: [Rect2(27, 0, 13, 5)],
+}
+const SECOND := {
+	24: [Rect2(8, 34, 25, 7)], 25: [Rect2(5, 27, 11, 6)], 26: [Rect2(9, 21, 7, 5)],
+	48: [Rect2(7, 15, 10, 5)], 103: [Rect2(7, 9, 10, 5)],
+	47: [Rect2(21, 17, 10, 5)], 45: [Rect2(21, 10, 10, 5)],
+	46: [Rect2(3, 0, 10, 5)], 106: [Rect2(23, 0, 7, 5)],
+	42: [Rect2(18, 8, 2, 26), Rect2(7, 6, 37, 2), Rect2(42, 8, 2, 19), Rect2(40, 27, 6, 4)],
+	108: [Rect2(34, 20, 8, 2)], 109: [Rect2(34, 14, 7, 5)], 43: [Rect2(40, 34, 14, 5)],
+}
+
+# A doorway spans the gap between two rooms, not the distance between centers.
+const FIRST_DOORS := [
+	Rect2(35, 44, 2, 1), Rect2(35, 39, 2, 1),
+	Rect2(27, 29, 1, 2), Rect2(27, 24, 1, 2), Rect2(27, 19, 1, 2), Rect2(30, 27, 1, 2),
+	Rect2(49, 29, 2, 1), Rect2(49, 21, 2, 1), Rect2(53, 18.5, 1, 2),
+	Rect2(35, 15, 1, 2), Rect2(5, 14, 2, 1), Rect2(12, 14, 2, 1),
+	Rect2(20, 14, 2, 1), Rect2(28, 14, 2, 1), Rect2(25, 11, 1, 2),
+	Rect2(46, 14, 2, 1), Rect2(54, 14, 2, 1), Rect2(63, 14, 2, 1),
+	Rect2(56, 5, 2, 1), Rect2(50, 6, 1, 2), Rect2(34, 5, 2, 1),
+]
+const SECOND_DOORS := [
+	Rect2(11, 33, 2, 1), Rect2(11, 26, 2, 1), Rect2(17, 16, 1, 2), Rect2(17, 10, 1, 2),
+	Rect2(20, 18, 1, 2), Rect2(20, 11, 1, 2), Rect2(7, 5, 2, 1), Rect2(25, 5, 2, 1),
+	Rect2(37, 19, 2, 1), Rect2(42, 31, 2, 3),
+]
 
 var room_id := ""
-var _floor := 1
-var _positions: Dictionary = {}
-var _selected := ""
-var _floors: OptionButton
+var _here := 0
+var _upper := false
+var _page: Dictionary
+var _title: Label
+var _switch: Button
 var _map: Control
-var _legend: Label
-var _pulse := 0.0
+var _lit := true
+
+
+# The original map omits the prologue, throne and unused cemetery scenes.
+# Keep those inspectable at the corresponding landmark for old saves/playtests.
+static func region_for(scene: int) -> int:
+	match scene:
+		3: return 44
+		4, 52, 53, 54, 55: return 4
+		12, 27, 28, 29, 30, 31: return 12
+		32, 33, 34, 35, 36, 37, 38: return 32
+		50, 105, 107: return 50
+		91, 92, 93, 123, 124: return 91
+		102: return 11
+		109, 110, 111, 112, 113, 114, 115: return 109
+		120, 125: return 1
+		121: return 2
+		122: return 7
+		126: return 60
+	return 60 if scene >= 60 and scene <= 90 else scene
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(UIStyle.make_scrim(0.76))
-	_layout_positions()
-	_floor = int(_positions.get(room_id, {}).get("floor", 1))
-	_selected = room_id
-	var margin := MarginContainer.new()
-	for edge in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 14)
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(margin)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(18, UIStyle.GLASS_ELEVATED, true))
-	margin.add_child(panel)
+	var background := ColorRect.new()
+	background.color = Color.BLACK
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(background)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 8)
-	panel.add_child(body)
+	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	body.offset_left = 14
+	body.offset_top = 10
+	body.offset_right = -14
+	body.offset_bottom = -12
+	add_child(body)
 	var heading := HBoxContainer.new()
 	body.add_child(heading)
-	var title := UIStyle.make_heading("恶魔城地图", 24, UIStyle.GOLD_BRIGHT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
-	_floors = OptionButton.new()
-	_floors.custom_minimum_size = Vector2(132, 44)
-	heading.add_child(_floors)
-	var close := UIStyle.make_button("返回", Callable(self, "handle_back"), 16)
-	close.custom_minimum_size = Vector2(82, 44)
-	heading.add_child(close)
-	var floors: Array = []
-	for record: Dictionary in _positions.values():
-		var level := int(record["floor"])
-		if not floors.has(level):
-			floors.append(level)
-	floors.sort()
-	for level: int in floors:
-		var label := str(FLOOR_NAMES.get(level, "%d 层" % level))
-		_floors.add_item(label, level)
-		if level == _floor:
-			_floors.select(_floors.item_count - 1)
-	_floors.item_selected.connect(_select_floor)
+	_title = UIStyle.make_heading("", 20)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(_title)
+	_switch = UIStyle.make_button("", _turn_page)
+	var close := UIStyle.make_button("返回", handle_back)
+	for button in [_switch, close]:
+		button.custom_minimum_size = Vector2(86, 44)
+		button.focus_mode = Control.FOCUS_NONE
+		heading.add_child(button)
 	_map = Control.new()
 	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_map.custom_minimum_size = Vector2(0, 135)
-	_map.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_map.draw.connect(_draw_map)
 	_map.resized.connect(_map.queue_redraw)
-	_map.gui_input.connect(_map_input)
 	body.add_child(_map)
-	_legend = UIStyle.make_body_label("", 15, UIStyle.TEXT_MUTED)
-	_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_legend)
-	_update_legend()
+	_here = region_for(DataDB.active_scene_for_room(room_id))
+	_show_floor(SECOND.has(_here))
+	var blink := Timer.new()
+	blink.wait_time = BLINK_SECONDS
+	blink.timeout.connect(_blink)
+	add_child(blink)
+	blink.start()
 
 
 func handle_back() -> bool:
@@ -78,143 +125,75 @@ func handle_back() -> bool:
 	return true
 
 
-func _select_floor(index: int) -> void:
-	_floor = _floors.get_item_id(index)
-	_selected = room_id if int(_positions.get(room_id, {}).get("floor", -1)) == _floor else ""
-	_update_legend()
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("map") or event.is_action_pressed("confirm"):
+		get_viewport().set_input_as_handled()
+		handle_back()
+	elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
+		get_viewport().set_input_as_handled()
+		_turn_page()
+
+
+func _turn_page() -> void:
+	_show_floor(not _upper)
+
+
+func _show_floor(upper: bool) -> void:
+	_upper = upper
+	_page = SECOND if upper else FIRST
+	_switch.text = "查看一层" if upper else "查看二层"
+	_title.text = "二层" if upper else "一层"
+	if _page.has(_here):
+		var scene := DataDB.active_scene_for_room(room_id)
+		var name_override := {101: "宴会厅过道", 103: "二层卧室"}
+		_title.text = str(name_override.get(scene, DataDB.room_display_name(room_id)))
+	_lit = true
 	_map.queue_redraw()
 
 
-func _update_legend() -> void:
-	var here := DataDB.room_display_name(room_id)
-	var selected := ""
-	if not _selected.is_empty() and _selected != room_id:
-		selected = "   ·   查看：%s" % DataDB.room_display_name(_selected)
-	_legend.text = "红色：当前位置 %s   ·   金色：已探索   ·   灰色：未探索%s" % [here, selected]
+func _blink() -> void:
+	if _page.has(_here):
+		_lit = not _lit
+		_map.queue_redraw()
 
 
-func _layout_positions() -> void:
-	var used: Dictionary = {}
-	var room_ids := DataDB.rooms_walk.keys()
-	room_ids.sort_custom(func(a, b): return _room_number(str(a)) < _room_number(str(b)))
-	# The verified 26 original UI anchors keep their coordinates.
-	for id: String in room_ids:
-		var room := DataDB.room(id)
-		var raw: Variant = room.get("world_map", {})
-		if raw is Dictionary and raw.has("x") and raw.has("y"):
-			var level := int(raw.get("floor", 1))
-			var point := Vector2(float(raw["x"]), float(raw["y"])) / 100.0
-			if not used.has(level):
-				used[level] = []
-			# Legacy anchor tables repeat a few coordinates on the same floor.
-			# Give each of these rooms its own selectable marker.
-			while used[level].has(point):
-				point = Vector2(fmod(point.x + 0.065, 0.90) + 0.05, point.y)
-			_positions[id] = {"floor": level, "point": point}
-			used[level].append(point)
-	# Lay the remaining physical maps out on a collision-free per-floor grid;
-	# no synthetic or story-only scene is introduced as a map node.
-	for id: String in room_ids:
-		if _positions.has(id):
-			continue
-		var room := DataDB.room(id)
-		var level := _infer_floor(room, id)
-		if not used.has(level):
-			used[level] = []
-		var point := Vector2(0.5, 0.5)
-		var best_spacing := -1.0
-		for index in GRID_COLUMNS * GRID_ROWS:
-			var col := index % GRID_COLUMNS
-			var row := (index - col) / GRID_COLUMNS
-			var candidate := Vector2(
-				0.07 + 0.86 * float(col) / (GRID_COLUMNS - 1),
-				0.08 + 0.84 * float(row) / (GRID_ROWS - 1))
-			var clearance := 1.0
-			for occupied: Vector2 in used[level]:
-				clearance = minf(clearance, occupied.distance_to(candidate))
-			if clearance > best_spacing:
-				point = candidate
-				best_spacing = clearance
-		used[level].append(point)
-		_positions[id] = {"floor": level, "point": point}
-
-
-func _room_number(id: String) -> int:
-	var origins: Array = DataDB.room(id).get("source_scenes", [])
-	return int(origins[0]) if not origins.is_empty() else 9999
-
-
-func _infer_floor(room: Dictionary, id: String) -> int:
-	if room.has("display_floor"):
-		return int(room["display_floor"])
-	var name := DataDB.room_display_name(id)
-	if "小屋" in name or "祈祷场" in name:
-		return 0
-	var area := str(room.get("area", ""))
-	return int(AREA_FLOORS.get(area, 0))
-
-
-func _point(id: String) -> Vector2:
-	var record: Dictionary = _positions[id]
-	return Vector2(13, 13) + Vector2(record["point"]) * (_map.size - Vector2(26, 26))
+func _region_color(region: int, index: int) -> Color:
+	if _lit and region == _here:
+		return Color.RED
+	match region:
+		50, 104, 106: return HUT
+		91: return SEAL
+		5, 6, 8, 9, 10, 11, 16, 20, 21, 44, 101, 108: return PASSAGE
+		42: return ROOM if index == 3 else PASSAGE
+	return ROOM
 
 
 func _draw_map() -> void:
-	_map.draw_rect(Rect2(Vector2.ZERO, _map.size), Color(0.055, 0.043, 0.075, 0.93))
-	var drawn: Dictionary = {}
-	for id: String in _positions:
-		if _positions[id]["floor"] != _floor:
+	var grid := Vector2(57, 43) if _upper else Vector2(69, 51)
+	var unit := minf(_map.size.x / grid.x, _map.size.y / grid.y)
+	var origin := (_map.size - grid * unit) * 0.5 + Vector2(0, unit)
+	var doors := SECOND_DOORS if _upper else FIRST_DOORS
+	# Outline the silhouette once, without seams at adjoining passage segments.
+	for edge in [maxf(1.0, roundf(unit * 0.2)), 0.0]:
+		for region: int in _page:
+			var parts: Array = _page[region]
+			for i in parts.size():
+				_fill(parts[i], origin, unit, edge, _region_color(region, i))
+		for door: Rect2 in doors:
+			_fill(door, origin, unit, edge, PASSAGE)
+	# Front stairs and the rear passage are the two crossings between pages.
+	for region: int in ([24, 43] if _upper else [7, 44]):
+		if region == _here and _lit:
 			continue
-		for exit: Dictionary in DataDB.room(id).get("exits", []):
-			var other := str(exit.get("room", ""))
-			if not _positions.has(other) or _positions[other]["floor"] != _floor:
-				continue
-			var edge := [id, other]
-			edge.sort()
-			var key := "|".join(edge)
-			if drawn.has(key):
-				continue
-			drawn[key] = true
-			var connected := bool(GameState.visited.get(id, false)) and bool(GameState.visited.get(other, false))
-			_map.draw_line(_point(id), _point(other), Color(0.58, 0.45, 0.34, 0.64) if connected else Color(0.30, 0.29, 0.37, 0.45), 1.7, true)
-	for id: String in _positions:
-		if _positions[id]["floor"] != _floor:
-			continue
-		var is_here := id == room_id
-		var color := UIStyle.GOLD if GameState.visited.get(id, false) else Color(0.42, 0.42, 0.50)
-		if is_here:
-			color = Color(1.0, 0.22, 0.28, 0.69 + 0.30 * (0.5 + 0.5 * sin(_pulse * 5.0)))
-			_map.draw_arc(_point(id), 12.0, 0.0, TAU, 24, color, 2, true)
-		_map.draw_circle(_point(id), 6.0 if is_here or id == _selected else 4.2, color, true, -1, true)
-		if id == _selected and not is_here:
-			_map.draw_arc(_point(id), 9.0, 0.0, TAU, 24, Color.WHITE, 1, true)
+		var rect: Rect2 = _page[region][0]
+		var center := (origin + rect.get_center() * unit).round()
+		var step := maxf(1.0, roundf(unit * 0.3))
+		for i in 3:
+			var y := i - 1 if _upper else 1 - i
+			_map.draw_rect(Rect2(center + Vector2(2 * i - 3, y) * step, Vector2(2, 1) * step), Color.WHITE)
 
 
-func _map_input(event: InputEvent) -> void:
-	var local: Vector2
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		local = event.position
-	elif event is InputEventScreenTouch and event.pressed:
-		local = event.position
-	else:
-		return
-	var closest := ""
-	var distance := 23.0
-	for id: String in _positions:
-		if _positions[id]["floor"] != _floor:
-			continue
-		var next := _point(id).distance_to(local)
-		if next < distance:
-			distance = next
-			closest = id
-	if not closest.is_empty():
-		_selected = closest
-		_update_legend()
-		_map.queue_redraw()
-		_map.accept_event()
-
-
-func _process(delta: float) -> void:
-	_pulse += delta
-	if _map != null and int(_positions.get(room_id, {}).get("floor", -1)) == _floor:
-		_map.queue_redraw()
+func _fill(rect: Rect2, origin: Vector2, unit: float, edge: float, color: Color) -> void:
+	var start := (origin + rect.position * unit).round()
+	var end := (origin + rect.end * unit).round()
+	_map.draw_rect(Rect2(start, end - start).grow(edge), Color("e6e6e6") if edge > 0.0 else color)

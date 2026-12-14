@@ -639,6 +639,7 @@ func _build_save_payload() -> Dictionary:
 	updated_at = Time.get_unix_time_from_system()
 	return {
 		"version": SAVE_VERSION,
+		"story_skill_grants": true,
 		"current_room": current_room,
 		"current_original_scene": current_original_scene,
 		"player_tile": [player_tile.x, player_tile.y],
@@ -770,6 +771,10 @@ func _apply_save_payload(parsed: Dictionary) -> bool:
 	equipment_bag = migrated.get("equipment_bag", {}).duplicate(true)
 	_restore_incompatible_equipment_to_bag()
 	flags = migrated.get("flags", {}).duplicate(true)
+	# Earlier versions gave Kong skill 102 from level one instead of scene 50.
+	# Retain the skill on old saves without pretending the rescue already happened.
+	if not migrated.get("story_skill_grants", false):
+		grant_service_skill("kong", "kong-mend")
 	visited = {}
 	for room_id in migrated.get("visited", {}):
 		if migrated["visited"][room_id]:

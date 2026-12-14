@@ -1,130 +1,66 @@
 #!/usr/bin/env python3
-"""Subset NotoSansSC.ttf to only glyphs used by the Godot project plus ASCII.
+"""Check bundled Chinese font coverage or regenerate compact weights from Noto CJK.
 
-Usage (requires fonttools: `pip install fonttools`):
-    python3 scripts/subset_font.py --dry-run
-    python3 scripts/subset_font.py --apply
-    python3 scripts/subset_font.py --output /tmp/NotoSansSC-subset.ttf
+Get the three NotoSansCJKsc-{Regular,Medium,Bold}.otf source files from
+https://github.com/notofonts/noto-cjk/tree/Sans2.004/Sans/OTF/SimplifiedChinese
+Use: python3 scripts/subset_font.py --source-dir /path/to/Noto-source
+Without --source-dir, checks the checked-in subsets (requires fontTools).
 """
 
 from __future__ import annotations
 
 import argparse
-import sys
+import string
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-GODOT = ROOT / "godot"
-FONT_PATH = GODOT / "assets" / "ui" / "fonts" / "NotoSansSC.ttf"
+from fontTools import subset
+from fontTools.ttLib import TTFont
 
-SCAN_GLOBS = (
-    ("data", "*.json"),
-    ("scripts", "**/*.gd"),
-    ("scenes", "**/*.tscn"),
-    ("themes", "**/*.tres"),
-)
-
-SCAN_FILES = (GODOT / "project.godot",)
-
-EXTRA_CHARS = (
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-    " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
-    "，。！？、；：“”‘’（）【】《》—…·×−▶◀◆•°%+-/:"
-)
+PROJECT = Path(__file__).resolve().parents[1] / "godot"
+FONTS = PROJECT / "assets/ui/fonts"
+WEIGHTS = ("Regular", "Medium", "Bold")
+EXTRA = string.printable + "，。！？、；：“”‘’（）【】《》—…·×−▶◀◆•°"
 
 
-def collect_characters() -> set[str]:
-    chars = set(EXTRA_CHARS)
-    for subdir, pattern in SCAN_GLOBS:
-        base = GODOT / subdir
-        if not base.exists():
-            continue
-        for path in base.glob(pattern):
-            if not path.is_file():
-                continue
-            try:
-                text = path.read_text(encoding="utf-8")
-            except UnicodeDecodeError:
-                continue
-            chars.update(ch for ch in text if ord(ch) >= 32)
-    for path in SCAN_FILES:
-        if not path.is_file():
-            continue
-        chars.update(ch for ch in path.read_text(encoding="utf-8") if ord(ch) >= 32)
-    return chars
+def required_characters() -> str:
+    paths = [PROJECT / "project.godot"]
+    for pattern in ("data/*.json", "scripts/**/*.gd", "scenes/**/*.tscn", "themes/*.tres"):
+        paths.extend(PROJECT.glob(pattern))
+    chars = set(EXTRA)
+    for path in paths:
+        chars.update(path.read_text(encoding="utf-8"))
+    return "".join(sorted(c for c in chars if c.isprintable()))
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Subset Godot NotoSansSC.ttf font.")
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Only report the collected glyphs and the current font size.",
-    )
-    parser.add_argument(
-        "--apply",
-        action="store_true",
-        help="Overwrite NotoSansSC.ttf in place (creates .bak first unless --no-backup).",
-    )
-    parser.add_argument(
-        "--no-backup",
-        action="store_true",
-        help="Do not write a .bak backup file when using --apply.",
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=None,
-        help="Optional output TTF path instead of overwriting in place.",
-    )
+def check(font: TTFont, required: str, label: str) -> None:
+    missing = set(map(ord, required)) - font.getBestCmap().keys()
+    if missing:
+        raise SystemExit(f"{label}: missing glyphs {''.join(map(chr, sorted(missing)))}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-dir", type=Path, help="write subsets from unmodified Noto CJK OTFs")
     args = parser.parse_args()
-    if args.dry_run and (args.apply or args.output is not None):
-        parser.error("--dry-run cannot be combined with --apply or --output")
-
-    if not FONT_PATH.exists():
-        print(f"Font not found: {FONT_PATH}", file=sys.stderr)
-        return 1
-
-    chars = collect_characters()
-    orig_mb = FONT_PATH.stat().st_size / (1024 * 1024)
-    print(
-        f"Collected {len(chars)} unique glyphs from "
-        "Godot data/scripts/scenes/themes/project.godot."
-    )
-    print(f"Source font: {FONT_PATH} ({orig_mb:.2f} MB)")
-
-    if args.dry_run or (not args.apply and args.output is None):
-        print("Dry-run complete. Re-run with --apply (or --output PATH) to subset.")
-        return 0
-
-    try:
-        from fontTools.subset import Options, Subsetter, load_font, save_font
-    except ImportError:
-        print(
-            "Missing dependency: fonttools. Install via `pip install fonttools` and re-run.",
-            file=sys.stderr,
-        )
-        return 2
-
-    target = args.output or FONT_PATH
-    if args.apply and args.output is None and not args.no_backup:
-        backup = FONT_PATH.with_suffix(".ttf.bak")
-        backup.write_bytes(FONT_PATH.read_bytes())
-        print(f"Backup written to {backup}")
-
-    options = Options()
-    options.layout_features = ["*"]
-    options.name_IDs = ["*"]
-    font = load_font(str(FONT_PATH), options)
-    subsetter = Subsetter(options=options)
-    subsetter.populate(text="".join(sorted(chars)))
-    subsetter.subset(font)
-    save_font(font, str(target), options)
-
-    new_mb = target.stat().st_size / (1024 * 1024)
-    print(f"Subset font written to {target} ({new_mb:.2f} MB, saved {orig_mb - new_mb:.2f} MB)")
-    return 0
+    required = required_characters()
+    for weight in WEIGHTS:
+        output = FONTS / f"NotoSansSC-{weight}.otf"
+        if args.source_dir:
+            source = args.source_dir / f"NotoSansCJKsc-{weight}.otf"
+            options = subset.Options()
+            options.layout_features = ["*"]
+            options.name_IDs = ["*"]
+            with TTFont(source, recalcTimestamp=False) as font:
+                check(font, required, str(source))
+                build = subset.Subsetter(options=options)
+                build.populate(text=required)
+                build.subset(font)
+                check(font, required, str(output))
+                font.save(output)
+        with TTFont(output) as font:
+            check(font, required, str(output))
+        print(f"{output.name}: {len(required)} required characters, {output.stat().st_size:,} bytes")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

@@ -35,6 +35,16 @@ func _interact_npc(interaction: Dictionary) -> void:
 	var npc: Dictionary = director.call("on_interact", exp.current_room_id, interaction)
 	if npc.is_empty():
 		return
+	if npc.has("rescue"):
+		exp._begin_rescue(npc)
+		return
+	if npc.get("service") == "dialogue" and MissionDirector.HEROES.has(int(npc["art"])) and not npc["lines"].is_empty():
+		var pages: Array[Dictionary] = []
+		for text in npc["lines"]:
+			pages.append({"speaker": npc["label"], "portrait": MissionDirector.HEROES[int(npc["art"])], "text": text})
+		exp._hud.show_dialogue(pages)
+		exp._refresh_control_state()
+		return
 	# Light columns and scripted pickups run on a bump, never on proximity.
 	# Don't auto-pick a choice or charge for a service.
 	var chest: Dictionary = interaction.get("data", {}).get("chest", {})

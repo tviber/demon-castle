@@ -1144,11 +1144,37 @@ def progression_reachable(
     return reachable, flags
 
 
+def validate_prologue(cutscenes: dict[str, Any], report: Report) -> None:
+    if not ORIGINAL_SCENE_EVENTS_PATH.exists():
+        return
+    # Compare speaker/portrait/text per battle boundary, not just line counts.
+    faces = {0: ("众人", ""), 1: ("箜", "kong"), 2: ("海伦", "helen"), 3: ("威廉", "william"),
+             4: ("辛普", "simpe"), 5: ("芭芭拉", "barbara"), 6: ("阿修罗", "asura"), 11: ("魔王德古拉", "boss-dracula")}
+    chunks = [[]]
+    for scene in load_json(ORIGINAL_SCENE_EVENTS_PATH)["scenes"]:
+        if not 120 <= scene["scene"] <= 125:
+            continue
+        for command in scene["entry_commands"]:
+            if command["op"] == "fight":
+                chunks.append([])
+            elif command["op"] == "say":
+                _, _, face, text = command["raw"].split(" ", 3)
+                name, portrait = faces[int(face)]
+                chunks[-1].append((name, portrait, text.removeprefix(f"({name}：)")))
+    keys = ("intro-gate", "intro-asura-guide", "intro-dracula-split", "intro-gate-aftermath")
+    for key, expected in zip(keys, chunks, strict=True):
+        lines = cutscenes.get(key, {}).get("lines", [])
+        actual = [(l.get("speaker"), l.get("portrait"), l["text"]) for l in lines if "text" in l]
+        if expected != actual:
+            report.error(f"{key}: dialogue, speaker or portrait differs from source scenes 120–125")
+
+
 def validate_cutscene_stages(
     cutscenes: dict[str, Any],
     walk_rooms: dict[str, Any],
     report: Report,
 ) -> None:
+    validate_prologue(cutscenes, report)
     for cutscene_id, scene in cutscenes.items():
         if not isinstance(scene, dict):
             continue
@@ -1161,6 +1187,8 @@ def validate_cutscene_stages(
             stage = line.get("stage", default_stage)
             if not isinstance(stage, dict) or not stage:
                 stage = default_stage
+            if cutscene_id.startswith("intro-"):
+                default_stage = stage
             room_id = str(stage.get("room", default_stage.get("room", "")))
             if not room_id:
                 continue
@@ -1397,7 +1425,7 @@ def original_party_skill_grants() -> dict[str, set[int]]:
     The original hands heroes their starting spells with `magic <mode> <fighter>
     <skill>` commands (scene 50 for Kong's heal, 92 for Asura's kit, 122 for
     William/Simpe/Barbara, 125 for Kong/Helen).  Those commands are the
-    authority for which spells a hero must own when they join; the level-up
+    authority for which spells a hero receives during the story; the level-up
     table only adds the two ultimate spells at Lv.18.
     """
     grants: dict[str, set[int]] = {}
@@ -1528,6 +1556,12 @@ def validate_hero_skill_grants(
     if not isinstance(records, dict):
         return
     grants = original_party_skill_grants()
+    scripted: dict[str, set[int]] = {}
+    for commands in load_json(GODOT / "data" / "original_services.json")["entry_scripts"].values():
+        for command in commands:
+            args = command["args"]
+            if command["op"] == "magic" and len(args) == 3 and args[0] == "1":
+                scripted.setdefault(PARTY_FIGHTER_IDS[int(args[1])], set()).add(int(args[2]))
     for hero_id, hero in characters.items():
         if not isinstance(hero, dict):
             continue
@@ -1566,6 +1600,16 @@ def validate_hero_skill_grants(
                     f"hero {hero_id}: skill {skill_id!r} (original {original_id}) is "
                     "not granted by any original scene at join, so it is an invention"
                 )
+        for original_id in scripted.get(hero_id, set()):
+            if original_id in owned:
+                report.error(f"hero {hero_id}: story spell {original_id} also granted by level")
+            matches = [(k, v) for k, v in skills.items() if v.get("originalSkillId") == original_id]
+            if len(matches) != 1 or original_id not in grants.get(hero_id, set()):
+                report.error(f"hero {hero_id}: invalid entry spell {original_id}")
+                continue
+            skill_id, skill = matches[0]
+            owned[original_id] = skill
+            validate_party_skill_record(hero_id, skill_id, skill, records[str(original_id)], report)
         for missing_id in sorted(grants.get(hero_id, set()) - set(owned)):
             record = records.get(str(missing_id), {})
             report.error(

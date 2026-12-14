@@ -9,7 +9,7 @@ var _failed := false
 
 func _ready() -> void:
 	var renderer := RENDERER.new(self)
-	for art in [17, 18, 19, 20]:
+	for art in [17, 18, 19, 20, RENDERER.MAGIC_FAIRY]:
 		var anchor := Node2D.new()
 		add_child(anchor)
 		renderer._add_fairy(anchor, art, 0.0)
@@ -30,6 +30,7 @@ func _ready() -> void:
 				18: _check(wing.g > wing.r and wing.g > wing.b, "green healer")
 				19: _check(wing.r > wing.g and wing.g > wing.b, "orange merchant")
 				20: _check(wing.r > wing.b and wing.b > wing.g, "red quest fairy")
+				RENDERER.MAGIC_FAIRY: _check(wing.b > wing.r and wing.r > wing.g, "purple magic teacher")
 
 	var shutter := SHUTTER.new()
 	add_child(shutter)
