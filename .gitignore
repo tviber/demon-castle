@@ -1,0 +1,24 @@
+node_modules/
+dist/
+original/
+decompiled/
+analysis/
+.tools/
+build/
+__pycache__/
+*.py[cod]
+.vite/
+*.log
+Thumbs.db
+.DS_Store
+
+# Local builds and signing output
+local/
+*.apk
+*.aab
+*.exe
+*.dmg
+*.pck
+
+.godot/
+playtest-agent.json
