@@ -1,15 +1,16 @@
 name: Slim engine preview
 on:
+  workflow_call:
   workflow_dispatch:
   push:
-    branches: [dot/slim-template-preview]
+    branches: [dot/slim-template-preview, 'dot/v*-release-prep']
 
 permissions:
   contents: read
 
 concurrency:
   group: slim-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/dot/') }}
 
 jobs:
   engine:
@@ -85,7 +86,28 @@ jobs:
           unzip -qj templates.tpz templates/android_release.apk templates/macos.zip templates/windows_release_x86_64_console.exe templates/version.txt -d stock
           python3 "$GITHUB_WORKSPACE/scripts/stage-slim-engine.py" stock runtime "$HOME/.local/share/godot/export_templates/4.7.2.stable"
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-      - run: scripts/ci.sh --release
+      - name: Test and package the slim runtime
+        run: |
+          tag=$(scripts/ci.sh --tag)
+          scripts/ci.sh --release
+          cp "docs/releases/$tag.md" "dist/$tag/release-notes.md"
+          code=$(sed -n 's|^version/code=||p' godot/export_presets.cfg)
+          cd "dist/$tag"
+          sha256sum --check SHA256SUMS
+          base=BloodSummonHD-$tag
+          apk=$base-android-arm64.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.demoncastle.bloodsummon' versionCode='$code' versionName='${tag#v}'" "$RUNNER_TEMP/badging"
+          for lib in libgodot_android.so libc++_shared.so; do
+            unzip -p "$apk" "lib/arm64-v8a/$lib" | cmp - "$RUNNER_TEMP/runtime/$lib"
+          done
+          # Reject accidental stock-template exports. Android's 50% goal is tracked separately.
+          test "$(stat -c %s "$base-windows-x86_64.tar.xz")" -le 31945162
+          test "$(stat -c %s "$base-macos-universal.tar.xz")" -le 38481090
+          test "$(stat -c %s "$apk")" -le 36000000
+          if (( $(stat -c %s "$apk") > 32146476 )); then
+            echo "::notice::Android exceeds the 50% reduction target (32,146,476 bytes)."
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: slim-preview
@@ -93,3 +115,29 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  boot:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: slim-preview
+          path: packages
+      - name: Launch the exported desktop game
+        shell: bash
+        run: |
+          if [[ $RUNNER_OS == Windows ]]; then
+            python scripts/smoke_desktop.py packages
+          else
+            python3 scripts/smoke_desktop.py packages
+          fi

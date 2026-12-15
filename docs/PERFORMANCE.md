@@ -14,8 +14,9 @@ architecture, and measure the tracked tree separately from Git history.
 - `godot --path godot res://tests/battle_draw_bench.tscn` needs a graphical
   display. Counts script draw callbacks, not render-server draw calls or FPS.
 - `scripts/ci.sh --release` builds the complete offline archives and checks
-  the APK signature and packed textures. The slim-engine workflow is an
-  experiment on a separate branch, not part of normal releases.
+  the APK signature and packed textures. Release CI runs this script with slim
+  templates, checks package budgets, then boots each desktop archive on its
+  native OS. A local run uses the templates you have installed.
 
 ## Approach
 
