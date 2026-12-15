@@ -110,7 +110,7 @@ func setup(encounter_id: String, options: Dictionary = {}) -> void
 
 - `assets/characters/<id>/battle_sheet.webp`: horizontal transparent sheet,
   8 frames, 256×256 each.
-- `assets/characters/<id>/portrait.png`: transparent bust, 512×512.
+- `assets/characters/<id>/portrait.png`: transparent bust, 352×352.
 - `assets/characters/animations.json`:
 
 ```json

@@ -49,6 +49,7 @@ class RawInfo:
 
 
 BATTLE_FRAME = 256
+PORTRAIT_SIZE = (352, 352)
 
 
 def battle_strip(sheet: Image.Image) -> Image.Image:
@@ -284,6 +285,7 @@ def process_portrait(character_id: str) -> RawInfo:
         max_height=500,
         bottom_margin=6,
     )
+    output = output.resize(PORTRAIT_SIZE, Image.Resampling.LANCZOS)
     save_rgba(output, CHARACTERS / character_id / "portrait.png")
     alpha = np.asarray(output.getchannel("A"))
     return RawInfo(
