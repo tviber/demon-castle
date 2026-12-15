@@ -2,6 +2,12 @@ name: Slim engine preview
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Native macOS verification architecture (both slices are exported)
+        type: choice
+        default: macos-15
+        options: [macos-15, macos-15-intel]
   push:
     branches: [dot/slim-template-preview, 'dot/v*-release-prep', dot/parallel-release-ci]
 
@@ -32,6 +38,9 @@ jobs:
     uses: ./.github/workflows/slim-platform.yml
     with:
       target: macos
+      # The isolated preview push can test the separate Intel runner pool.
+      # The release caller uses the default Apple Silicon runner.
+      macos_runner: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dot/parallel-release-ci' && 'macos-15-intel' || inputs.macos_runner || 'macos-15' }}
 
   android:
     uses: ./.github/workflows/slim-platform.yml

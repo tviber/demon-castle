@@ -39,5 +39,6 @@ scripts/ci.sh --release   # 从头执行检查并打包，不上传
 
 - [候选运行 49563630063](https://github.com/tviber/demon-castle/actions/runs/49563630063) 中，Windows、Android 编译各约 10、6 分钟；macOS 双架构编译按顺序各约 8 分钟，编译 runner 晚约 5 分钟开始。之后串行验证和打包用 5 分钟，Windows 原生启动仍需等待它；macOS 的第二次 runner 分配等待超过 17 分钟后取消。[较早运行](https://github.com/tviber/demon-castle/actions/runs/49556961146) 双架构共约 13 分钟。排队会随时段变化，这些不是新架构的速度保证。
 - 保持单台 macOS runner 内两个架构逐个编译，避免争抢 3 核、7 GiB 内存或再排队。编译、官方 Godot 导出和最终已打包应用检查复用这一台机器，不跳过原生检验。Mac 启动测试验证最终下载档内的通用二进制、临时签名、版本与资源；不等于真机游玩或公证。
+- 预演分支的 Intel 重试用 [GitHub 标准 `macos-15-intel` runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)，原生启动跑 x86_64，同一最终应用仍要检查 x86_64 与 arm64 两个切片及签名。正式发布默认保持 Apple Silicon `macos-15`，不会用 Intel 结果替代 arm64 实际启动；手动预演可以明确选择 runner。原生启动前从队列取消的作业不能证明任何架构通过。
 - 仅可信 main 的推送可写运行时缓存，main 手动发版可读；PR、预演分支和标签均不用该缓存。精确键涵盖源码摘要、编译/工作流脚本、目标、runner 镜像、Python/SCons 和平台工具链；无模糊键。缓存只有运行时与校验和，包、存档、签名私钥不入缓存。即便命中，也重新导出、重新检查包并启动。
 - 比较耗时分别记录排队、冷/暖编译、打包验证与总时长；不能把少等一台 runner、缓存命中和编译提速混为一项。

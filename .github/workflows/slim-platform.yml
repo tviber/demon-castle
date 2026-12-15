@@ -5,13 +5,16 @@ on:
       target:
         required: true
         type: string
+      macos_runner:
+        type: string
+        default: macos-15
 
 permissions:
   contents: read
 
 jobs:
   export:
-    runs-on: ${{ inputs.target == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
+    runs-on: ${{ inputs.target == 'macos' && inputs.macos_runner || 'ubuntu-24.04' }}
     timeout-minutes: 65
     defaults:
       run:
@@ -128,7 +131,9 @@ jobs:
       # Escapes the second macOS worker queue. Tests the final upload bytes.
       - name: Verify and boot the signed macOS archive
         if: inputs.target == 'macos'
-        run: python3 scripts/smoke_desktop.py dist
+        run: |
+          echo "Native macOS boot host: $(uname -m)"
+          python3 scripts/smoke_desktop.py dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: slim-platform-${{ inputs.target }}
