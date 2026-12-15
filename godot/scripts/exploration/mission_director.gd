@@ -31,6 +31,11 @@ func service_options(npc_id: String) -> Array:
 	return npc.get("options", [])
 
 
+func is_inspection(npc: Dictionary) -> bool:
+	# The two scenery sprite IDs are also used by shops and light columns.
+	return int(npc.get("art", -1)) in [30, 42] and npc.get("service") in ["task", "gift"]
+
+
 func commit_npc(npc_id: String, option_index: int) -> Dictionary:
 	var npc := DataDB.original_npc(npc_id)
 	var scene := int(npc.get("scene", 0))
@@ -69,6 +74,7 @@ func commit_npc(npc_id: String, option_index: int) -> Dictionary:
 		return destination.merged({"ok": true, "message": "传送。"})
 	var context := {
 		"choice": int(option.get("choice", -1)),
+		"inspection": is_inspection(npc) and int(option.get("choice", -1)) < 0,
 		"defer_save": npc.has("rescue"),
 		"nested_choice": npc_id in ["npc-s103-00", "npc-s046-03"],
 		"pay": 1 if bool(npc.get("free_payment", false)) else -1,
@@ -192,6 +198,7 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 	var destination := {}
 	var dialogue: Array[String] = []
 	var pages: Array[Dictionary] = []
+	var inspection_hint := ""
 	var focus := Vector2i(-1, -1)
 	var requirement_deltas := {}
 	var ignored_victory_items: Array[int] = [37, 38]
@@ -227,13 +234,17 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 					pages.append({"speaker": speaker, "portrait": actor, "text": text, "focus": focus})
 					dialogue.append(text)
 			"info":
-				if args.size() > 0 and (str(args[0]).contains("获得") or str(args[0]).begins_with("找到")):
+				if args.is_empty():
+					continue
+				if str(args[0]).contains("获得") or str(args[0]).begins_with("找到"):
 					var notice := str(args[0]).replace("(", "").replace(")", "")
 					dialogue.append(notice)
 					if not pages.is_empty() and pages.back().get("speaker") == "":
 						pages.back()["text"] += "\n" + notice
 					else:
 						pages.append({"speaker": "", "text": notice})
+				elif context.get("inspection", false) and inspection_hint.is_empty():
+					inspection_hint = str(args[0]).trim_prefix("(").trim_suffix(")")
 			"item":
 				if args.size() != 2:
 					return _failure("道具配置无效。")
@@ -295,6 +306,11 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 		return _failure("这位同伴已经在队伍中。")
 	var commit := not items.is_empty() or not learned.is_empty() or not triggers.is_empty() 			or heal or currency != 0 or not recruit.is_empty() or not destination.is_empty()
 	if not commit:
+		if context.get("inspection", false):
+			if not pages.is_empty():
+				return {"ok": false, "message": "\n".join(dialogue), "pages": pages}
+			if not inspection_hint.is_empty():
+				return _failure(inspection_hint)
 		return _failure(dialogue[-1] if not dialogue.is_empty() else "条件不符。")
 	for item in items:
 		_apply_item(item)
@@ -323,6 +339,8 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 	# so closing the game mid-conversation cannot strand a committed rescue.
 	if not context.get("defer_save", false):
 		GameState.save_game()
+	if dialogue.is_empty() and not inspection_hint.is_empty():
+		dialogue.append(inspection_hint)
 	var result := {"ok": true, "message": "\n".join(dialogue), "pages": pages, "rested": heal}
 	result.merge(destination)
 	return result

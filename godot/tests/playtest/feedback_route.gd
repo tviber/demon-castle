@@ -537,6 +537,65 @@ func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
 		"fixture_flags": ["original-event-36", "iceApostleDefeated"], "steps": rows, "passed": not failed}
 
 
+func run_scenery_portraits(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	for x in [6, 7]:
+		for has_cross in [false, true]:
+			GameState.new_game()
+			GameState.enter_room("throne-hall", Vector2i(x, 14), false, 4)
+			if has_cross:
+				GameState.inventory["cross"] = 1
+			await _boot()
+			if _expect("tomb fixture, cross=%s" % has_cross, await _ready() and _where("throne-hall", 4, x, 14)):
+				await _tap(KEY_UP)
+				if has_cross:
+					_portrait("helen", "坟墓上方出现了一道楼梯")
+					await _shot(screenshots, "tomb-helen")
+					await _tap(KEY_ENTER)
+					_portrait("kong", "德古拉墓穴的入口")
+				else:
+					_expect("missing cross gives the original hint", world._hud.is_message_open() and
+						world._hud.dialogue.body.text == "墓前有十字凹槽" and not world._overlay_open)
+				await _tap(KEY_ENTER)
+				_expect("inspection restores input and consumes only on success", await _ready() and
+					GameState.item_count("cross") == 0 and GameState.flags.get("original-event-66", false) == has_cross)
+				if has_cross:
+					_expect("both tomb tiles stay open after automatic save", GameState.load_game() and
+						GameState.item_count("cross") == 0 and GameState.flags.get("original-event-66", false) and
+						world._interaction_at(Vector2i(6, 13)).is_empty() and world._interaction_at(Vector2i(7, 13)).is_empty())
+			main.queue_free()
+			await host.get_tree().process_frame
+	for x in [4, 10]:
+		GameState.new_game()
+		GameState.enter_room("orig-74", Vector2i(x, 5), false, 113)
+		await _boot()
+		if _expect("sealed chest fixture", await _ready() and _where("orig-74", 113, x, 5)):
+			var before := GameState.equipment_bag.duplicate()
+			await _tap(KEY_UP)
+			_portrait("kong", "必须合成最终武器")
+			await _tap(KEY_ENTER)
+			_expect("no equipment or event changes while sealed", await _ready() and GameState.equipment_bag == before
+				and not GameState.flags.get("original-event-99", false) and not GameState.flags.get("original-event-100", false))
+		main.queue_free()
+		await host.get_tree().process_frame
+	# Just like the gate guide, these have one option with choice=-1 but are real services.
+	for service in [["orig-51", 51, 17, 12, KEY_RIGHT, "传送", 113], ["orig-50", 105, 4, 8, KEY_LEFT, "学习", 57]]:
+		GameState.new_game()
+		GameState.flags["original-event-56"] = true
+		GameState.enter_room(service[0], Vector2i(service[2], service[3]), false, service[1])
+		await _boot()
+		if _expect("service fixture: " + service[5], await _ready() and _where(service[0], service[1], service[2], service[3])):
+			await _tap(service[4])
+			_expect("actor action still needs confirmation", world._overlay_open and _find_button(world._active_overlay, service[5]) != null)
+			await _dismiss()
+			_expect("cancel leaves the event untouched", await _ready() and GameState.current_room == service[0] and
+				not GameState.flags.get("original-event-%d" % service[6], false))
+		main.queue_free()
+		await host.get_tree().process_frame
+	return {"id": "scenery-portraits", "group": "feedback", "fixture": ["throne-hall", "orig-74", "orig-51", "orig-50"],
+		"fixture_items": {"cross": [0, 1]}, "steps": rows, "passed": not failed}
+
+
 func run_indigo_actions(runner: Node, screenshots: String) -> Dictionary:
 	host = runner
 	GameState.new_game()
