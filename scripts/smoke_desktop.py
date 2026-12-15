@@ -13,8 +13,17 @@ target = 'macos' if mac else 'windows'
 archive, = Path(sys.argv[1]).glob(f"v*/BloodSummonHD-v*-{suffix}.tar.xz")
 with archive.open("rb") as fp:
     digest = hashlib.file_digest(fp, "sha256").hexdigest()
-expected = (archive.parent / f"SHA256SUMS.{target}").read_text()
-if expected.strip() != f"{digest}  ./{archive.name}":
+# The platform has a single-file manifest before collection; a downloaded
+# final artifact has the three-file manifest. Neither path allows duplicates
+# or a digest belonging to another file.
+entry = f"  ./{archive.name}"
+lane = archive.parent / f"SHA256SUMS.{target}"
+if lane.exists():
+    lines = lane.read_text(encoding="utf-8").splitlines()
+else:
+    manifest = (archive.parent / "SHA256SUMS").read_text(encoding="utf-8")
+    lines = [line for line in manifest.splitlines() if line.endswith(entry)]
+if lines != [digest + entry]:
     raise SystemExit(f"Archive checksum mismatch: {archive.name}")
 
 with TemporaryDirectory() as directory:

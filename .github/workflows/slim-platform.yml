@@ -13,6 +13,9 @@ jobs:
   export:
     runs-on: ${{ inputs.target == 'macos' && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 65
+    defaults:
+      run:
+        shell: bash
     env:
       TARGET: ${{ inputs.target }}
       ENGINE_VERSION: 4.7.2-stable
@@ -28,24 +31,27 @@ jobs:
       - name: Identify the exact runtime toolchain
         id: toolchain
         run: |
+          set -u
           case "$TARGET" in windows|macos|android) ;; *) exit 2 ;; esac
           # No partial key; a new source, recipe, toolchain, or runner image rebuilds.
           if [[ -z ${ImageVersion:-} ]]; then
             exit 0
           fi
-          stamp=$(
-            {
-              printf '%s\n' "$TARGET" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageVersion"
-              printf '%s\n' "$ENGINE_VERSION" "$ENGINE_SHA" "$SCONS_SHA"
-              shasum -a 256 scripts/build-slim-engine.sh .github/workflows/slim-platform.yml
-              python3 --version
-              case "$TARGET" in
-                windows) printf '%s\n' "$MINGW_VERSION" "$MINGW_SHA" ;;
-                android) printf '%s\n' "$NDK_VERSION" ;;
-                macos) xcodebuild -version && xcrun --sdk macosx --show-sdk-build-version ;;
-              esac
-            } | shasum -a 256
-          )
+          python_version=$(python3 --version)
+          recipe=$(shasum -a 256 scripts/build-slim-engine.sh .github/workflows/slim-platform.yml)
+          [[ -n $python_version && -n $recipe ]]
+          case "$TARGET" in
+            windows) toolchain=("$MINGW_VERSION" "$MINGW_SHA") ;;
+            android) toolchain=("$NDK_VERSION") ;;
+            macos)
+              xcode=$(xcodebuild -version)
+              sdk=$(xcrun --sdk macosx --show-sdk-build-version)
+              [[ -n $xcode && -n $sdk ]]
+              toolchain=("$xcode" "$sdk")
+              ;;
+          esac
+          stamp=$(printf '%s\n' "$TARGET" "$RUNNER_OS" "$RUNNER_ARCH" "$ImageVersion" \
+            "$ENGINE_VERSION" "$ENGINE_SHA" "$SCONS_SHA" "$recipe" "$python_version" "${toolchain[@]}" | shasum -a 256)
           echo "key=slim-runtime-v1-$TARGET-${stamp%% *}" >> "$GITHUB_OUTPUT"
       # Never share compiled release binaries with, or take cache hits from,
       # pull requests/dev branches. Cache only natives, never keys or game data.
