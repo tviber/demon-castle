@@ -18,11 +18,13 @@ const FAIRY_PALETTES := {
 }
 const FAIRY_FRAMES := [Rect2(0, 60, 18, 30), Rect2(18, 60, 18, 30)]
 var _fairy_textures: Dictionary = {}
+var _blue_floor := ShaderMaterial.new()
 var exp
 
 
 func _init(host) -> void:
 	exp = host
+	_blue_floor.shader = preload("res://scripts/exploration/blue_floor.gdshader")
 
 
 func _build_world() -> void:
@@ -162,6 +164,7 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 		if loaded is Texture2D:
 			background_texture = loaded
 	exp._room_sprite.texture = background_texture
+	exp._room_sprite.material = _blue_floor if exp.room.get("atlas_id") == 3 else null
 	exp._room_sprite.position = Vector2.ZERO
 	exp._room_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
@@ -438,8 +441,7 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 					var foe := Sprite2D.new()
 					foe.texture = foe_tex
 					foe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-					var foe_h := float(maxi(foe_tex.get_height(), 1))
-					var foe_scale := clampf(104.0 / foe_h, 0.14, 1.8)
+					var foe_scale := DataDB.enemy_scale(foe_tex, 104.0, 0.14, 1.8)
 					foe.scale = Vector2(foe_scale, foe_scale)
 					foe.position = Vector2(0.0, -24.0)
 					prop_root.add_child(foe)
@@ -450,7 +452,7 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 				prop_root.add_child(foe_marker)
 				exp._animated_props.append({"node": foe_marker, "base_y": -14.0, "amp": 3.5, "speed": 2.8, "phase": phase})
 		"chest":
-			_render_chest(prop_root, data, phase)
+			_render_chest(prop_root, data)
 		_:
 			var glint := _make_diamond(9.0, Color(0.98, 0.90, 0.62, 0.80))
 			glint.position = Vector2(0.0, -8.0)
@@ -458,32 +460,12 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 			exp._animated_props.append({"node": glint, "base_y": -8.0, "amp": 2.5, "speed": 3.0, "phase": phase})
 
 
-func _render_chest(prop_root: Node2D, data: Dictionary, phase: float) -> void:
-	var chest_value: Variant = data.get("chest", {})
-	var chest_data: Dictionary = chest_value if chest_value is Dictionary else {}
-	var opened := DataDB.chest_opened(data)
-	var variant := str(chest_data.get("variant", "1"))
-	var sprite_path := "res://assets/props/chest_open.png" if opened else "res://assets/props/chest_closed_%s.png" % variant
-	if not ResourceLoader.exists(sprite_path):
-		sprite_path = "res://assets/props/chest_closed_1.png"
-
-	var glow := _make_ellipse(24.0, 9.0, Color(0.98, 0.82, 0.36, 0.30))
-	glow.position = Vector2(0.0, 14.0)
-	prop_root.add_child(glow)
-	var shadow := _make_ellipse(20.0, 7.0, Color(0.0, 0.0, 0.0, 0.45))
-	shadow.position = Vector2(0.0, 14.0)
-	prop_root.add_child(shadow)
-
-	var chest := Node2D.new()
-	chest.position = Vector2(0.0, -6.0)
-	prop_root.add_child(chest)
+func _render_chest(prop_root: Node2D, data: Dictionary) -> void:
+	# The map already contains chest pixels. Cover the exact tile without bobbing.
 	var sprite := Sprite2D.new()
-	sprite.texture = load(sprite_path)
+	sprite.texture = preload("res://assets/props/chest_open.png") if DataDB.chest_opened(data) else preload("res://assets/props/chest_closed_1.png")
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.centered = true
-	chest.add_child(sprite)
-	exp._animated_props.append({"node": chest, "base_y": -6.0, "amp": 1.6, "speed": 2.4, "phase": phase})
-
+	prop_root.add_child(sprite)
 
 
 # Each cell fills one map tile. Rows are ordered from lintel to threshold

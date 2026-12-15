@@ -41,19 +41,19 @@ func _roam_tier_visuals(room_level: int) -> Dictionary:
 	match tier:
 		0:
 			return {
-				"art": "res://assets/enemies/bone-knight.png",
+				"art": "res://assets/enemies/bone-knight.tres",
 				"aura": Color(0.45, 0.58, 0.88, 0.44),
 				"height": 98.0,
 			}
 		1:
 			return {
-				"art": "res://assets/enemies/ember-gargoyle.png",
+				"art": "res://assets/enemies/ember-gargoyle.tres",
 				"aura": Color(0.92, 0.46, 0.18, 0.50),
 				"height": 104.0,
 			}
 		_:
 			return {
-				"art": "res://assets/enemies/gargoyle.png",
+				"art": "res://assets/enemies/gargoyle.tres",
 				"aura": Color(0.86, 0.16, 0.28, 0.56),
 				"height": 110.0,
 			}
@@ -173,8 +173,7 @@ func _spawn_roam_monsters() -> void:
 		var sprite := Sprite2D.new()
 		if tex != null:
 			sprite.texture = tex
-			var h := float(maxi(tex.get_height(), 1))
-			var sf := clampf(target_h / h, 0.05, 1.8)
+			var sf := DataDB.enemy_scale(tex, target_h, 0.05, 1.8)
 			sprite.scale = Vector2(sf, sf)
 			sprite.position = Vector2(0.0, -24.0)
 		holder.add_child(sprite)

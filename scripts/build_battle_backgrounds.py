@@ -4,6 +4,8 @@ import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
+
+from scene_snapshot import read_snapshot
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +19,7 @@ def load(path):
 def build():
     rosters = load("godot/data/game_data.json")
     rooms = load("godot/data/rooms_walk.json")["rooms"]
-    scenes = load("reference/scene-events.json")["scenes"]
+    scenes = read_snapshot()["scenes"]
     ids = {key: item.get("originalFighterId") for key, item in rosters["enemies"].items()}
     uses = defaultdict(set)
     scene_index = {}
@@ -105,18 +107,24 @@ def build():
         encounters[key] = {"original_enemy_ids": enemies, "rooms": per_room, **default}
         if not default or len(per_room) != len(room_ids):
             unmapped[key] = {
-                "fallback": "options.background, then runtime area's legacy backdrop",
+                "fallback": "scene-local battle map, options.background, room, then area",
                 "reason": ("one or more runtime enemies has no original fighter ID" if None in enemies else
                            "source candidates disagree across scenes" if global_candidates and not default else
                            "no source fight/roster explicitly matches every known room"),
                 "rooms_without_match": sorted(room_ids - per_room.keys()),
             }
 
+    assets = {str(n): {"image": f"godot/assets/backgrounds/battle-{n}.webp"} for n in MAPS}
+    # The old 109 composite incorrectly used blue tiles for the purple hall.
+    # Reuse the playable room's own art and frame its throne, not its entrance.
+    throne = rooms["orig-66"]
+    assert {c["source_map"] for c in records if c["battle_map_id"] == 109} == {throne["source_map"]}
+    assets["109"] = {"image": throne["background"].replace("res://", "godot/"), "focus_y": 0.32}
+
     return {
         "source": {
             "scene_snapshot": "reference/scene-events.json",
-            "assets": {str(n): {"image": f"godot/assets/backgrounds/battle-{n}.webp"}
-                       for n in MAPS},
+            "assets": assets,
         },
         "scenes": scene_index,
         "encounters": encounters,

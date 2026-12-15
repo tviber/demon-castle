@@ -145,6 +145,9 @@ func _contains(node: Node, word: String) -> bool:
 	for label in node.find_children("*", "Label", true, false):
 		if str(label.text).contains(word):
 			return true
+	for label in node.find_children("*", "RichTextLabel", true, false):
+		if str(label.text).contains(word):
+			return true
 	return false
 
 func _dismiss() -> void:
@@ -299,7 +302,7 @@ func _first_open_holding_up(screenshots: String) -> void:
 func _message_contains(content: String) -> bool:
 	var deadline := Time.get_ticks_msec() + 2000
 	while Time.get_ticks_msec() < deadline:
-		if world._hud.is_message_open() and str(world._hud._message_body.text).contains(content):
+		if world._hud.is_message_open() and str(world._hud.dialogue.body.text).contains(content):
 			return true
 		await host.get_tree().process_frame
 	return false
@@ -311,15 +314,20 @@ func run_healing_light(runner: Node, screenshots: String) -> Dictionary:
 	await _boot()
 	if _expect("fixture below original light column", await _ready() and _where("orig-50", 50, 5, 5)):
 		var gold := GameState.gold
-		var max_hp := int(GameState.effective_hero_stats_for("kong", GameState.party["kong"])["hp"])
+		var stats := GameState.effective_hero_stats_for("kong", GameState.party["kong"])
 		GameState.party["kong"]["hp"] = 1
 		GameState.party["kong"]["mp"] = 0
 		await host.get_tree().process_frame
 		_expect("being next to the column does not heal", int(GameState.party["kong"]["hp"]) == 1)
 		await _tap(KEY_UP)
-		_expect("directional touch restores HP without overlay or cost",
-			int(GameState.party["kong"]["hp"]) == max_hp and GameState.gold == gold
+		_expect("directional touch restores HP and MP without overlay or cost",
+			int(GameState.party["kong"]["hp"]) == int(stats["hp"])
+			and int(GameState.party["kong"]["mp"]) == int(stats["mp"]) and GameState.gold == gold
 			and not world._overlay_open and not world._hud.is_message_open())
+		await host.get_tree().create_timer(1.3).timeout
+		_expect("light shows non-blocking recovery feedback",
+			world._hud._heal_light.modulate.a == 0.0 and world._hud._toast_panel.visible
+			and world._hud._toast_label.text == "全队 HP/MP 已恢复。")
 		await _shot(screenshots, "feedback-light-restored")
 	main.queue_free()
 	await host.get_tree().process_frame
@@ -393,11 +401,47 @@ func run_magic_door(runner: Node, screenshots: String) -> Dictionary:
 
 func _portrait(actor: String, phrase: String) -> bool:
 	var hud = world._hud
-	var bust := hud._message_portrait as TextureRect
+	var bust := hud.dialogue.portrait as TextureRect
 	return _expect("portrait " + actor + ": " + phrase, hud.is_message_open() and bust.is_visible_in_tree() and
 			bust.texture == load("res://assets/characters/%s/portrait.png" % actor) and
-			hud._message_title.text == DataDB.characters[actor]["name"] and phrase in hud._message_body.text and
-			not "：)" in hud._message_body.text and not world._can_accept_world_input())
+			hud.dialogue.speaker.text == DataDB.characters[actor]["name"] and phrase in hud.dialogue.body.text and
+			not "：)" in hud.dialogue.body.text and not world._can_accept_world_input())
+
+
+func _guide_gift(screenshots: String) -> void:
+	if not await _walk("DDDDDDLLLU", "gate-bailey", 2, 7, 15):
+		return
+	var before := GameState.gold
+	var items := GameState.inventory.duplicate()
+	await _tap(KEY_UP)
+	if not _expect("blue guide opens with a portrait, no automatic gift", world._overlay_open and
+			not world._can_accept_world_input() and _contains(world._active_overlay, "恶魔城很大") and
+			world._active_overlay.dialogue.portrait.is_visible_in_tree() and
+			GameState.gold == before and GameState.inventory == items):
+		return
+	await _shot(screenshots, "blue-guide")
+	await _click(_find_button(world._active_overlay, "返回"))
+	if not _expect("cancel preserves the unclaimed gift", await _ready() and GameState.gold == before and GameState.inventory == items):
+		return
+	await _tap(KEY_UP)
+	if not _expect("retry opens the blue guide", world._overlay_open):
+		return
+	await _click(_find_button(world._active_overlay, "领取"))
+	if not _expect("gift grants 1000 gold and sets event 112", GameState.gold == before + 1000 and
+			GameState.flags.get("original-event-112", false)):
+		return
+	for original in [6, 8, 10]:
+		var id := str(DataDB.original_item_target(original)["target_id"])
+		_expect("one bottle: " + id, GameState.item_count(id) == int(items.get(id, 0)) + 1)
+	await _shot(screenshots, "blue-guide-reward")
+	if not await _choose("返回") or not await _ready():
+		return
+	await _tap(KEY_UP)
+	_expect("repeat shows the hut tip without another gift", world._overlay_open and
+			_contains(world._active_overlay, "忆之小屋") and world._active_overlay._choices.is_empty() and
+			GameState.gold == before + 1000)
+	await _dismiss()
+	await _walk("DRRRUUUUUU", "gate-bailey", 2, 10, 10)
 
 
 func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
@@ -405,6 +449,7 @@ func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
 	GameState.new_game()
 	GameState.enter_room("gate-bailey", Vector2i(10, 10), false, 2)
 	await _boot()
+	await _guide_gift(screenshots)
 	await _tap(KEY_UP)
 	if _expect("walk from main gate into foyer", await _wait_for_room("gate-hall")):
 		_portrait("kong", "先找哪里")
@@ -422,7 +467,7 @@ func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
 		_portrait("kong", "出发")
 		await _tap(KEY_ENTER)
 		_expect("mission and camera return after the last line", await _ready() and GameState.mission_state("1") == 1 and
-			world._hud.dialogue_focus.x < 0 and not world._hud._message_portrait.visible and not world._overlay_open)
+			world._hud.dialogue_focus.x < 0 and not world._hud.dialogue.portrait.visible and not world._overlay_open)
 	main.queue_free()
 	await host.get_tree().process_frame
 	return {"id": "foyer-portraits", "group": "feedback", "fixture": ["gate-bailey", 2, 10, 10],
@@ -472,7 +517,7 @@ func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
 		await _shot(screenshots, "rescue-barbara")
 		for phrase in ["威廉和辛普", "困在这里", "微弱气息", "绝不会轻易倒下", "离开吧", "忆之小屋"]:
 			await _tap(KEY_ENTER)
-			_expect(phrase, phrase in world._hud._message_body.text)
+			_expect(phrase, phrase in world._hud.dialogue.body.text)
 		await _tap(KEY_ENTER)
 		if _expect("finish rescue, then return to hut", await _wait_for_room("orig-50") and
 				GameState.flags.get("original-event-37", false) and GameState.current_original_scene == 50):
@@ -490,3 +535,103 @@ func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
 	await host.get_tree().process_frame
 	return {"id": "water-rescue", "group": "feedback", "fixture": ["library-seal", 31, 7, 26],
 		"fixture_flags": ["original-event-36", "iceApostleDefeated"], "steps": rows, "passed": not failed}
+
+
+func run_indigo_actions(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.flags["sigilDawn"] = true
+	GameState.chapter = GameState.room_chapter("orig-50")
+	GameState.visited["orig-50"] = true
+	GameState.enter_room("orig-39", Vector2i(8, 8), false, 39)
+	await _boot()
+	if _expect("oracle fixture accepts input", await _ready()):
+		await _tap(KEY_M)
+		var menu = world._active_overlay
+		if _expect("M opens the party menu", is_instance_valid(menu) and menu._nav_buttons.has("items")):
+			var items: Button = menu._nav_buttons["items"]
+			_expect("party command rail is right of workspace", items.get_global_rect().position.x > menu._content_box.get_global_rect().position.x)
+			await _shot(screenshots, "indigo-menu")
+			await _click(items)
+			_expect("click opens inventory", menu._layer == menu.LAYER_ITEMS)
+			await _tap(KEY_ESCAPE)
+			if _expect("Escape returns from inventory", is_instance_valid(menu) and menu._layer == menu.LAYER_MAIN):
+				await _click(_find_button(menu, "换档"))
+			if _expect("slot action opens save screen", main.overlay_kind == "save_slots"):
+				await _shot(screenshots, "indigo-save")
+				var second_row: Node = main._slots_ui._rows.get_child(1)
+				await _click(_find_button(second_row, "保存到此槽"))
+				if main._slots_ui._confirm_box.visible:
+					await _click(_find_button(main._slots_ui, "覆盖"))
+				_expect("save action writes a different slot without switching", bool(GameState.slot_summary(1).get("exists", false)) and GameState.current_slot == 0)
+				await _click(_find_button(main._slots_ui, "返回"))
+		if _expect("slot screen returns to exploration", await _ready()):
+			await _tap(KEY_UP)
+			var prayer = world._active_overlay
+			if _expect("direction opens the original stone oracle", is_instance_valid(prayer) and prayer._prayer_refs == ["scene-39-stone-oracle"]):
+				var teleport: Button = _find_button(prayer, "传送")
+				if teleport != null:
+					await _reveal_by_wheel(teleport)
+				await _shot(screenshots, "indigo-teleport")
+				await _click(teleport)
+				_expect("teleport button changes room", await _wait_for_room("orig-50"))
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "indigo-actions", "group": "feedback", "fixture": ["orig-39", 39, 8, 8],
+		"fixture_flags": ["sigilDawn", "visited orig-50"], "steps": rows, "passed": not failed}
+
+
+func _find_button(parent: Node, caption: String) -> Button:
+	for button in parent.find_children("*", "Button", true, false):
+		if button.text == caption and button.is_visible_in_tree() and not button.disabled:
+			return button
+	return null
+
+
+func _click(button: Button) -> void:
+	# Headless runs do not wait for a drawn screenshot before interacting.
+	await host.get_tree().process_frame
+	if not _expect("visible action " + (button.text if button != null else "(missing)"), button != null):
+		return
+	var view := host.get_viewport().get_final_transform()
+	var center := view * (button.get_global_transform_with_canvas() * (button.size * 0.5))
+	var motion := InputEventMouseMotion.new()
+	motion.position = center
+	motion.global_position = center
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	await host.get_tree().process_frame
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = center
+		event.global_position = center
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await host.get_tree().process_frame
+
+
+func _reveal_by_wheel(button: Button) -> void:
+	var ancestor := button.get_parent()
+	while ancestor != null and not ancestor is ScrollContainer:
+		ancestor = ancestor.get_parent()
+	if ancestor == null:
+		return
+	var scroll := ancestor as ScrollContainer
+	for i in range(6):
+		var visible_rect := scroll.get_global_rect()
+		var button_rect := button.get_global_rect()
+		if visible_rect.encloses(button_rect):
+			return
+		var event := InputEventMouseButton.new()
+		event.position = host.get_viewport().get_final_transform() * (
+			scroll.get_global_transform_with_canvas() * (scroll.size * 0.5))
+		event.global_position = event.position
+		event.button_index = MOUSE_BUTTON_WHEEL_DOWN if button_rect.end.y > visible_rect.end.y else MOUSE_BUTTON_WHEEL_UP
+		event.factor = 1.0
+		for pressed in [true, false]:
+			event.pressed = pressed
+			Input.parse_input_event(event.duplicate())
+			Input.flush_buffered_events()
+		await host.get_tree().process_frame

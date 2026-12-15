@@ -9,12 +9,16 @@ while (($#)); do
     --screenshots) screenshots="${2:?missing directory}"; shift 2 ;;
     --gui) gui=1; shift ;;
     -h|--help)
-      echo "Usage: scripts/playtest-agent.sh [--case ID|furnace|left-hall|hut|ice-prison|gallery-library|feedback] [--report FILE] [--gui [--screenshots DIR]]"
+      echo "Usage: scripts/playtest-agent.sh [--case ID|furnace|left-hall|hut|ice-prison|gallery-library|feedback|indigo-actions] [--report FILE] [--gui [--screenshots DIR]]"
       echo "Runs fixture-start keyboard replays in an isolated save profile. Prints PLAYTEST_RESULT <JSON>; exits 1 on a failed route. GODOT selects Godot 4."
       exit 0 ;;
     *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
   esac
 done
+if [[ "$case_id" == indigo-actions && "$gui" != 1 ]]; then
+  echo "The indigo-actions route requires --gui for pointer hit-testing." >&2
+  exit 2
+fi
 if [[ -n "$screenshots" && "$gui" != 1 ]]; then
   echo "--screenshots requires --gui" >&2
   exit 2

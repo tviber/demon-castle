@@ -116,5 +116,5 @@ jobs:
           fi
           gh release create "$TAG" --target "$GITHUB_SHA" --title "血之召唤 HD $TAG" \
             --notes-file release-notes.md \
-            BloodSummonHD-"$TAG"-windows-x86_64.zip BloodSummonHD-"$TAG"-macos-universal.zip \
+            BloodSummonHD-"$TAG"-windows-x86_64.tar.xz BloodSummonHD-"$TAG"-macos-universal.tar.xz \
             BloodSummonHD-"$TAG"-android-arm64.apk SHA256SUMS

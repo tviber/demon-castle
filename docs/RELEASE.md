@@ -1,6 +1,6 @@
 # 发布与导出
 
-[下载 GitHub Release](https://github.com/tviber/demon-castle/releases)。Windows x86_64 版请完整解压，保持同名 EXE 和 PCK 在一起。macOS 通用版未签名、未公证。Android 仅提供 arm64 Release APK，CI 每次生成临时签名，不能覆盖旧签名版本；卸载会清除应用数据。
+[下载 GitHub Release](https://github.com/tviber/demon-castle/releases)。新版桌面包采用 `.tar.xz`，在空目录中执行 `tar -xf 文件名.tar.xz`（旧版 Windows 可用 7-Zip 依次解开 xz 和 tar 两层）。Windows x86_64 版请完整解压，保持同名 EXE 和 PCK 在一起。macOS 通用版未签名、未公证。Android 仅提供 arm64 Release APK，CI 每次生成临时签名，不能覆盖旧签名版本；卸载会清除应用数据。
 
 ## 发版
 
@@ -12,7 +12,7 @@ PR 和普通 main 推送只跑内容、场景、人工试玩入口自检、按�
 
 ## Linux 本地复现
 
-需要 Bash、Python 3.10+、Godot 4.7.2 稳定版（可用 `GODOT` 指定路径）。完整打包另需同版本导出模板、zip/unzip、OpenSSL、JDK 17 和 Android SDK（Platform-Tools、Build-Tools 36.0.0）；设置 `JAVA_HOME`、`ANDROID_HOME` 并确认 Godot 编辑器的 Android 导出路径有效。
+需要 Bash、Python 3.10+、Godot 4.7.2 稳定版（可用 `GODOT` 指定路径）。完整打包另需同版本导出模板、GNU tar、xz、unzip、OpenSSL、JDK 17 和 Android SDK（Platform-Tools、Build-Tools 36.0.0）；设置 `JAVA_HOME`、`ANDROID_HOME` 并确认 Godot 编辑器的 Android 导出路径有效。
 
 ```sh
 scripts/ci.sh             # 常规检查

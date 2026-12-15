@@ -511,13 +511,12 @@ func _update_boss_marker() -> void:
 	var enemies_list: Variant = encounter_def.get("enemies", [])
 	if enemies_list is Array and not (enemies_list as Array).is_empty():
 		boss_enemy_id = str((enemies_list as Array)[0])
-	var art_path := DataDB.enemy_art(boss_enemy_id) if not boss_enemy_id.is_empty() else "res://assets/enemies/boss-bone-sentinel.png"
+	var art_path := DataDB.enemy_art(boss_enemy_id) if not boss_enemy_id.is_empty() else "res://assets/enemies/boss-bone-sentinel.tres"
 	if ResourceLoader.exists(art_path):
 		var tex: Texture2D = load(art_path)
 		if tex != null:
 			_boss_sprite.texture = tex
-			var h := float(maxi(tex.get_height(), 1))
-			var scale_factor := clampf(88.0 / h, 0.14, 1.4)
+			var scale_factor := DataDB.enemy_scale(tex, 88.0, 0.14, 1.4)
 			_boss_sprite.scale = Vector2(scale_factor, scale_factor)
 	_boss_marker_base_position = _tile_center(event_tile)
 	_boss_marker.position = _boss_marker_base_position

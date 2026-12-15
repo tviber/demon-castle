@@ -71,8 +71,6 @@ var _flash_overlay: ColorRect
 var _ui_layer: Control
 
 var _encounter_panel: PanelContainer
-var _encounter_title: Label
-var _encounter_subtitle: Label
 var _turn_panel: PanelContainer
 var _turn_title: Label
 var _turn_row: HBoxContainer
@@ -85,13 +83,6 @@ var _command_box: VBoxContainer
 var _command_notice: Label
 var _log_history: Array[String] = []
 
-var _intro_overlay: Control
-var _intro_panel: PanelContainer
-var _intro_kicker: Label
-var _intro_title: Label
-var _intro_subtitle: Label
-var _intro_skip_button: Button
-var _intro_skipped := false
 var _shown_enemy_uid := ""
 var _target_name: Label
 var _target_health: Label
@@ -383,64 +374,10 @@ func _start_battle_sequence() -> void:
 		await _delay(0.5)
 		await _complete_defeat(reason)
 		return
-	_log("遭遇「%s」。" % str(encounter.get("name", encounter_id)), "system")
-	var intro_subtitle := str(encounter.get("subtitle", ""))
-	if not intro_subtitle.is_empty():
-		_log(intro_subtitle, "normal")
-	_refresh_ui()
-	await _play_intro()
-	await _run_battle()
-
-
-func _play_intro() -> void:
-	_intro_kicker.text = "强敌来袭" if is_boss_encounter else "遭遇战"
-	_intro_kicker.add_theme_color_override("font_color", ROSE if is_boss_encounter else SKY.darkened(0.3))
-	_intro_subtitle.text = str(encounter.get("subtitle", ""))
-	_intro_panel.configure(
-		Color(0.30, 0.08, 0.13, 0.88) if is_boss_encounter else UIStyle.GLASS_ELEVATED,
-		roundi(_ui.px(20.0, 20.0)),
-		_ui.px(14.0, 18.0),
-		true
-	)
-	_intro_skipped = false
-	_intro_overlay.visible = true
-	_intro_overlay.modulate = Color.WHITE
-	for enemy in enemies:
-		var hidden_view: Control = enemy.get("view")
-		if hidden_view != null:
-			hidden_view.hide()
 	if is_boss_encounter:
 		_flash_screen(Color(1.0, 0.66, 0.7, 0.34), 0.45)
 		_shake_stage(6.0)
-	for enemy in enemies:
-		if _intro_skipped:
-			break
-		var view: Control = enemy.get("view")
-		if view != null:
-			view.show()
-		_intro_title.text = "%s出现" % str(enemy.get("name", "敌人"))
-		_log(_intro_title.text, "system")
-		await _intro_beat(0.48)
-	for enemy in enemies:
-		var view: Control = enemy.get("view")
-		if view != null:
-			view.show()
-	_intro_title.text = "进入战斗"
-	_log(_intro_title.text, "system")
-	await _intro_beat(0.36)
-	_intro_overlay.hide()
-
-
-func _skip_intro() -> void:
-	_intro_skipped = true
-
-
-func _intro_beat(duration: float) -> void:
-	var remaining := duration * _pacing
-	while not _intro_skipped and remaining > 0.0:
-		var slice := minf(0.06, remaining)
-		await get_tree().create_timer(slice).timeout
-		remaining -= slice
+	await _run_battle()
 
 
 func _run_battle() -> void:
@@ -861,10 +798,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := key_event.physical_keycode
 	if key == KEY_NONE:
 		key = key_event.keycode
-	if _intro_overlay.visible and key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
-		_skip_intro()
-		get_viewport().set_input_as_handled()
-		return
 	if _result_overlay.visible:
 		if key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_SPACE or key == KEY_ESCAPE:
 			_dismiss_result()

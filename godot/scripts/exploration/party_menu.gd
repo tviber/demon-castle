@@ -111,10 +111,10 @@ func _build_interface() -> void:
 	var compact := UILayout.is_compact(self)
 	var design := UILayout.design_size(self)
 	var minimum := Vector2(
-		minf(1040.0, design.x - 24.0) if compact else minf(1060.0, design.x - 64.0),
-		minf(640.0, design.y - 24.0) if compact else minf(620.0, design.y - 72.0)
+		minf(1040.0, design.x - 24.0) if compact else minf(980.0, design.x - 64.0),
+		minf(640.0, design.y - 24.0) if compact else minf(594.0, design.y - 72.0)
 	)
-	var root := UIStyle.add_centered_panel(self, minimum, 10, 0.66)
+	var root := UIStyle.add_centered_panel(self, minimum, 10, 0.16, not compact)
 
 	# Top bar: breadcrumb + gold/location meta
 	var header := HBoxContainer.new()
@@ -129,9 +129,9 @@ func _build_interface() -> void:
 	_header_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_header_meta)
 
-	root.add_child(HSeparator.new())
+	root.add_child(UIStyle.indigo_rule())
 
-	# Middle split: Left JRPG command sidebar + Right detail workspace
+	# Detail workspace + right-side command rail
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
@@ -139,16 +139,11 @@ func _build_interface() -> void:
 
 	var sidebar_panel := PanelContainer.new()
 	sidebar_panel.custom_minimum_size = Vector2(168.0 if compact else 192.0, 0.0)
-	sidebar_panel.add_theme_stylebox_override("panel", UIStyle.panel_style(
-		Color(0.05, 0.04, 0.08, 0.56),
-		Color(UIStyle.GOLD, 0.16),
-		14,
-		false
-	))
+	sidebar_panel.add_theme_stylebox_override("panel", UIStyle.indigo_frame(10, 12))
 	body.add_child(sidebar_panel)
 
 	var sidebar := VBoxContainer.new()
-	sidebar.add_theme_constant_override("separation", 6)
+	sidebar.add_theme_constant_override("separation", 3)
 	var nav_scroll := ScrollContainer.new()
 	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -171,36 +166,23 @@ func _build_interface() -> void:
 		var key := str(entry[0])
 		var button := Button.new()
 		button.text = str(entry[1])
-		button.custom_minimum_size = Vector2(0, 46)
+		button.custom_minimum_size = Vector2(0, 44)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 19)
-		UIStyle.apply_button_icon(button, str(entry[2]), 18)
+		button.add_theme_font_size_override("font_size", 18)
+		button.set_meta("nav_icon", str(entry[2]))
+		UIStyle.indigo_action(button, true)
 		button.pressed.connect(_select_layer.bind(key))
 		sidebar.add_child(button)
 		_nav_buttons[key] = button
 
 	var map_button := UIStyle.make_button("地图", func() -> void: map_requested.emit(), 17)
 	map_button.custom_minimum_size.y = 44
+	map_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UIStyle.indigo_action(map_button, true)
 	sidebar.add_child(map_button)
-	var slot_button := UIStyle.make_button("换档", func() -> void: slots_requested.emit(), 17)
-	slot_button.custom_minimum_size.y = 44
-	sidebar.add_child(slot_button)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sidebar.add_child(spacer)
 
-	var quick_save := Button.new()
-	quick_save.text = "快速保存"
-	quick_save.custom_minimum_size = Vector2(0, 44)
-	quick_save.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	quick_save.focus_mode = Control.FOCUS_NONE
-	quick_save.add_theme_font_size_override("font_size", 17)
-	UIStyle.apply_button_icon(quick_save, "save", 16)
-	quick_save.pressed.connect(_save_game)
-	sidebar.add_child(quick_save)
-
-	# Right workspace scroll
+	# Workspace scroll
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -209,13 +191,14 @@ func _build_interface() -> void:
 	UIStyle.apply_scroll_theme(scroll)
 	UIStyle.enable_touch_scroll(scroll)
 	body.add_child(scroll)
+	body.move_child(scroll, 0)
 
 	_content_box = VBoxContainer.new()
 	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content_box.add_theme_constant_override("separation", 10)
 	scroll.add_child(_content_box)
 
-	root.add_child(HSeparator.new())
+	root.add_child(UIStyle.indigo_rule())
 
 	# Footer: feedback + contextual Back/Close button
 	var footer := HBoxContainer.new()
@@ -227,12 +210,27 @@ func _build_interface() -> void:
 	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_feedback_label)
 
+	# Save actions stay reachable even when the compact command rail scrolls.
+	var slot_button := UIStyle.make_button("换档", func() -> void: slots_requested.emit(), 17)
+	slot_button.custom_minimum_size.y = 44
+	UIStyle.indigo_action(slot_button, true)
+	footer.add_child(slot_button)
+	var quick_save := Button.new()
+	quick_save.text = "快速保存"
+	quick_save.custom_minimum_size.y = 44
+	quick_save.focus_mode = Control.FOCUS_NONE
+	quick_save.add_theme_font_size_override("font_size", 17)
+	UIStyle.apply_button_icon(quick_save, "save", 16)
+	quick_save.pressed.connect(_save_game)
+	footer.add_child(quick_save)
+
 	_back_button = Button.new()
 	_back_button.text = "返回探索"
 	_back_button.custom_minimum_size = Vector2(150, 44)
 	_back_button.focus_mode = Control.FOCUS_NONE
 	_back_button.add_theme_font_size_override("font_size", 18)
 	UIStyle.apply_button_icon(_back_button, "back", 18)
+	UIStyle.indigo_action(_back_button, true)
 	_back_button.pressed.connect(_on_back_pressed)
 	footer.add_child(_back_button)
 
@@ -291,9 +289,9 @@ func _update_nav_styles() -> void:
 	for key in _nav_buttons.keys():
 		var button: Button = _nav_buttons[key]
 		var selected := str(key) == active_nav
-		var fill := Color(0.874, 0.741, 0.510, 0.18) if selected else Color(1, 1, 1, 0.03)
-		var border := Color(UIStyle.GOLD, 0.45) if selected else Color.TRANSPARENT
-		button.add_theme_stylebox_override("normal", UIStyle.button_style(fill, border, 12))
+		var normal := UIStyle.indigo_button("hover" if selected else "normal", true)
+		button.add_theme_stylebox_override("normal", normal)
+		UIStyle.apply_button_icon(button, "selection-diamond" if selected else str(button.get_meta("nav_icon")), 18)
 		button.add_theme_color_override("font_color", UIStyle.GOLD_BRIGHT if selected else UIStyle.TEXT)
 
 

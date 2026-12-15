@@ -9,6 +9,11 @@ const ICON_DIR := "res://assets/ui/icons"
 const ITEM_ICON_DIR := "res://assets/ui/items"
 const ITEM_MANIFEST_PATH := "res://assets/ui/items/manifest.json"
 
+const INDIGO_FRAME := preload("res://assets/ui/frames/indigo-copper.svg")
+const INDIGO := Color("202944")
+const INDIGO_HOVER := Color("354567")
+const COPPER := Color("b08762")
+
 const TEXT := Color("f1e7d5")
 const TEXT_MUTED := Color("b9a68c")
 const TEXT_DIM := Color("8d7d6d")
@@ -202,11 +207,8 @@ static func make_theme() -> Theme:
 	theme.set_constant("shadow_offset_x", "Label", 0)
 	theme.set_constant("shadow_offset_y", "Label", 0)
 
-	theme.set_stylebox("normal", "Button", button_style(ROW_PRIMARY, Color.TRANSPARENT, 14))
-	theme.set_stylebox("hover", "Button", button_style(Color(1, 1, 1, 0.09), Color.TRANSPARENT, 14))
-	theme.set_stylebox("pressed", "Button", button_style(Color(0.874, 0.741, 0.510, 0.18), Color.TRANSPARENT, 14))
-	theme.set_stylebox("disabled", "Button", button_style(Color(1, 1, 1, 0.025), Color.TRANSPARENT, 14))
-	theme.set_stylebox("focus", "Button", focus_style())
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		theme.set_stylebox(state, "Button", indigo_button(state))
 	theme.set_color("font_color", "Button", TEXT)
 	theme.set_color("font_hover_color", "Button", GOLD_BRIGHT)
 	theme.set_color("font_pressed_color", "Button", GOLD)
@@ -295,25 +297,59 @@ static func row_style(
 	return style
 
 
+static func indigo_frame(horizontal: float = 20.0, vertical: float = 14.0) -> StyleBoxTexture:
+	var style := StyleBoxTexture.new()
+	style.texture = INDIGO_FRAME
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		style.set_texture_margin(side, 12.0)
+		style.set_content_margin(side, horizontal if side in [SIDE_LEFT, SIDE_RIGHT] else vertical)
+	return style
+
+
+static func indigo_rule() -> HSeparator:
+	var separator := HSeparator.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(COPPER, 0.62)
+	style.content_margin_top = 1
+	style.content_margin_bottom = 0
+	separator.add_theme_stylebox_override("separator", style)
+	return separator
+
+
 static func button_style(
 	bg_color: Color,
-	_border_color: Color,
-	radius: int = 14
+	border_color: Color,
+	_radius: int = 14
 ) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(bg_color, minf(bg_color.a, 0.92))
-	style.set_border_width_all(0)
-	style.set_corner_radius_all(clampi(radius, 14, 18))
-	style.corner_detail = 8
+	style.bg_color = bg_color
+	style.border_color = border_color
+	style.set_border_width_all(1 if border_color.a > 0.0 else 0)
 	style.content_margin_left = 15.0
 	style.content_margin_top = 9.0
 	style.content_margin_right = 15.0
 	style.content_margin_bottom = 9.0
-	style.shadow_color = Color(0, 0, 0, 0.26)
-	style.shadow_size = 6
-	style.shadow_offset = Vector2(0, 3)
-	style.anti_aliasing = true
 	return style
+
+
+static func indigo_button(state: String, secondary: bool = false) -> StyleBoxFlat:
+	match state:
+		"hover":
+			return button_style(INDIGO_HOVER, COPPER)
+		"pressed":
+			return button_style(Color("414a63"), GOLD_BRIGHT)
+		"disabled":
+			return button_style(Color(INDIGO, 0.22), Color(COPPER, 0.18))
+		"focus":
+			return focus_style()
+		_:
+			return button_style(Color.TRANSPARENT, Color.TRANSPARENT) if secondary else button_style(
+				Color("2b3858"), Color(COPPER, 0.65))
+
+
+static func indigo_action(button: Button, secondary: bool = false) -> void:
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state, indigo_button(state, secondary))
 
 
 static func touch_style(
@@ -342,7 +378,6 @@ static func focus_style() -> StyleBoxFlat:
 	style.bg_color = Color.TRANSPARENT
 	style.border_color = Color(GOLD, 0.52)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(16)
 	style.expand_margin_left = 2.0
 	style.expand_margin_top = 2.0
 	style.expand_margin_right = 2.0
@@ -401,16 +436,20 @@ static func make_scrim(alpha: float = 0.60) -> ColorRect:
 
 
 static func add_centered_panel(
-	host: Control, minimum: Vector2, separation: int, dim: float = 0.62
+	host: Control, minimum: Vector2, separation: int, dim: float = 0.24, dock_right: bool = false
 ) -> VBoxContainer:
 	host.add_child(make_scrim(dim))
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	host.add_child(center)
+	var frame := HBoxContainer.new()
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.alignment = BoxContainer.ALIGNMENT_END if dock_right else BoxContainer.ALIGNMENT_CENTER
+	if dock_right:
+		frame.offset_right = -22.0
+	host.add_child(frame)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = minimum
-	panel.add_theme_stylebox_override("panel", glass_panel_style(18, GLASS_ELEVATED, true))
-	center.add_child(panel)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	panel.add_theme_stylebox_override("panel", indigo_frame())
+	frame.add_child(panel)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", separation)
 	panel.add_child(content)
@@ -418,7 +457,7 @@ static func add_centered_panel(
 
 
 static func add_service_footer(content: VBoxContainer, caption: String, close: Callable) -> Label:
-	content.add_child(HSeparator.new())
+	content.add_child(indigo_rule())
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12)
 	content.add_child(footer)
@@ -433,6 +472,7 @@ static func add_service_footer(content: VBoxContainer, caption: String, close: C
 	button.custom_minimum_size = Vector2(150, 44)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	apply_button_icon(button, "back", 18)
+	indigo_action(button, true)
 	button.pressed.connect(close)
 	footer.add_child(button)
 	return feedback
@@ -527,11 +567,7 @@ static func make_button(
 	button.add_theme_color_override("font_hover_color", GOLD_BRIGHT)
 	button.add_theme_color_override("font_pressed_color", GOLD)
 	button.add_theme_color_override("font_disabled_color", TEXT_DIM)
-	button.add_theme_stylebox_override("normal", button_style(ROW_PRIMARY, Color.TRANSPARENT, 14))
-	button.add_theme_stylebox_override("hover", button_style(Color(1, 1, 1, 0.09), Color.TRANSPARENT, 14))
-	button.add_theme_stylebox_override("pressed", button_style(Color(0.874, 0.741, 0.510, 0.18), Color.TRANSPARENT, 14))
-	button.add_theme_stylebox_override("disabled", button_style(Color(1, 1, 1, 0.025), Color.TRANSPARENT, 14))
-	button.add_theme_stylebox_override("focus", focus_style())
+	indigo_action(button)
 	button.focus_mode = Control.FOCUS_ALL
 	button.pressed.connect(func() -> void: AudioManager.play_sfx("confirm"))
 	if callback.is_valid():

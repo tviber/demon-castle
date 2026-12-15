@@ -111,7 +111,7 @@ def process_battle(cid: str) -> dict:
         canvas.alpha_composite(subject, ((512 - subject.width) // 2, 512 - 8 - subject.height))
         sheet.alpha_composite(canvas, (index * 512, 0))
         frame_meta.append({"bbox": bbox, "size": [subject.width, subject.height]})
-    target = OUT / cid / "battle_sheet.png"
+    target = OUT / cid / "battle_sheet.webp"
     target.parent.mkdir(parents=True, exist_ok=True)
     PROCESS.save_rgba(sheet, target)
     return {

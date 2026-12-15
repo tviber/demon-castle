@@ -95,13 +95,51 @@ func mission(mission_id: String) -> Dictionary:
 	return missions_value if missions_value is Dictionary else {}
 
 
+func battle_map_asset(map_id: int) -> Dictionary:
+	return battle_backgrounds.get("source", {}).get("assets", {}).get(str(map_id), {})
+
+
 func battle_map_background(map_id: int) -> String:
+	var path := str(battle_map_asset(map_id).get("image", "")).replace("godot/", "res://")
+	return path if not path.is_empty() and ResourceLoader.exists(path) else ""
+
+
+func battle_stage(encounter_id: String, area_id: String, options: Dictionary) -> Dictionary:
+	var encounter: Dictionary = encounters.get(encounter_id, {})
+	var room_id := str(options.get("room_id", encounter.get("room_id", GameState.current_room)))
+	var scene_id := int(options.get("source_scene", -1))
+	var map_id := int(options.get("battle_map_id", 0))
+	var scripted := bool(options.get("boss", encounter.get("boss", false))) or options.has("party_override") or options.has("encounter")
+	# Cutscenes can start fights in a different room before moving the player.
+	# World encounters, in contrast, must use the active variant of the room.
+	if scene_id <= 0 and not scripted:
+		scene_id = active_scene_for_room(room_id)
 	if map_id <= 0:
-		return ""
-	var path := "res://assets/backgrounds/battle-%d.webp" % map_id
-	if ResourceLoader.exists(path):
-		return path
-	return ""
+		map_id = encounter_battle_map_id(encounter_id, room_id, scene_id)
+	if map_id <= 0:
+		if scene_id <= 0:
+			scene_id = active_scene_for_room(room_id)
+		map_id = scene_battle_map_id(scene_id, scripted)
+	var path := battle_map_background(map_id)
+	if not path.is_empty():
+		return {"path": path, "focus_y": float(battle_map_asset(map_id).get("focus_y", 0.5))}
+	for candidate in [options.get("background", ""), rooms_walk.get(room_id, {}).get("background", "")]:
+		if not str(candidate).is_empty() and ResourceLoader.exists(str(candidate)):
+			return {"path": str(candidate), "focus_y": 0.5}
+	return {"path": battle_background(area_id), "focus_y": 0.5}
+
+
+func scene_battle_map_id(scene_id: int, scripted: bool) -> int:
+	# Do not let an unmatched formation jump to a different room's scenery.
+	# A scripted fight and walking enemies may use different stages in one room.
+	var choices: Array = battle_backgrounds.get("scenes", {}).get(str(scene_id), [])
+	var maps := {}
+	for choice in choices:
+		if (choice.kind == "fight") == scripted:
+			maps[int(choice.battle_map_id)] = true
+	if scripted and maps.is_empty():
+		return scene_battle_map_id(scene_id, false)
+	return int(maps.keys()[0]) if maps.size() == 1 else 0
 
 
 func encounter_battle_map_id(encounter_id: String, room_id: String, source_scene: int = -1) -> int:
@@ -470,15 +508,11 @@ func _resolve_original_item(original_item_id: Variant) -> Dictionary:
 
 
 func battle_background(area_id: String) -> String:
-	for ext in ["webp", "png"]:
-		var path := "res://assets/backgrounds/%s.%s" % [area_id, ext]
-		if ResourceLoader.exists(path):
-			return path
-	for ext in ["webp", "png"]:
-		var fallback := "res://assets/backgrounds/gate.%s" % ext
-		if ResourceLoader.exists(fallback):
-			return fallback
-	return "res://assets/backgrounds/gate.webp"
+	# Only used when a caller supplied no valid scene, room or backdrop.
+	for room in rooms_walk.values():
+		if room.area == area_id and ResourceLoader.exists(room.background):
+			return room.background
+	return battle_map_background(101)
 
 
 func character_battle_frames(character_id: String) -> Dictionary:
@@ -487,10 +521,19 @@ func character_battle_frames(character_id: String) -> Dictionary:
 
 func enemy_art(enemy_id: String) -> String:
 	var sprite_id := str(enemies.get(enemy_id, {}).get("sprite_id", enemy_id))
+	var atlas := "res://assets/enemies/%s.tres" % sprite_id
+	if ResourceLoader.exists(atlas):
+		return atlas
 	var path := "res://assets/enemies/%s.png" % sprite_id
 	if ResourceLoader.exists(path):
 		return path
-	return "res://assets/enemies/bone-knight.png"
+	return "res://assets/enemies/bone-knight.tres"
+
+
+# Preserve the former 1024px portrait's minimum drawn height for the shared 512px frame.
+func enemy_scale(tex: Texture2D, height: float, minimum: float, maximum: float) -> float:
+	var ratio := 2.0 if tex is AtlasTexture else 1.0
+	return clampf(height / maxf(tex.get_height(), 1.0), minimum * ratio, maximum * ratio)
 
 
 func enemy_battle_frames(enemy_id: String) -> Dictionary:

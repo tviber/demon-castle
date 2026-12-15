@@ -25,8 +25,8 @@ a subagent.
   `DataDB.story`.
 - `DataDB.room(room_id)` returns the walkable-room dictionary from
   `rooms_walk.json` (background, grid, exits, interactables, event tile).
-- `DataDB.battle_background(area_id)` returns a generated background path or a
-  safe fallback.
+- `DataDB.battle_background(area_id)` returns a room image from that area or a
+  battle map 101 fallback. Valid scenes and rooms take priority.
 - `DataDB.character_battle_frames(character_id)` reads
   `res://assets/characters/animations.json` when present.
 - `DataDB.enemy_art(enemy_id)` returns the illustration path with palette
@@ -108,7 +108,7 @@ func setup(encounter_id: String, options: Dictionary = {}) -> void
 
 ## Art contract
 
-- `assets/characters/<id>/battle_sheet.png`: horizontal transparent sheet,
+- `assets/characters/<id>/battle_sheet.webp`: horizontal transparent sheet,
   8 frames, 512×512 each.
 - `assets/characters/<id>/portrait.png`: transparent bust, 512×512.
 - `assets/characters/animations.json`:
@@ -116,7 +116,7 @@ func setup(encounter_id: String, options: Dictionary = {}) -> void
 ```json
 {
   "kong": {
-    "sheet": "res://assets/characters/kong/battle_sheet.png",
+    "sheet": "res://assets/characters/kong/battle_sheet.webp",
     "frame_width": 512,
     "frame_height": 512,
     "idle": [0, 1],
@@ -128,5 +128,6 @@ func setup(encounter_id: String, options: Dictionary = {}) -> void
 ```
 
 - `assets/enemies/<id>.png`: transparent illustration.
-- `assets/backgrounds/<area_id>.webp`: 1920×1080 battle stage (`.png` fallback supported).
-- `assets/ui/key-art.png`: bright title illustration.
+- `assets/backgrounds/battle-<id>.webp`: 1920×1080 battle stage. Map 109 reuses the throne room.
+- `assets/maps/fullroom/<room_id>.tres`: native room texture with 64px tile indices into `atlas.webp`. See `scripts/pack_rooms.py`.
+- `assets/ui/key-art.webp`: bright title illustration.

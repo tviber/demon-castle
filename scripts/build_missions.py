@@ -32,10 +32,12 @@ import json
 import re
 import sys
 from pathlib import Path
+
+from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_JSON = ROOT / "reference" / "scene-events.json"
+SOURCE_JSON = SCENE_SNAPSHOT
 ROOMS_JSON = ROOT / "godot" / "data" / "rooms_walk.json"
 OUTPUT_JSON = ROOT / "godot" / "data" / "missions.json"
 
@@ -528,7 +530,7 @@ def main() -> int:
     parser.add_argument("--print", dest="show", action="store_true", help="print a compact table")
     args = parser.parse_args()
 
-    source_doc = load_json(SOURCE_JSON)
+    source_doc = read_snapshot(SOURCE_JSON)
     room_map = build_scene_room_map(load_json(ROOMS_JSON)) if ROOMS_JSON.exists() else {}
     payload = build_missions(source_doc, room_map)
     text = render(payload)

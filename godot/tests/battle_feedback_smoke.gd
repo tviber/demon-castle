@@ -90,6 +90,8 @@ func _run_feedback_checks() -> void:
 
 	_check(attacker._has_frames, "hero battle animation sheet loaded")
 	_check(target._has_frames, "enemy battle animation sheet loaded")
+	target.update_status(20, 20)
+	_check(target._plate_name.text == target.display_name, "enemy nameplate uses the name alone")
 	_check(attacker._sprite != null, "hero AnimatedSprite2D exists")
 	_check(target._sprite != null, "enemy AnimatedSprite2D exists")
 	if attacker._sprite == null or target._sprite == null:

@@ -12,7 +12,7 @@
     "loop_fade_in_seconds": 0.015,
     "loop_fade_out_seconds": 0.05,
     "one_shot_fade_out_seconds": 0.08,
-    "ogg_quality": 5
+    "ogg_quality": 1
   },
   "tracks": [
     {

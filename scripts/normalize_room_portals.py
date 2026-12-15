@@ -33,11 +33,13 @@ import json
 import sys
 from collections import deque
 from pathlib import Path
+
+from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOM_PATH = ROOT / "godot" / "data" / "rooms_walk.json"
-SCENES_PATH = ROOT / "reference" / "scene-events.json"
+SCENES_PATH = SCENE_SNAPSHOT
 
 STEP_VECTORS = {
     "north": (0, -1),
@@ -288,7 +290,7 @@ def preferred_reverse_tiles(room: dict[str, Any], other: str) -> list[tuple[int,
 def load_original_scenes() -> dict[int, dict[str, Any]]:
     if not SCENES_PATH.exists():
         return {}
-    data = json.loads(SCENES_PATH.read_text(encoding="utf-8"))
+    data = read_snapshot(SCENES_PATH)
     scenes = data.get("scenes", [])
     if not isinstance(scenes, list):
         return {}

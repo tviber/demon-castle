@@ -93,16 +93,8 @@ func build_interface() -> void:
 	b._backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b._backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b._stage.add_child(b._backdrop)
-	var map_id := int(b.options.get("battle_map_id", 0))
-	if map_id <= 0:
-		var room_id := str(b.options.get("room_id", b.encounter.get("room_id", GameState.current_room)))
-		map_id = DataDB.encounter_battle_map_id(b.encounter_id, room_id, int(b.options.get("source_scene", -1)))
-	var background_path := DataDB.battle_map_background(map_id)
-	if background_path.is_empty():
-		background_path = str(b.options.get("background", ""))
-	if background_path.is_empty() or not ResourceLoader.exists(background_path):
-		background_path = DataDB.battle_background(b.area_id)
-	b._backdrop.setup(b.area_id, background_path)
+	var stage := DataDB.battle_stage(b.encounter_id, b.area_id, b.options)
+	b._backdrop.setup(stage.path, stage.focus_y)
 
 	var stage_scrim := ColorRect.new()
 	stage_scrim.name = "StageScrim"
@@ -140,7 +132,6 @@ func build_interface() -> void:
 	build_header()
 	build_log_panel()
 	build_command_panel()
-	build_intro_overlay()
 	build_result_overlay()
 	b._update_auto_button()
 
@@ -152,19 +143,6 @@ func build_header() -> void:
 	var encounter_box := VBoxContainer.new()
 	encounter_box.add_theme_constant_override("separation", 0)
 	b._encounter_panel.add_child(encounter_box)
-	b._encounter_title = _make_label("遭遇", 26, UIStyle.TEXT)
-	b._encounter_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	b._encounter_title.add_theme_font_override("font", UIStyle.get_heading_font())
-	b._encounter_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
-	b._encounter_title.add_theme_constant_override("shadow_offset_y", 2)
-	encounter_box.add_child(b._encounter_title)
-	b._encounter_subtitle = _make_label("", 16, MUTED)
-	b._encounter_subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	encounter_box.add_child(b._encounter_subtitle)
-	# The intro and battle log retain the encounter name and subtitle. The HUD
-	# uses that space for target identity and a labeled, live HP bar.
-	b._encounter_title.hide()
-	b._encounter_subtitle.hide()
 	b._target_name = _make_label("", 22, INK)
 	b._target_name.name = "TargetName"
 	b._target_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -221,9 +199,6 @@ func build_header() -> void:
 	b._auto_button.pressed.connect(b._toggle_auto_battle)
 	b._ui_layer.add_child(b._auto_button)
 
-	b._encounter_title.text = str(b.encounter.get("name", "遭遇战"))
-	b._encounter_subtitle.text = str(b.encounter.get("subtitle", "敌人挡住了去路。"))
-
 
 func build_log_panel() -> void:
 	var b = battle
@@ -268,48 +243,6 @@ func build_command_panel() -> void:
 	b._command_notice.max_lines_visible = 2
 	b._command_notice.visible = false
 	command_root.add_child(b._command_notice)
-
-
-func build_intro_overlay() -> void:
-	var b = battle
-	b._intro_overlay = Control.new()
-	b._intro_overlay.name = "IntroOverlay"
-	b._intro_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	b._intro_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	b._intro_overlay.visible = false
-	b._ui_layer.add_child(b._intro_overlay)
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.012, 0.03, 0.44)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	b._intro_overlay.add_child(dim)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	b._intro_overlay.add_child(center)
-	b._intro_panel = _make_panel("IntroPanel", UIStyle.GLASS_ELEVATED, 18, 18.0, true)
-	b._intro_panel.custom_minimum_size = Vector2(560.0, 150.0)
-	center.add_child(b._intro_panel)
-	var intro_box := VBoxContainer.new()
-	intro_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	intro_box.add_theme_constant_override("separation", 4)
-	b._intro_panel.add_child(intro_box)
-	b._intro_kicker = _make_label("", 16, ROSE)
-	b._intro_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	intro_box.add_child(b._intro_kicker)
-	b._intro_title = _make_label("", 36, INK)
-	b._intro_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	intro_box.add_child(b._intro_title)
-	b._intro_subtitle = _make_label("", 18, MUTED)
-	b._intro_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b._intro_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	intro_box.add_child(b._intro_subtitle)
-	b._intro_skip_button = _make_button("跳过")
-	b._intro_skip_button.name = "SkipIntro"
-	b._intro_skip_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	b._intro_skip_button.custom_minimum_size = Vector2(88, 40)
-	b._intro_skip_button.pressed.connect(b._skip_intro)
-	intro_box.add_child(b._intro_skip_button)
 
 
 func build_result_overlay() -> void:
@@ -414,7 +347,6 @@ func layout_ui() -> void:
 		b._log_panel.size = Vector2(300.0, 92.0)
 		layout_command_panel()
 
-	b._intro_panel.custom_minimum_size = Vector2(minf(760.0, design_size.x - 24.0) * scale, minf(180.0, design_size.y - 24.0) * scale) if b._compact else Vector2(620.0, 170.0)
 	b._result_panel.custom_minimum_size = Vector2(minf(792.0, design_size.x - 24.0) * scale, minf(352.0, design_size.y - 24.0) * scale) if b._compact else Vector2(760.0, 470.0)
 
 	apply_responsive_fonts()
@@ -431,13 +363,10 @@ func layout_ui() -> void:
 
 func apply_responsive_fonts() -> void:
 	var b = battle
-	if b._encounter_title == null:
+	if b._target_name == null:
 		return
-	b._encounter_title.add_theme_font_size_override("font_size", font_size(24, 26))
-	b._encounter_subtitle.add_theme_font_size_override("font_size", font_size(17, 18))
 	b._target_name.add_theme_font_size_override("font_size", font_size(20, 22))
 	b._target_health.add_theme_font_size_override("font_size", font_size(15, 16))
-	b._intro_skip_button.custom_minimum_size = Vector2(px(88, 88), px(40, 40))
 	b._turn_title.add_theme_font_size_override("font_size", 15)
 	b._command_title.add_theme_font_size_override("font_size", font_size(17, 17))
 	b._command_notice.add_theme_font_size_override("font_size", font_size(15, 16))
@@ -445,9 +374,6 @@ func apply_responsive_fonts() -> void:
 	b._log_label.add_theme_font_size_override("normal_font_size", font_size(16, 16))
 	b._log_label.add_theme_font_size_override("italics_font_size", font_size(16, 16))
 	b._log_label.add_theme_font_size_override("bold_font_size", font_size(16, 16))
-	b._intro_kicker.add_theme_font_size_override("font_size", font_size(18, 16))
-	b._intro_title.add_theme_font_size_override("font_size", font_size(32, 38))
-	b._intro_subtitle.add_theme_font_size_override("font_size", font_size(17, 18))
 	b._result_kicker.add_theme_font_size_override("font_size", font_size(18, 16))
 	b._result_title.add_theme_font_size_override("font_size", font_size(32, 36))
 	b._result_subtitle.add_theme_font_size_override("font_size", font_size(17, 18))
@@ -864,7 +790,9 @@ func build_target_menu() -> void:
 	var target_name := "目标"
 	if not b._target_candidates.is_empty():
 		var target: Dictionary = b._unit_by_uid(b._target_candidates[clampi(b._target_index, 0, b._target_candidates.size() - 1)])
-		target_name = "%s  Lv.%d" % [str(target.get("name", "目标")), int(target.get("level", 1))]
+		target_name = str(target.get("name", "目标"))
+		if target.get("kind") == "ally":
+			target_name += "  Lv.%d" % int(target.get("level", 1))
 	b._command_title.text = "选择目标"
 	var target_label := _make_label(target_name, font_size(19, 17), ROSE_DARK)
 	target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

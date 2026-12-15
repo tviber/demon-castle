@@ -47,16 +47,16 @@ func _build_interface() -> void:
 		minf(880.0, design.x - 24.0) if compact else minf(880.0, design.x - 64.0),
 		minf(620.0, design.y - 24.0) if compact else minf(520.0, design.y - 96.0)
 	)
-	var content := UIStyle.add_centered_panel(self, minimum, 8)
+	var content := UIStyle.add_centered_panel(self, minimum, 6 if compact else 8)
 
 	var header := HBoxContainer.new()
 	content.add_child(header)
 	header.add_child(UIStyle.make_icon("moon", 24, UIStyle.GOLD))
-	var title := UIStyle.make_heading("祈祷与传送", 32, UIStyle.TEXT)
+	var title := UIStyle.make_heading("祈祷与传送", 26 if compact else 30, UIStyle.TEXT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
-	content.add_child(HSeparator.new())
+	content.add_child(UIStyle.indigo_rule())
 	_current_room_label = UIStyle.make_label("", 17, UIStyle.GOLD)
 	content.add_child(_current_room_label)
 
@@ -65,17 +65,16 @@ func _build_interface() -> void:
 	content.add_child(actions)
 	var rest_button := Button.new()
 	rest_button.text = "休息"
-	rest_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rest_button.custom_minimum_size = Vector2(0, 44)
+	rest_button.custom_minimum_size = Vector2(112, 44)
 	rest_button.add_theme_font_size_override("font_size", 20)
 	rest_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UIStyle.apply_button_icon(rest_button, "moon", 18)
+	UIStyle.indigo_action(rest_button, true)
 	rest_button.pressed.connect(_rest_party)
 	actions.add_child(rest_button)
 	var save_button := Button.new()
 	save_button.text = "保存"
-	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	save_button.custom_minimum_size = Vector2(0, 44)
+	save_button.custom_minimum_size = Vector2(112, 44)
 	save_button.add_theme_font_size_override("font_size", 20)
 	save_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UIStyle.apply_button_icon(save_button, "save", 18)
@@ -193,8 +192,11 @@ func _refresh_teleports() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(label)
 		var button := Button.new()
-		button.text = "当前" if room_id == GameState.current_room else "传送"
-		button.disabled = room_id == GameState.current_room or not unlocked
+		var here := room_id == GameState.current_room
+		button.text = "当前" if here else "传送"
+		button.disabled = here or not unlocked
+		if not here:
+			UIStyle.apply_button_icon(button, "selection-diamond", 13)
 		button.custom_minimum_size = Vector2(92, 44)
 		button.add_theme_font_size_override("font_size", 20)
 		button.pressed.connect(_teleport.bind(room_id))

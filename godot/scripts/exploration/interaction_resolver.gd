@@ -58,6 +58,8 @@ func _interact_npc(interaction: Dictionary) -> void:
 			var result: Dictionary = director.commit_npc(npc["id"], 0)
 			if result.get("ok", false):
 				_on_npc_service(result)
+				if light_column and result.get("rested", false):
+					exp._hud.show_recovery_after_light()
 				AudioManager.play_sfx("confirm")
 			if not light_column:
 				var message := str(result.get("message", "")).replace("(", "").replace(")", "")

@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+
+from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any
 
 from normalize_room_portals import distance, main_floor, tile_of, trigger_tiles
 
 ROOT = Path(__file__).resolve().parents[1]
-SNAPSHOT = ROOT / "reference" / "scene-events.json"
+SNAPSHOT = SCENE_SNAPSHOT
 
 # These used to be absent or routed to the wrong map in the remake. Treat a
 # removed binding as an error, not as a reduction in the sample denominator.
@@ -72,7 +74,7 @@ def validate_source_portals(
     rooms: dict[str, Any],
     snapshot: Path = SNAPSHOT,
 ) -> tuple[list[str], dict[str, int]]:
-    source = json.loads(snapshot.read_text(encoding="utf-8"))
+    source = read_snapshot(snapshot)
     by_scene = {scene["scene"]: scene for scene in source["scenes"]}
     refs = {
         (scene_id, command["command_ref"]): command

@@ -10,7 +10,7 @@ func sync(host: Node2D, reset_trail: bool = false) -> void:
 	var other_ids: Array[String] = []
 	for raw_id in GameState.active_party:
 		var id := str(raw_id)
-		if id != host._leader_id and GameState.party.has(id):
+		if id != "helen" and id != host._leader_id and GameState.party.has(id):
 			other_ids.append(id)
 	if other_ids == _ids and not reset_trail:
 		return

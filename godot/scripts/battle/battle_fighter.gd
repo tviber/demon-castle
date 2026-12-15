@@ -146,11 +146,10 @@ func update_status(hp: int, max_hp: int, mp: int = 0, max_mp: int = 0, statuses:
 		_plate_mp.max_value = maxi(1, max_mp)
 		_plate_mp.value = clampi(mp, 0, maxi(1, max_mp))
 	if _plate_name != null:
-		var boss_tag := "强敌 " if is_boss else ""
 		if kind == "ally":
 			_plate_name.text = "Lv.%d %s  %d/%d" % [level, display_name, hp, maxi(1, max_hp)]
 		else:
-			_plate_name.text = "%sLv.%d %s" % [boss_tag, level, display_name]
+			_plate_name.text = display_name
 	if _plate_status != null:
 		var status_parts: Array[String] = []
 		for id in statuses.keys():

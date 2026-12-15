@@ -212,7 +212,17 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 					# The second argument identifies the portrait, even for an
 					# off-screen speaker (-1). Do not use the world sprite id.
 					var actor := str(HEROES.get(int(args[1]), ""))
-					var speaker := str(DataDB.characters.get(actor, {}).get("name", "小精灵"))
+					var speaker := str(DataDB.characters.get(actor, {}).get("name", ""))
+					# The escorted librarian is the only non-hero in room 25's entry script.
+					if actor.is_empty() and scene == 25 and source_ref == "entry" and int(args[0]) == 1:
+						actor = "fairy-red"
+						speaker = "小精灵"
+					elif actor.is_empty() and scene == 29 and source_ref == "hotspot:1":
+						actor = "orig-ice-spirit"
+						speaker = "冰魔"
+					elif actor.is_empty() and scene == 55 and source_ref == "hotspot:1":
+						actor = "boss-bone-sentinel"
+						speaker = "死神"
 					var text := str(args[2]).trim_prefix("(%s：)" % speaker)
 					pages.append({"speaker": speaker, "portrait": actor, "text": text, "focus": focus})
 					dialogue.append(text)

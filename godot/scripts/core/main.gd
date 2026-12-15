@@ -3,6 +3,7 @@ extends Node
 const DoorShutter = preload("res://scripts/exploration/door_shutter.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
+const DialogueCard = preload("res://scripts/exploration/dialogue_card.gd")
 const SaveSlots = preload("res://scripts/exploration/save_slots_overlay.gd")
 
 const INK := UIStyle.TEXT
@@ -35,7 +36,6 @@ var _prologue := false
 var _stage_changing := false
 var _stage_pan: Tween
 var _walk_sheets: Dictionary
-var _cutscene_partner: TextureRect
 var _cutscene_dracula_split := false
 var _cutscene_split_tiles: Array = []
 var _cutscene_stage_tile_size := 64
@@ -45,12 +45,12 @@ var _cutscene_stage_actors: Node2D
 var _cutscene_stage_world: Node2D
 var _cutscene_stage_label: Label
 var _cutscene_stage_panel: PanelContainer
-var _cutscene_portrait: TextureRect
-var _cutscene_speaker_badge: PanelContainer
-var _cutscene_box_rect: Rect2 = Rect2()
+var _story_dialogue: DialogueCard
+var _story_hint: Label
+var _story_skip: Button
+var _story_next: Button
 var _cutscene_actor_holders: Dictionary = {}
 var _cutscene_actor_room := ""
-var _last_cutscene_portrait_id := ""
 
 
 func _ready() -> void:
@@ -95,8 +95,8 @@ func _show_title() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if ResourceLoader.exists("res://assets/ui/key-art.png"):
-		background.texture = load("res://assets/ui/key-art.png")
+	if ResourceLoader.exists("res://assets/ui/key-art.webp"):
+		background.texture = load("res://assets/ui/key-art.webp")
 	else:
 		background.modulate = Color(0.18, 0.14, 0.22, 1.0)
 	base.add_child(background)
@@ -285,7 +285,7 @@ func _show_intro_slide() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var art_path := "res://assets/ui/key-art.png"
+	var art_path := "res://assets/ui/key-art.webp"
 	if intro_index == 2:
 		art_path = DataDB.battle_background("gate")
 	if ResourceLoader.exists(art_path):
@@ -696,7 +696,6 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	overlay_kind = "cutscene"
 	var screen := _new_screen()
 	var compact := UILayout.is_compact(self)
-	var design := screen.size
 
 	var backdrop_fill := ColorRect.new()
 	backdrop_fill.color = Color(0.04, 0.03, 0.06, 1.0)
@@ -775,119 +774,22 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_cutscene_stage_label = UIStyle.make_heading(str(scene.get("title", "剧情")), 16 if compact else 17, UIStyle.TEXT)
 	badge_row.add_child(_cutscene_stage_label)
 
-	var box_pos: Vector2
-	var box_size: Vector2
-	if compact:
-		var box_height := minf(164.0, design.y - 24.0)
-		box_pos = Vector2(12.0, design.y - box_height - 10.0)
-		box_size = Vector2(design.x - 24.0, box_height)
-	else:
-		box_pos = Vector2((design.x - 1120.0) * 0.5, design.y - 202.0)
-		box_size = Vector2(1120.0, 188.0)
-	_cutscene_box_rect = Rect2(box_pos, box_size)
-	_last_cutscene_portrait_id = ""
-
-	# Floating character bust portrait directly above the dialogue box (no enclosing black frame)
-	var portrait_dim := minf(184.0 if compact else 286.0, box_pos.y + 10.0)
-	_cutscene_portrait = TextureRect.new()
-	_cutscene_portrait.name = "Portrait"
-	_cutscene_portrait.size = Vector2(portrait_dim, portrait_dim)
-	_cutscene_portrait.position = Vector2(box_pos.x + (14.0 if compact else 28.0), box_pos.y - portrait_dim + (14.0 if compact else 22.0))
-	_cutscene_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_cutscene_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_cutscene_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cutscene_portrait.visible = false
-	screen.add_child(_cutscene_portrait)
-	_cutscene_partner = _cutscene_portrait.duplicate()
-	_cutscene_partner.name = "OtherPortrait"
-	_cutscene_partner.modulate = Color(0.56, 0.54, 0.61)
-	screen.add_child(_cutscene_partner)
-
-	var box := PanelContainer.new()
-	box.name = "StoryCard"
-	box.position = box_pos
-	box.size = box_size
-	var box_style := UIStyle.glass_panel_style(
-		18,
-		Color(UIStyle.GLASS_ELEVATED, 0.92),
-		true
-	)
-	box_style.content_margin_left = 18.0 if compact else 28.0
-	box_style.content_margin_right = 18.0 if compact else 28.0
-	box_style.content_margin_top = 16.0 if compact else 22.0
-	box_style.content_margin_bottom = 10.0 if compact else 14.0
-	box.add_theme_stylebox_override("panel", box_style)
-	screen.add_child(box)
-
-	var text_column := VBoxContainer.new()
-	text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	text_column.add_theme_constant_override("separation", 4 if compact else 6)
-	box.add_child(text_column)
-	var body_scroll := ScrollContainer.new()
-	body_scroll.name = "BodyScroll"
-	body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_scroll.custom_minimum_size = Vector2(0.0, 68.0)
-	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	UIStyle.apply_scroll_theme(body_scroll)
-	UIStyle.enable_touch_scroll(body_scroll)
-	text_column.add_child(body_scroll)
-	var body := RichTextLabel.new()
-	body.name = "Body"
-	body.bbcode_enabled = true
-	body.fit_content = true
-	body.scroll_active = false
-	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_font_size_override("normal_font_size", 19 if compact else 21)
-	body.add_theme_font_size_override("bold_font_size", 19 if compact else 21)
-	body.add_theme_constant_override("line_separation", 3 if compact else 4)
-	body.add_theme_color_override("default_color", INK)
-	body_scroll.add_child(body)
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 10)
-	text_column.add_child(footer)
-	var hint := _label(
-		"",
-		15,
-		UIStyle.TEXT_MUTED
-	)
-	hint.name = "Hint"
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	footer.add_child(hint)
-	var skip := _make_button("跳过", Callable(self, "_finish_cutscene").bind(true), 16)
-	skip.name = "SkipButton"
-	skip.custom_minimum_size = Vector2(84, 36)
-	skip.focus_mode = Control.FOCUS_NONE
-	footer.add_child(skip)
-	var next := _make_button("继续", Callable(self, "_advance_cutscene"), 17)
-	next.name = "NextButton"
-	next.custom_minimum_size = Vector2(104, 36)
-	next.focus_mode = Control.FOCUS_NONE
-	footer.add_child(next)
-
-	# Floating speaker nameplate anchored along the top edge of StoryCard
-	_cutscene_speaker_badge = PanelContainer.new()
-	_cutscene_speaker_badge.name = "SpeakerBadge"
-	_cutscene_speaker_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var nameplate_style := StyleBoxFlat.new()
-	nameplate_style.bg_color = Color(0.08, 0.06, 0.12, 0.96)
-	nameplate_style.border_color = Color(UIStyle.GOLD, 0.65)
-	nameplate_style.set_border_width_all(1)
-	nameplate_style.border_width_left = 3
-	nameplate_style.set_corner_radius_all(10)
-	nameplate_style.anti_aliasing = true
-	nameplate_style.content_margin_left = 14.0 if compact else 18.0
-	nameplate_style.content_margin_right = 14.0 if compact else 18.0
-	nameplate_style.content_margin_top = 4.0 if compact else 5.0
-	nameplate_style.content_margin_bottom = 4.0 if compact else 5.0
-	_cutscene_speaker_badge.add_theme_stylebox_override("panel", nameplate_style)
-	screen.add_child(_cutscene_speaker_badge)
-	var speaker := _label("", 19 if compact else 21, GOLD)
-	speaker.name = "Speaker"
-	_cutscene_speaker_badge.add_child(speaker)
+	_story_dialogue = DialogueCard.new()
+	_story_dialogue.name = "StoryDialogue"
+	_story_dialogue.story = true
+	screen.add_child(_story_dialogue)
+	_story_hint = _label("", 15, UIStyle.TEXT_MUTED)
+	_story_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_story_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_story_dialogue.footer.add_child(_story_hint)
+	_story_skip = _make_button("跳过", Callable(self, "_finish_cutscene").bind(true), 16)
+	_story_skip.focus_mode = Control.FOCUS_NONE
+	UIStyle.indigo_action(_story_skip, true)
+	_story_dialogue.footer.add_child(_story_skip)
+	_story_next = _make_button("继续", Callable(self, "_advance_cutscene"), 17)
+	_story_next.focus_mode = Control.FOCUS_NONE
+	UIStyle.apply_button_icon(_story_next, "selection-diamond", 13)
+	_story_dialogue.footer.add_child(_story_next)
 
 	screen.gui_input.connect(_on_story_input.bind(_advance_cutscene))
 	_fade_in(screen)
@@ -944,7 +846,6 @@ func _render_cutscene_line() -> void:
 				var blink := dracula.create_tween().set_loops(4)
 				blink.tween_property(dracula, "modulate:a", 0.0, 0.11)
 				blink.tween_property(dracula, "modulate:a", 1.0, 0.11)
-	_cutscene_partner.hide()
 	var title_card := screen.get_node_or_null("Intertitle")
 	if title_card:
 		title_card.queue_free()
@@ -969,83 +870,26 @@ func _render_cutscene_line() -> void:
 		and str(line.get("speaker", "")).is_empty()
 		and line.has("stage")
 	)
-	var story_card := active_overlay.find_child("StoryCard", true, false) as PanelContainer
-	if story_card != null:
-		story_card.visible = not is_beat
 	if is_beat:
-		if _cutscene_portrait != null:
-			_cutscene_portrait.visible = false
-		if _cutscene_speaker_badge != null:
-			_cutscene_speaker_badge.visible = false
+		_story_dialogue.clear()
 		var beat_time := float(line.get("beat", 0.6))
 		await get_tree().create_timer(maxf(0.15, beat_time)).timeout
 		if screen == active_overlay and overlay_kind == "cutscene" and cutscene_index == my_index:
 			_advance_cutscene()
 		return
-	var compact := UILayout.is_compact(self)
-	var speaker_label := active_overlay.find_child("Speaker", true, false) as Label
-	var body := active_overlay.find_child("Body", true, false) as RichTextLabel
-	var hint_label := active_overlay.find_child("Hint", true, false) as Label
-	var skip_button := active_overlay.find_child("SkipButton", true, false) as Button
-	var next_button := active_overlay.find_child("NextButton", true, false) as Button
-	var speaker_text := str(line.get("speaker", ""))
-	if speaker_label != null:
-		speaker_label.text = speaker_text
-	if body != null:
-		body.text = str(line.get("text", ""))
-	var body_scroll := active_overlay.find_child("BodyScroll", true, false) as ScrollContainer
-	if body_scroll != null:
-		body_scroll.scroll_vertical = 0
-	var portrait_id := _speaker_actor_id(line)
-	var portrait_tex := _portrait_for(line)
-	var is_right_side := not portrait_id.is_empty() and not (portrait_id in ["kong", "helen", "william", "simpe", "barbara", "asura"])
-	if _prologue and portrait_id == "kong":
-		is_right_side = true
-	if _cutscene_portrait != null:
-		_cutscene_portrait.texture = portrait_tex
-		_cutscene_portrait.flip_h = _prologue and portrait_id == "helen"
-		_cutscene_portrait.visible = portrait_tex != null
-		if portrait_tex != null:
-			var p_size := _cutscene_portrait.size
-			var inset_x := 14.0 if compact else 28.0
-			var target_x := (_cutscene_box_rect.position.x + _cutscene_box_rect.size.x - p_size.x - inset_x) if is_right_side else (_cutscene_box_rect.position.x + inset_x)
-			var target_y := _cutscene_box_rect.position.y - p_size.y + (14.0 if compact else 22.0)
-			if line.get("duet", false):
-				_cutscene_partner.texture = _portrait_for({"portrait": "helen" if is_right_side else "kong"})
-				_cutscene_partner.flip_h = is_right_side
-				_cutscene_partner.position = Vector2(_cutscene_box_rect.get_center().x * 2.0 - target_x - p_size.x, target_y)
-				_cutscene_partner.show()
-			if portrait_id != _last_cutscene_portrait_id and not line.get("duet", false):
-				var slide_dx := 18.0 if is_right_side else -18.0
-				_cutscene_portrait.position = Vector2(target_x + slide_dx, target_y)
-				_cutscene_portrait.modulate = Color(1, 1, 1, 0.0)
-				var tw := create_tween().set_parallel(true)
-				tw.tween_property(_cutscene_portrait, "position:x", target_x, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-				tw.tween_property(_cutscene_portrait, "modulate:a", 1.0, 0.18)
-			else:
-				_cutscene_portrait.position = Vector2(target_x, target_y)
-				_cutscene_portrait.modulate = Color(1, 1, 1, 1.0)
-	_last_cutscene_portrait_id = portrait_id if portrait_tex != null else ""
-	if _cutscene_speaker_badge != null:
-		_cutscene_speaker_badge.visible = not speaker_text.is_empty()
-		if _cutscene_speaker_badge.visible:
-			_cutscene_speaker_badge.reset_size()
-			var badge_size := _cutscene_speaker_badge.get_combined_minimum_size()
-			var badge_y := _cutscene_box_rect.position.y - badge_size.y * 0.58
-			var badge_x := (_cutscene_box_rect.position.x + _cutscene_box_rect.size.x - badge_size.x - 24.0) if (is_right_side and portrait_tex != null) else (_cutscene_box_rect.position.x + 24.0)
-			_cutscene_speaker_badge.position = Vector2(badge_x, badge_y)
-			if speaker_label != null:
-				speaker_label.add_theme_color_override("font_color", WINE if is_right_side and portrait_id != "kong" else GOLD)
+	var actor := _speaker_actor_id(line)
+	var right := not actor.is_empty() and not (actor in ["kong", "helen", "william", "simpe", "barbara", "asura"])
+	if _prologue and actor == "kong":
+		right = true
+	var companion := ""
+	if line.get("duet", false):
+		companion = "helen" if right else "kong"
+	_story_dialogue.present(str(line.get("speaker", "")), str(line.get("text", "")), actor,
+		right, _prologue and actor == "helen", companion, WINE if right and actor != "kong" else GOLD)
 	var is_last := cutscene_index >= cutscene_lines.size() - 1
-	if hint_label != null:
-		hint_label.text = "%d / %d" % [
-			cutscene_index + 1,
-			maxi(cutscene_lines.size(), 1),
-		]
-	if skip_button != null:
-		skip_button.visible = not is_last
-	if next_button != null:
-		next_button.text = "迎战" if (is_last and not cutscene_next_battle.is_empty()) else ("结束" if is_last else "继续")
+	_story_hint.text = "%d / %d" % [cutscene_index + 1, maxi(cutscene_lines.size(), 1)]
+	_story_skip.visible = not is_last
+	_story_next.text = "迎战" if (is_last and not cutscene_next_battle.is_empty()) else ("结束" if is_last else "继续")
 
 
 func _render_cutscene_stage(line: Dictionary) -> void:
@@ -1197,8 +1041,7 @@ func _create_stage_actor(actor: Dictionary, tile_size: int, fallback_x: float, f
 			var sp := Sprite2D.new()
 			var tex: Texture2D = load(art_path)
 			sp.texture = tex
-			var h := float(maxi(tex.get_height(), 1))
-			var sf := clampf(96.0 / h, 0.14, 1.4)
+			var sf := DataDB.enemy_scale(tex, 96.0, 0.14, 1.4)
 			sp.scale = Vector2(sf, sf)
 			sp.position = Vector2(0.0, -28.0 + (-4.0 if is_speaking else 0.0))
 			holder.add_child(sp)
@@ -1414,19 +1257,6 @@ func _speaker_actor_id(line: Dictionary) -> String:
 		_: return ""
 
 
-func _portrait_for(line: Dictionary) -> Texture2D:
-	var portrait_id := _speaker_actor_id(line)
-	if portrait_id.is_empty():
-		return null
-	var path := "res://assets/characters/%s/portrait.png" % portrait_id
-	if ResourceLoader.exists(path):
-		return load(path)
-	var enemy_path := "res://assets/enemies/%s.png" % portrait_id
-	if ResourceLoader.exists(enemy_path):
-		return load(enemy_path)
-	return null
-
-
 func _advance_cutscene() -> void:
 	if _stage_changing or overlay_kind != "cutscene":
 		return
@@ -1461,10 +1291,10 @@ func _finish_cutscene(skipped: bool = true) -> void:
 	_cutscene_stage_world = null
 	_cutscene_stage_label = null
 	_cutscene_stage_panel = null
-	_cutscene_portrait = null
-	_cutscene_partner = null
-	_cutscene_speaker_badge = null
-	_last_cutscene_portrait_id = ""
+	_story_dialogue = null
+	_story_hint = null
+	_story_skip = null
+	_story_next = null
 	cutscene_done = Callable()
 	if not effects.is_empty():
 		GameState.apply_story_effects(effects)
@@ -1519,8 +1349,8 @@ func _build_ending_screen() -> void:
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	if ResourceLoader.exists("res://assets/ui/key-art.png"):
-		art.texture = load("res://assets/ui/key-art.png")
+	if ResourceLoader.exists("res://assets/ui/key-art.webp"):
+		art.texture = load("res://assets/ui/key-art.webp")
 		art.modulate = Color(1, 1, 1, 0.32)
 	screen.add_child(art)
 	var panel := PanelContainer.new()

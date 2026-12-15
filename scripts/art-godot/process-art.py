@@ -50,7 +50,10 @@ class RawInfo:
 
 def save_rgba(image: Image.Image, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    image.save(path, format="PNG", optimize=True)
+    if path.suffix == ".webp":
+        image.save(path, lossless=True, exact=True, quality=95, method=5)
+    else:
+        image.save(path, format="PNG", optimize=True)
 
 
 def magenta_matte(image: Image.Image) -> Image.Image:
@@ -230,7 +233,7 @@ def build_character_sheet(character_id: str) -> RawInfo:
     sheet = Image.new("RGBA", (8 * 512, 512), (0, 0, 0, 0))
     for index, frame in enumerate(outputs):
         sheet.alpha_composite(frame, (index * 512, 0))
-    save_rgba(sheet, CHARACTERS / character_id / "battle_sheet.png")
+    save_rgba(sheet, CHARACTERS / character_id / "battle_sheet.webp")
 
     preview_path = PREVIEWS / f"{character_id}-battle-preview.gif"
     previews = [frame.copy() for frame in outputs]
@@ -326,7 +329,10 @@ def process_wide_png(source: Path, target: Path) -> RawInfo:
                 rgb = rgb.crop((0, top, rgb.width, top + crop_height))
         rgb = rgb.resize((1920, 1080), Image.Resampling.LANCZOS)
     target.parent.mkdir(parents=True, exist_ok=True)
-    rgb.save(target, format="PNG", optimize=True)
+    if target.suffix == ".webp":
+        rgb.save(target, quality=95)
+    else:
+        rgb.save(target, format="PNG", optimize=True)
     return RawInfo(
         source=str(source.relative_to(ROOT)),
         source_size=source_size,
@@ -338,7 +344,7 @@ def write_animations_json() -> None:
     payload = {}
     for character_id in CHARACTER_IDS:
         payload[character_id] = {
-            "sheet": f"res://assets/characters/{character_id}/battle_sheet.png",
+            "sheet": f"res://assets/characters/{character_id}/battle_sheet.webp",
             "frame_width": 512,
             "frame_height": 512,
             "idle": [0, 1],
@@ -387,7 +393,7 @@ def main() -> None:
                 print(f"ERROR background {background_id}: {error}")
 
     for enemy_id in ENEMY_IDS:
-        if selected("enemies", enemy_id):
+        if selected("enemies", enemy_id) and not (ENEMIES / f"{enemy_id}.tres").exists():
             try:
                 report[f"enemy:{enemy_id}"] = process_enemy(enemy_id)
             except Exception as error:
@@ -396,7 +402,7 @@ def main() -> None:
 
     if selected("key-art", "key-art"):
         try:
-            report["key-art"] = process_wide_png(RAW / "key-art.png", UI / "key-art.png")
+            report["key-art"] = process_wide_png(RAW / "key-art.png", UI / "key-art.webp")
         except Exception as error:
             report["key-art"] = f"ERROR: {error}"
             print(f"ERROR key art: {error}")

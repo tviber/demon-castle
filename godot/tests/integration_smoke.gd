@@ -17,6 +17,7 @@ func _ready() -> void:
 	_check_original_services()
 	_check_art_manifest()
 	_check_boss_routing()
+	_check_battle_stages()
 	_check_new_ux_and_original_fidelity()
 	_check_cutscene_actor_positions()
 	_check_restored_enemy_skills()
@@ -216,6 +217,11 @@ func _check_art_manifest() -> void:
 				and int(enemy_frames.get("frame_height", 0)) > 0,
 				"invalid enemy animation frame size for " + str(enemy_id)
 			)
+			if sheet.ends_with(".webp"):
+				var atlas := load(art_path) as AtlasTexture
+				_check(atlas != null and atlas.atlas == load(sheet)
+						and atlas.region == Rect2(0, 0, enemy_frames.frame_width, enemy_frames.frame_height),
+						"enemy portrait must share its idle frame: " + str(enemy_id))
 			var idle_frames: Array = enemy_frames.get("idle", [])
 			var attack_frames: Array = enemy_frames.get("attack", [])
 			_check(
@@ -227,14 +233,38 @@ func _check_art_manifest() -> void:
 				"enemy animation needs at least two attack frames for " + str(enemy_id)
 			)
 	for area_id in DataDB.areas.keys():
-		_check(
-			ResourceLoader.exists(DataDB.battle_background(str(area_id))),
-			"missing battle background for " + str(area_id)
-		)
+		var fallback := DataDB.battle_background(str(area_id))
+		_check(ResourceLoader.exists(fallback), "missing battle background for " + str(area_id))
+		var rooms := DataDB.rooms_walk.values().filter(func(room): return room.area == area_id)
+		if rooms.is_empty():
+			_check(fallback == DataDB.battle_map_background(101), "missing generic battle fallback")
+		else:
+			_check(rooms.any(func(room): return room.background == fallback), "wrong regional fallback: " + str(area_id))
 	_check(
-		ResourceLoader.exists("res://assets/ui/key-art.png"),
+		ResourceLoader.exists("res://assets/ui/key-art.webp"),
 		"missing title key art"
 	)
+
+
+func _check_battle_stages() -> void:
+	for room_id in DataDB.rooms_walk:
+		var room: Dictionary = DataDB.rooms_walk[room_id]
+		var texture := load(room.background) as Texture2D
+		_check(texture != null and texture.get_size() == Vector2(room.width, room.height) * room.tile_size,
+			"room texture does not match collision grid: " + str(room_id))
+		var scene := int(room.primary_scene)
+		for encounter_id in room.get("encounters", []):
+			var expected := DataDB.scene_battle_map_id(scene, false)
+			var actual := DataDB.battle_stage(encounter_id, room.area, {"room_id": room_id})
+			_check(expected > 0 and actual.path == DataDB.battle_map_background(expected), "wrong patrol backdrop: " + str(encounter_id))
+	for entry in [["event-maid-alice", "catacomb-vault", 104], ["library-void", "library-observatory", 106]]:
+		var stage := DataDB.battle_stage(entry[0], "gate", {"room_id": entry[1], "boss": true})
+		_check(stage.path == DataDB.battle_map_background(entry[2]), "unmatched formation lost room backdrop: " + str(entry[0]))
+	_check(DataDB.scene_battle_map_id(92, false) == 105, "maze patrol must not use Dracula's throne")
+	_check(DataDB.scene_battle_map_id(92, true) == 109, "throne battle lost scripted backdrop")
+	for encounter_id in ["boss-dracula-twin", "boss-dracula-ultimate"]:
+		_check(DataDB.encounter_battle_map_id(encounter_id, "orig-66", 92) == 109, "wrong final backdrop: " + encounter_id)
+	_check(DataDB.battle_map_background(109) == DataDB.rooms_walk["orig-66"].background, "throne must use the hall's own art")
 
 
 func _check_original_services() -> void:
