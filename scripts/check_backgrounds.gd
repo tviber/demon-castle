@@ -17,11 +17,21 @@ func _initialize() -> void:
 			return
 	var enemy_frames: Dictionary = JSON.parse_string(
 		FileAccess.get_file_as_string("res://assets/enemies/animations.json"))
+	var shared := 0
 	for enemy_id in enemy_frames:
-		var portrait := load("res://assets/enemies/%s.tres" % enemy_id) as AtlasTexture
-		if portrait == null or portrait.atlas == null or portrait.get_size().x <= 0:
-			printerr("Invalid exported enemy portrait: ", enemy_id)
+		var atlas_path := "res://assets/enemies/%s.tres" % enemy_id
+		var uses_atlas := ResourceLoader.exists(atlas_path)
+		var portrait := load(atlas_path if uses_atlas else "res://assets/enemies/%s.png" % enemy_id) as Texture2D
+		var sheet := load(enemy_frames[enemy_id].sheet) as Texture2D
+		if portrait == null or portrait.get_width() <= 0 or sheet == null or sheet.get_width() <= 0:
+			printerr("Invalid exported enemy artwork: ", enemy_id)
 			quit(1)
 			return
-	print("RELEASE_BACKGROUNDS_OK distinct=", paths.size(), " enemy_portraits=", enemy_frames.size())
+		if uses_atlas:
+			shared += 1
+	if shared == 0:
+		printerr("No shared enemy portraits found in exported pack")
+		quit(1)
+		return
+	print("RELEASE_BACKGROUNDS_OK distinct=", paths.size(), " enemy_portraits=", enemy_frames.size(), " shared=", shared)
 	quit()
