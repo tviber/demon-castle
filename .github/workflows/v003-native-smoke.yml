@@ -1,0 +1,38 @@
+name: Verify v0.0.3 macOS candidate
+on:
+  push:
+    branches: [dot/v003-native-smoke]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  boot:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: bf9b1d17f27d0f104a076d5223ba055aeaa97916
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Check immutable preview artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(uname -m)" = arm64
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16894617644" | jq -e '
+            .name == "slim-preview" and .expired == false
+            and .digest == "sha256:4103d38dea769b3148848696e1fc1b70e7d33d77fc859567f1a9f68bde7c6150"
+            and .workflow_run.id == 49563630063
+            and .workflow_run.head_sha == "bf9b1d17f27d0f104a076d5223ba055aeaa97916"'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: '16894617644'
+          run-id: '49563630063'
+          github-token: ${{ github.token }}
+          path: packages
+          digest-mismatch: error
+      - name: Verify checksums and launch exact desktop export
+        run: |
+          (cd packages/v0.0.3 && shasum -a 256 -c SHA256SUMS)
+          python3 scripts/smoke_desktop.py packages
