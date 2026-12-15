@@ -109,7 +109,7 @@ func setup(encounter_id: String, options: Dictionary = {}) -> void
 ## Art contract
 
 - `assets/characters/<id>/battle_sheet.webp`: horizontal transparent sheet,
-  8 frames, 512×512 each.
+  8 frames, 256×256 each.
 - `assets/characters/<id>/portrait.png`: transparent bust, 512×512.
 - `assets/characters/animations.json`:
 
@@ -117,8 +117,8 @@ func setup(encounter_id: String, options: Dictionary = {}) -> void
 {
   "kong": {
     "sheet": "res://assets/characters/kong/battle_sheet.webp",
-    "frame_width": 512,
-    "frame_height": 512,
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [0, 1],
     "attack": [2, 3, 4, 5],
     "victory": [6, 7],

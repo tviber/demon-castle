@@ -7,6 +7,7 @@ Use Python 3, numpy, Pillow with WebP, scipy. Outputs are editable directly:
 the first layout integer is the row width, followed by zero-based atlas IDs.
 """
 import argparse
+import json
 from math import ceil
 from pathlib import Path
 
@@ -16,7 +17,8 @@ from scipy.spatial import cKDTree
 
 TILE = 64
 COLUMNS = 32
-TARGET = Path(__file__).resolve().parents[1] / 'godot/assets/maps/fullroom'
+PROJECT = Path(__file__).resolve().parents[1] / 'godot'
+TARGET = PROJECT / 'assets/maps/fullroom'
 
 
 def read_maps(source):
@@ -59,6 +61,30 @@ def deduplicate(tiles):
     return tiles[sources], ids
 
 
+def bake_blue_seams(tiles, ids, rooms, layouts):
+    """Bake the original atlas-3 correction into eligible shared tiles."""
+    selected = np.zeros(len(ids), dtype=bool)
+    for name, (offset, width, height) in layouts.items():
+        if rooms[name].get('atlas_id') == 3:
+            selected[offset:offset + width * height] = True
+    shared_elsewhere = set(ids[~selected])
+    added = []
+    for tile_id in np.unique(ids[selected]):
+        tile = tiles[tile_id]
+        stone = tile[60, [12, 32, 52]].mean(axis=0)
+        if stone[2] - stone[0] <= .10 * 255 or tile[63, 32, 0] <= .37 * 255:
+            continue
+        fixed = tile.copy()
+        fixed[61:64] = tile[60]
+        if tile_id in shared_elsewhere:
+            ids[selected & (ids == tile_id)] = len(tiles) + len(added)
+            added.append(fixed)
+        else:
+            tiles[tile_id] = fixed
+    return np.concatenate((tiles, added), axis=0) if added else tiles
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
@@ -66,6 +92,8 @@ def main():
     args = parser.parse_args()
     tiles, layouts = read_maps(args.source)
     unique, ids = deduplicate(tiles)
+    rooms = json.loads((PROJECT / 'data/rooms_walk.json').read_text())['rooms']
+    unique = bake_blue_seams(unique, ids, rooms, layouts)
     atlas = np.zeros((ceil(len(unique) / COLUMNS) * COLUMNS, TILE, TILE, 3), np.uint8)
     atlas[:len(unique)] = unique
     grid = atlas.reshape(-1, COLUMNS, TILE, TILE, 3).transpose(0, 2, 1, 3, 4)

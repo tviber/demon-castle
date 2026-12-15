@@ -5,7 +5,7 @@ var _focus_y := 0.5
 
 
 func setup(path: String, focus_y: float = 0.5) -> void:
-	stage_texture = load(path) as Texture2D
+	stage_texture = DataDB.scene_art(path)
 	_focus_y = focus_y
 	queue_redraw()
 

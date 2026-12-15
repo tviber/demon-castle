@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Check bundled Chinese font coverage or regenerate compact weights from Noto CJK.
+"""Check or regenerate the single variable-weight Chinese font.
 
-Get the three NotoSansCJKsc-{Regular,Medium,Bold}.otf source files from
-https://github.com/notofonts/noto-cjk/tree/Sans2.004/Sans/OTF/SimplifiedChinese
-Use: python3 scripts/subset_font.py --source-dir /path/to/Noto-source
-Without --source-dir, checks the checked-in subsets (requires fontTools).
+Source: notofonts/noto-cjk Sans2.004, Sans/Variable/OTF/Subset/NotoSansSC-VF.otf.
+Use: python3 scripts/subset_font.py --source /path/to/NotoSansSC-VF.otf
+Without --source, verifies the checked-in font (requires fontTools).
 """
 
 from __future__ import annotations
@@ -15,10 +14,11 @@ from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
 PROJECT = Path(__file__).resolve().parents[1] / "godot"
 FONTS = PROJECT / "assets/ui/fonts"
-WEIGHTS = ("Regular", "Medium", "Bold")
+OUTPUT = FONTS / "NotoSansSC-Game.otf"
 EXTRA = string.printable + "，。！？、；：“”‘’（）【】《》—…·×−▶◀◆•°"
 
 
@@ -40,26 +40,26 @@ def check(font: TTFont, required: str, label: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", type=Path, help="write subsets from unmodified Noto CJK OTFs")
+    parser.add_argument("--source", type=Path, help="write the subset from the upstream variable OTF")
     args = parser.parse_args()
     required = required_characters()
-    for weight in WEIGHTS:
-        output = FONTS / f"NotoSansSC-{weight}.otf"
-        if args.source_dir:
-            source = args.source_dir / f"NotoSansCJKsc-{weight}.otf"
-            options = subset.Options()
-            options.layout_features = ["*"]
-            options.name_IDs = ["*"]
-            with TTFont(source, recalcTimestamp=False) as font:
-                check(font, required, str(source))
-                build = subset.Subsetter(options=options)
-                build.populate(text=required)
-                build.subset(font)
-                check(font, required, str(output))
-                font.save(output)
-        with TTFont(output) as font:
-            check(font, required, str(output))
-        print(f"{output.name}: {len(required)} required characters, {output.stat().st_size:,} bytes")
+    if args.source:
+        options = subset.Options()
+        options.layout_features = ["*"]
+        options.name_IDs = ["*"]
+        with TTFont(args.source, recalcTimestamp=False) as font:
+            check(font, required, str(args.source))
+            build = subset.Subsetter(options=options)
+            build.populate(text=required)
+            build.subset(font)
+            instantiateVariableFont(font, {"wght": (400, 400, 700)}, inplace=True, updateFontNames=True)
+            font.save(OUTPUT)
+    with TTFont(OUTPUT) as font:
+        check(font, required, str(OUTPUT))
+        ranges = {axis.axisTag: (axis.minValue, axis.defaultValue, axis.maxValue) for axis in font["fvar"].axes}
+        if ranges != {"wght": (400.0, 400.0, 700.0)}:
+            raise SystemExit(f"Unexpected variable weights: {ranges}")
+    print(f"{OUTPUT.name}: {len(required)} required characters, {OUTPUT.stat().st_size:,} bytes")
 
 
 if __name__ == "__main__":

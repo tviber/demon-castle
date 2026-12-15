@@ -48,6 +48,16 @@ class RawInfo:
     transparent_fraction: float | None = None
 
 
+BATTLE_FRAME = 256
+
+
+def battle_strip(sheet: Image.Image) -> Image.Image:
+    count, remainder = divmod(sheet.width, sheet.height)
+    if remainder:
+        raise ValueError(f"Expected a strip of square frames: {sheet.size}")
+    return sheet.resize((BATTLE_FRAME * count, BATTLE_FRAME), Image.Resampling.LANCZOS)
+
+
 def save_rgba(image: Image.Image, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.suffix == ".webp":
@@ -233,7 +243,7 @@ def build_character_sheet(character_id: str) -> RawInfo:
     sheet = Image.new("RGBA", (8 * 512, 512), (0, 0, 0, 0))
     for index, frame in enumerate(outputs):
         sheet.alpha_composite(frame, (index * 512, 0))
-    save_rgba(sheet, CHARACTERS / character_id / "battle_sheet.webp")
+    save_rgba(battle_strip(sheet), CHARACTERS / character_id / "battle_sheet.webp")
 
     preview_path = PREVIEWS / f"{character_id}-battle-preview.gif"
     previews = [frame.copy() for frame in outputs]
@@ -345,8 +355,8 @@ def write_animations_json() -> None:
     for character_id in CHARACTER_IDS:
         payload[character_id] = {
             "sheet": f"res://assets/characters/{character_id}/battle_sheet.webp",
-            "frame_width": 512,
-            "frame_height": 512,
+            "frame_width": BATTLE_FRAME,
+            "frame_height": BATTLE_FRAME,
             "idle": [0, 1],
             "attack": [2, 3, 4, 5],
             "victory": [6, 7],

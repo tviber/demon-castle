@@ -27,17 +27,20 @@ var body_offset: Vector2 = Vector2.ZERO:
 	set(value):
 		body_offset = value
 		_update_content_positions()
-		queue_redraw()
+		if not _uses_cached_ground():
+			queue_redraw()
 var shake_offset: Vector2 = Vector2.ZERO:
 	set(value):
 		shake_offset = value
 		_update_content_positions()
-		queue_redraw()
+		if not _uses_cached_ground():
+			queue_redraw()
 var idle_y: float = 0.0:
 	set(value):
 		idle_y = value
 		_update_content_positions()
-		queue_redraw()
+		if not _uses_cached_ground():
+			queue_redraw()
 
 var _sprite: AnimatedSprite2D = null
 var _art_rect: TextureRect = null
@@ -63,6 +66,8 @@ var _frame_width := 512
 var _frame_height := 512
 var _ui_scale := 1.0
 var _plate_scale := 1.0
+var _ground: Node2D
+var _ground_scale := 0.0
 
 
 func _ready() -> void:
@@ -70,6 +75,13 @@ func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	gui_input.connect(_on_gui_input)
 	resized.connect(_update_content_positions)
+	_ground = Node2D.new()
+	_ground.name = "GroundMarker"
+	_ground.self_modulate = self_modulate
+	_ground.draw.connect(_draw_cached_ground)
+	add_child(_ground)
+	move_child(_ground, 0)
+	set_process(is_boss or _targeted)
 	_update_content_positions()
 	_start_idle_loop()
 
@@ -95,6 +107,7 @@ func setup(data: Dictionary) -> void:
 		supplied_manifest = DataDB.enemy_battle_frames(enemy_id)
 	visual_data["manifest"] = supplied_manifest
 	_build_visual(visual_data)
+	set_process(is_boss or _targeted)
 	if _show_plate:
 		_build_plate()
 	queue_redraw()
@@ -121,20 +134,35 @@ func set_plate_scale(value: float) -> void:
 
 
 func set_active(value: bool) -> void:
+	if _active == value:
+		return
 	_active = value
-	queue_redraw()
+	_refresh_indicators()
 
 
 func set_targetable(value: bool) -> void:
 	_targetable = value
 	if not value:
-		_targeted = false
-	queue_redraw()
+		set_targeted(false)
 
 
 func set_targeted(value: bool) -> void:
-	_targeted = value and _targetable
+	var next := value and _targetable
+	if next == _targeted:
+		return
+	_targeted = next
+	_refresh_indicators()
+
+
+func _refresh_indicators() -> void:
+	set_process(is_boss or _targeted)
+	if _ground != null:
+		_ground.queue_redraw()
 	queue_redraw()
+
+
+func _uses_cached_ground() -> bool:
+	return _has_art and not is_boss
 
 
 func update_status(hp: int, max_hp: int, mp: int = 0, max_mp: int = 0, statuses: Dictionary = {}, alive: bool = true) -> void:
@@ -164,6 +192,8 @@ func update_status(hp: int, max_hp: int, mp: int = 0, max_mp: int = 0, statuses:
 		_plate_status.text = " · ".join(status_parts)
 		_plate_status.visible = not _plate_status.text.is_empty()
 	self_modulate = Color(1.0, 1.0, 1.0, 1.0) if alive else Color(0.82, 0.78, 0.76, 0.68)
+	if _ground != null:
+		_ground.self_modulate = self_modulate
 	if _plate_hp != null:
 		_plate_hp.modulate = Color.WHITE
 
@@ -298,6 +328,8 @@ func restore_from_defeat() -> void:
 	scale = Vector2.ONE
 	modulate = Color.WHITE
 	self_modulate = Color.WHITE
+	if _ground != null:
+		_ground.self_modulate = self_modulate
 	visible = true
 	_hitstop_generation += 1
 	_hitstop_deadline_msec = 0
@@ -496,6 +528,14 @@ func _update_content_positions() -> void:
 	if _plate != null:
 		_plate.position = Vector2(0.0, size.y - plate_height)
 		_plate.size = Vector2(size.x, plate_height)
+	if _ground != null:
+		_ground.visible = _uses_cached_ground()
+		if _ground.visible:
+			_ground.position = Vector2(size.x * 0.5, size.y - plate_height - 4.0) + total_offset
+			var next_scale := _marker_scale(maxf(20.0, size.y - plate_height - 8.0))
+			if not is_equal_approx(next_scale, _ground_scale):
+				_ground_scale = next_scale
+				_ground.queue_redraw()
 
 
 func _plate_height() -> float:
@@ -518,8 +558,7 @@ func _draw() -> void:
 	var total_offset := body_offset + shake_offset + Vector2(0.0, idle_y)
 	var base := Vector2(size.x * 0.5, size.y - plate_height - 4.0) + total_offset
 	var visual_height := maxf(20.0, size.y - plate_height - 8.0)
-	var scale_factor := minf(size.x * 0.74, visual_height * 0.72) / 100.0
-	scale_factor = maxf(0.36, scale_factor)
+	var scale_factor := _marker_scale(visual_height)
 
 	if is_boss:
 		var pulse := 1.0 + sin(Time.get_ticks_msec() * 0.004) * 0.08
@@ -530,11 +569,8 @@ func _draw() -> void:
 			var sparkle := base + Vector2(cos(angle) * 58.0, sin(angle) * 34.0 - 42.0) * scale_factor
 			draw_circle(sparkle, 2.2 * scale_factor, Color(1.0, 0.82, 0.45, 0.7))
 
-	draw_colored_polygon(_ellipse_points(base + Vector2(0.0, 2.0), 51.0 * scale_factor, 13.0 * scale_factor), Color(0.31, 0.22, 0.15, 0.19))
-	if _active or _targeted:
-		var ring_color := HONEY if _targeted else SKY
-		draw_polyline(_closed(_ellipse_points(base + Vector2(0.0, 2.0), 56.0 * scale_factor, 16.0 * scale_factor)), Color(ring_color, 0.9), 3.0, true)
-		draw_polyline(_closed(_ellipse_points(base + Vector2(0.0, 2.0), 48.0 * scale_factor, 13.0 * scale_factor)), Color(1.0, 1.0, 1.0, 0.65), 1.2, true)
+	if not _uses_cached_ground():
+		_draw_ground(self, base, scale_factor)
 
 	if not _has_frames and not _has_art:
 		if kind == "enemy":
@@ -552,6 +588,23 @@ func _draw() -> void:
 		])
 		draw_colored_polygon(arrow, UIStyle.GOLD_BRIGHT)
 		draw_polyline(_closed(arrow), UIStyle.GOLD_DIM, 2.0, true)
+
+
+func _marker_scale(visual_height: float) -> float:
+	return maxf(0.36, minf(size.x * 0.74, visual_height * 0.72) / 100.0)
+
+
+func _draw_cached_ground() -> void:
+	if _uses_cached_ground() and _ground_scale > 0.0:
+		_draw_ground(_ground, Vector2.ZERO, _ground_scale)
+
+
+func _draw_ground(target: CanvasItem, base: Vector2, scale_factor: float) -> void:
+	target.draw_colored_polygon(_ellipse_points(base + Vector2(0.0, 2.0), 51.0 * scale_factor, 13.0 * scale_factor), Color(0.31, 0.22, 0.15, 0.19))
+	if _active or _targeted:
+		var ring_color := HONEY if _targeted else SKY
+		target.draw_polyline(_closed(_ellipse_points(base + Vector2(0.0, 2.0), 56.0 * scale_factor, 16.0 * scale_factor)), Color(ring_color, 0.9), 3.0, true)
+		target.draw_polyline(_closed(_ellipse_points(base + Vector2(0.0, 2.0), 48.0 * scale_factor, 13.0 * scale_factor)), Color(1.0, 1.0, 1.0, 0.65), 1.2, true)
 
 
 func _draw_hero_silhouette(base: Vector2, scale_factor: float) -> void:

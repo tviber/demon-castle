@@ -18,13 +18,11 @@ const FAIRY_PALETTES := {
 }
 const FAIRY_FRAMES := [Rect2(0, 60, 18, 30), Rect2(18, 60, 18, 30)]
 var _fairy_textures: Dictionary = {}
-var _blue_floor := ShaderMaterial.new()
 var exp
 
 
 func _init(host) -> void:
 	exp = host
-	_blue_floor.shader = preload("res://scripts/exploration/blue_floor.gdshader")
 
 
 func _build_world() -> void:
@@ -144,7 +142,7 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 	exp.room = room_data
 	exp.current_room_id = room_id
 	exp.tile_size = maxi(int(exp.room.get("tile_size", 64)), 1)
-	exp.player_tile = exp._resolve_arrival_tile(room_id, target_tile, "")
+	exp.player_tile = exp._resolve_arrival_tile(room_data, target_tile, "")
 	exp.player_direction = exp._normalize_direction(direction)
 	var map_width = maxi(int(exp.room.get("width", 1)), 1) * exp.tile_size
 	var map_height = maxi(int(exp.room.get("height", 1)), 1) * exp.tile_size
@@ -157,14 +155,7 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 	exp._fallback_map.size = map_size
 	exp._fallback_map.color = UIStyle.PARCHMENT_LIGHT.lerp(accent, 0.16)
 
-	var background_path = str(exp.room.get("background", ""))
-	var background_texture: Texture2D = null
-	if not background_path.is_empty() and ResourceLoader.exists(background_path):
-		var loaded: Resource = load(background_path)
-		if loaded is Texture2D:
-			background_texture = loaded
-	exp._room_sprite.texture = background_texture
-	exp._room_sprite.material = _blue_floor if exp.room.get("atlas_id") == 3 else null
+	exp._room_sprite.texture = DataDB.scene_art(str(exp.room.get("background", "")))
 	exp._room_sprite.position = Vector2.ZERO
 	exp._room_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
@@ -436,7 +427,7 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 			prop_root.add_child(foe_shadow)
 			var foe_art := DataDB.enemy_art(foe_id) if not foe_id.is_empty() else ""
 			if not foe_art.is_empty() and ResourceLoader.exists(foe_art):
-				var foe_tex: Texture2D = load(foe_art)
+				var foe_tex: Texture2D = DataDB.scene_art(foe_art)
 				if foe_tex != null:
 					var foe := Sprite2D.new()
 					foe.texture = foe_tex

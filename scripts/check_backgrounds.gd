@@ -1,6 +1,18 @@
 # Run against the exported PCK, not the editor's imported source files.
 extends SceneTree
 
+func _valid_strip(sheet: Texture2D, frames: Dictionary) -> bool:
+	if sheet == null or frames.frame_width <= 0 or sheet.get_height() != frames.frame_height:
+		return false
+	if sheet.get_width() % int(frames.frame_width) != 0:
+		return false
+	for action in ["idle", "attack", "hurt", "victory"]:
+		for index in frames.get(action, []):
+			if index < 0 or (index + 1) * frames.frame_width > sheet.get_width():
+				return false
+	return true
+
+
 func _initialize() -> void:
 	var rooms: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rooms_walk.json")).rooms
 	var battles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/battle_backgrounds.json")).source.assets
@@ -15,6 +27,13 @@ func _initialize() -> void:
 			printerr("Invalid exported background: ", path)
 			quit(1)
 			return
+	var characters: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string("res://assets/characters/animations.json"))
+	for id in characters:
+		if not _valid_strip(load(characters[id].sheet), characters[id]):
+			printerr("Invalid exported character strip: ", id)
+			quit(1)
+			return
 	var enemy_frames: Dictionary = JSON.parse_string(
 		FileAccess.get_file_as_string("res://assets/enemies/animations.json"))
 	var shared := 0
@@ -23,11 +42,17 @@ func _initialize() -> void:
 		var uses_atlas := ResourceLoader.exists(atlas_path)
 		var portrait := load(atlas_path if uses_atlas else "res://assets/enemies/%s.png" % enemy_id) as Texture2D
 		var sheet := load(enemy_frames[enemy_id].sheet) as Texture2D
-		if portrait == null or portrait.get_width() <= 0 or sheet == null or sheet.get_width() <= 0:
+		if portrait == null or portrait.get_width() <= 0 or not _valid_strip(sheet, enemy_frames[enemy_id]):
 			printerr("Invalid exported enemy artwork: ", enemy_id)
 			quit(1)
 			return
 		if uses_atlas:
+			var atlas := portrait as AtlasTexture
+			var cell := float(sheet.get_height())
+			if atlas == null or atlas.atlas != sheet or atlas.region != Rect2(0, 0, cell, cell):
+				printerr("Invalid first-frame portrait: ", enemy_id)
+				quit(1)
+				return
 			shared += 1
 	if shared == 0:
 		printerr("No shared enemy portraits found in exported pack")

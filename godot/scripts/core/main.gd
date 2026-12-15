@@ -909,7 +909,7 @@ func _render_cutscene_stage(line: Dictionary) -> void:
 			_cutscene_stage_panel.reset_size()
 	var bg_path := str(room_data.get("background", ""))
 	if not bg_path.is_empty() and ResourceLoader.exists(bg_path):
-		_cutscene_stage_map.texture = load(bg_path)
+		_cutscene_stage_map.texture = DataDB.scene_art(bg_path)
 	var tile_size := maxi(int(room_data.get("tile_size", 64)), 1)
 	var map_w := float(maxi(int(room_data.get("width", 1)), 1) * tile_size)
 	var map_h := float(maxi(int(room_data.get("height", 1)), 1) * tile_size)

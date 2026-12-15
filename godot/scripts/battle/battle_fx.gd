@@ -402,6 +402,8 @@ func spawn_skill_effect(kind: String, target_view: Variant, color: Color, pacing
 	sprite.position = center
 	sprite.rotation = -0.32 if kind == "slash" else 0.0
 	var final_scale := float(SKILL_EFFECT_SCALE.get(kind, 0.75)) * effect_scale
+	# Keep spell extents in the original 512-unit coordinate system.
+	final_scale *= 512.0 / textures[0].get_width()
 	sprite.scale = Vector2(final_scale * 0.62, final_scale * 0.62)
 	sprite.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	sprite.z_index = 22

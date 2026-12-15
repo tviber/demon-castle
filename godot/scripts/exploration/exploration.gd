@@ -113,9 +113,10 @@ func setup(room_id: String, tile: Vector2i, direction: String) -> void:
 		_pending_direction = direction
 		return
 	var chosen_room_id := room_id
-	if DataDB.room(chosen_room_id).is_empty():
+	if not DataDB.rooms_walk.has(chosen_room_id):
 		chosen_room_id = "gate-approach"
-	if DataDB.room(chosen_room_id).is_empty():
+	var chosen_room := DataDB.room(chosen_room_id)
+	if chosen_room.is_empty():
 		push_error("Exploration setup received an unknown room: " + room_id)
 		return
 	var chosen_direction := player_direction
@@ -124,7 +125,7 @@ func setup(room_id: String, tile: Vector2i, direction: String) -> void:
 	else:
 		chosen_direction = _normalize_direction(GameState.player_direction)
 	var previous_room := GameState.current_room
-	var chosen_tile := _resolve_arrival_tile(chosen_room_id, tile, previous_room, true)
+	var chosen_tile := _resolve_arrival_tile(chosen_room, tile, previous_room, true)
 	_transitioning = true
 	_activate_room(chosen_room_id, chosen_tile, chosen_direction, true, true, true)
 
@@ -392,7 +393,7 @@ func _activate_room(
 		push_error("Cannot activate unknown room: " + room_id)
 		_transitioning = false
 		return
-	var resolved_tile := _resolve_arrival_tile(room_id, tile, current_room_id)
+	var resolved_tile := _resolve_arrival_tile(room_data, tile, current_room_id)
 	var normalized_direction := _normalize_direction(direction)
 	var previous_room := current_room_id
 	GameState.enter_room(room_id, resolved_tile, allow_chapter_advance, original_scene)
@@ -513,7 +514,7 @@ func _update_boss_marker() -> void:
 		boss_enemy_id = str((enemies_list as Array)[0])
 	var art_path := DataDB.enemy_art(boss_enemy_id) if not boss_enemy_id.is_empty() else "res://assets/enemies/boss-bone-sentinel.tres"
 	if ResourceLoader.exists(art_path):
-		var tex: Texture2D = load(art_path)
+		var tex: Texture2D = DataDB.scene_art(art_path)
 		if tex != null:
 			_boss_sprite.texture = tex
 			var scale_factor := DataDB.enemy_scale(tex, 88.0, 0.14, 1.4)
@@ -1191,24 +1192,21 @@ func _boss_event_active(room_data: Dictionary = room) -> bool:
 	return event_tile.x >= 0 and event_tile.y >= 0
 
 
-func _resolve_arrival_tile(room_id: String, requested: Vector2i, from_room: String, use_saved_tile: bool = false) -> Vector2i:
-	var room_data: Dictionary = DataDB.room(room_id)
+func _resolve_arrival_tile(room_data: Dictionary, requested: Vector2i, from_room: String, use_saved_tile: bool = false) -> Vector2i:
+	var room_id: String = room_data["id"]
 	if _is_tile_walkable_in(room_data, requested):
 		return requested
 	if use_saved_tile and GameState.current_room == room_id and _is_tile_walkable_in(room_data, GameState.player_tile):
 		return GameState.player_tile
 	if not from_room.is_empty() and from_room != room_id:
-		var reciprocal := _reciprocal_arrival_tile(from_room, room_id)
-		if _is_tile_walkable_in(room_data, reciprocal):
+		var reciprocal := _reverse_exit_spawn(from_room, room_data)
+		if reciprocal.x >= 0:
 			return reciprocal
 	return _default_spawn_for_room(room_data)
 
 
-func _reverse_exit_spawn(from_room_id: String, target_room_id: String) -> Vector2i:
+func _reverse_exit_spawn(from_room_id: String, target_room: Dictionary) -> Vector2i:
 	# Inside tile of the target room's door back to the room we came from.
-	var target_room: Dictionary = DataDB.room(target_room_id)
-	if target_room.is_empty():
-		return Vector2i(-1, -1)
 	var exits_value: Variant = target_room.get("exits", [])
 	if exits_value is Array:
 		for raw_exit in (exits_value as Array):
@@ -1224,16 +1222,6 @@ func _reverse_exit_spawn(from_room_id: String, target_room_id: String) -> Vector
 			if _is_tile_walkable_in(target_room, spawn_tile):
 				return spawn_tile
 	return Vector2i(-1, -1)
-
-
-func _reciprocal_arrival_tile(from_room_id: String, target_room_id: String) -> Vector2i:
-	var target_room: Dictionary = DataDB.room(target_room_id)
-	if target_room.is_empty():
-		return Vector2i(-1, -1)
-	var spawn_tile := _reverse_exit_spawn(from_room_id, target_room_id)
-	if spawn_tile.x >= 0:
-		return spawn_tile
-	return _default_spawn_for_room(target_room)
 
 
 func _default_spawn_for_room(room_data: Dictionary) -> Vector2i:

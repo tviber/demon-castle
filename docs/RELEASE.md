@@ -26,3 +26,11 @@ scripts/ci.sh --release   # 从头执行检查并打包，不上传
 正式打包在已导入工程的临时副本上运行，编辑器缓存和素材原件不变。Godot 4.7.2 默认把已有的 WebP 再编码成无损 WebP，反而使 91 张地图与战斗背景膨胀约 108 MB。`scripts/pack_webp.gd` 保留原始 WebP 数据，在同一版本的 GST2 v1 单层纹理头内替换载荷，用 Godot 解码前后逐像素比对；引擎升级或导入格式变化时需重新核验。仅标题插图尝试质量 95 的有损压缩，RGB PSNR 低于 40 dB 或尺寸变化时不采用。角色、立绘、动画与音频不转码。
 
 构建后从桌面 PCK 启动至标题画面，并检查已签名 APK 中的实际导入资源和 WebP 原始字节。APK 上限为 135,000,000 字节，超出时先检查导入和模板变化，再根据新内容调整预算。
+
+## 瘦身引擎预览（实验）
+
+`Slim engine preview` 只响应手动运行或专用分支 `dot/slim-template-preview` 的推送。它只上传 Actions 构件，不发版，不替换常规 CI 的官方模板。三个编译任务使用同一份经过校验的 Godot 4.7.2 源码，Windows 使用 LLVM-MinGW，Android 使用 NDK 29.0.14206865，macOS 由 Xcode 编译 Intel 和 Apple Silicon 后合并。下载 `slim-preview` 后比较解开外层 Actions ZIP 后的 APK、两个 tar.xz 与上一版同名平台产物；不要比较 Actions 外包装或单独 EXE 的大小。
+
+- [编译参数](../scripts/build-slim-engine.sh)依据 [Godot 体积优化指南](https://docs.godotengine.org/en/latest/engine_details/development/compiling/optimizing_for_size.html)。项目只用 GLES3、2D 节点和脚本格子判定，因此停用 3D、物理、导航、XR、Vulkan 等，保留完整 GUI、GDScript、FreeType/CFF、高级文本排版、SVG、WebP、Ogg/Vorbis。保留 CJK 断行与字重，不用简化文本后端。体积优化编译不保证提速。
+- [装配脚本](../scripts/stage-slim-engine.py)只将运行时放入独立的同版官方模板，随后由 Godot 正常导出、签名和校验。Android 保留配套的 C++ 运行库；macOS 运行时的临时签名不等于应用签名或公证。所有游戏素材仍离线随包分发。
+- 预览不含 AccessKit 屏幕阅读器、ANGLE 后备渲染和 Windows WinRT 扩展。保留官方模板作为兼容版本。CI 中 Linux 编辑器启动 PCK 不是新引擎验收；切换默认模板前，需在 Windows x64、macOS 两架构和 Android arm64 分别启动，验证中文排版与字重、半透明特效、房间切换、战斗、音乐和存读档。新增引擎模块依赖后应同步复核白名单。

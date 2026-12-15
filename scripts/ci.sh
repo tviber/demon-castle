@@ -48,8 +48,9 @@ export_game --export-release 'Windows Desktop' "$profile/windows/BloodSummonHD.e
 # Normalize archive metadata and compare each extracted build byte-for-byte.
 pack_desktop() {
     local dir=$1 archive=$2
+    # Both binaries contain x86-64 code. Avoid the newer ARM64 filter on older macOS decoders.
     tar -C "$dir" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-        -cf - . | xz -T1 -6 > "$archive"
+        -cf - . | xz -T1 --x86 --lzma2=preset=7 > "$archive"
     mkdir "$dir.check"
     tar -C "$dir.check" -xf "$archive"
     diff -qr "$dir" "$dir.check"

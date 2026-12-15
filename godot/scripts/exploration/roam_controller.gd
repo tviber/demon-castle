@@ -11,26 +11,30 @@ func _init(host) -> void:
 	exp = host
 
 
-func _collect_reachable_tiles(origin: Vector2i) -> Array[Vector2i]:
+func _collect_reachable_tiles(origin: Vector2i, blocked: Dictionary) -> Array[Vector2i]:
 	var visited: Dictionary = {}
 	var result: Array[Vector2i] = []
 	if not exp._is_tile_walkable_in(exp.room, origin):
 		return result
-	var queue: Array[Vector2i] = [origin]
+	# Only interaction sites can change terrain passability. Resolve their
+	# live state once per spawn, not once per edge of the flood fill.
+	for tile in blocked:
+		if not exp._interaction_resolver._interaction_at(exp.room, tile).is_empty():
+			visited[tile] = true
+	result.append(origin)
 	visited[origin] = true
 	var head := 0
 	var dirs: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-	while head < queue.size():
-		var cur: Vector2i = queue[head]
+	while head < result.size():
+		var cur: Vector2i = result[head]
 		head += 1
-		result.append(cur)
 		for d in dirs:
 			var nxt := cur + d
 			if visited.has(nxt):
 				continue
-			if exp._is_tile_walkable_in(exp.room, nxt):
-				visited[nxt] = true
-				queue.append(nxt)
+			visited[nxt] = true
+			if exp._terrain_walkable(exp.room, nxt):
+				result.append(nxt)
 	return result
 
 
@@ -57,19 +61,6 @@ func _roam_tier_visuals(room_level: int) -> Dictionary:
 				"aura": Color(0.86, 0.16, 0.28, 0.56),
 				"height": 110.0,
 			}
-
-
-func _load_roam_texture(art_path: String = "res://assets/enemies/roam_monster.png") -> Texture2D:
-	if ResourceLoader.exists(art_path):
-		var loaded: Resource = load(art_path)
-		if loaded is Texture2D:
-			return loaded as Texture2D
-	var fallback := "res://assets/enemies/roam_monster.png"
-	if ResourceLoader.exists(fallback):
-		var loaded_fb: Resource = load(fallback)
-		if loaded_fb is Texture2D:
-			return loaded_fb as Texture2D
-	return null
 
 
 func _clear_roam_monsters() -> void:
@@ -124,11 +115,11 @@ func _spawn_roam_monsters() -> void:
 			blocked[it_tile] = true
 	if exp._boss_event_active():
 		blocked[exp._tile_from_array(exp.room.get("event_tile", []), Vector2i(-1, -1))] = true
-	var reachable = _collect_reachable_tiles(exp.player_tile)
+	var reachable = _collect_reachable_tiles(exp.player_tile, blocked)
 	if reachable.size() < 8:
 		var fallback_origin = exp._default_spawn_for_room(exp.room)
 		if fallback_origin != exp.player_tile:
-			reachable = _collect_reachable_tiles(fallback_origin)
+			reachable = _collect_reachable_tiles(fallback_origin, blocked)
 	var candidates: Array[Vector2i] = []
 	for t in reachable:
 		if blocked.has(t):
@@ -141,7 +132,6 @@ func _spawn_roam_monsters() -> void:
 	var cap := clampi(candidates.size() / 36 + 1, 2, 4)
 	candidates.shuffle()
 	var tier_vis = _roam_tier_visuals(encounters._room_encounter_level())
-	var tier_tex := _load_roam_texture(str(tier_vis.get("art", "")))
 	var aura_color: Color = tier_vis.get("aura", Color(0.52, 0.22, 0.72, 0.42))
 	var target_h := float(tier_vis.get("height", 68.0))
 	var chosen: Array[Vector2i] = []
@@ -158,9 +148,10 @@ func _spawn_roam_monsters() -> void:
 		chosen.append(t)
 		var formation = encounters._roll_random_formation()
 		var encounter_id = encounters._register_runtime_encounter(formation) if not formation.is_empty() else ""
-		var tex := tier_tex
-		if not formation.is_empty():
-			tex = _load_roam_texture(DataDB.enemy_art(formation[0]))
+		var path := str(tier_vis["art"]) if formation.is_empty() else DataDB.enemy_art(formation[0])
+		var tex := DataDB.scene_art(path)
+		if tex == null:
+			tex = DataDB.scene_art("res://assets/enemies/roam_monster.png")
 		var holder := Node2D.new()
 		holder.position = exp._tile_center(t)
 		exp._roam_layer.add_child(holder)

@@ -2,9 +2,7 @@ extends RefCounted
 
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 
-const FONT_REGULAR_PATH := "res://assets/ui/fonts/NotoSansSC-Regular.otf"
-const FONT_MEDIUM_PATH := "res://assets/ui/fonts/NotoSansSC-Medium.otf"
-const FONT_SEMIBOLD_PATH := "res://assets/ui/fonts/NotoSansSC-Bold.otf"
+const UI_FONT := preload("res://assets/ui/fonts/NotoSansSC-Game.otf")
 const ICON_DIR := "res://assets/ui/icons"
 const ITEM_ICON_DIR := "res://assets/ui/items"
 const ITEM_MANIFEST_PATH := "res://assets/ui/items/manifest.json"
@@ -40,72 +38,32 @@ const PARCHMENT := BG
 const PARCHMENT_LIGHT := GLASS_ELEVATED
 
 static var _body_font: Font = null
-static var _medium_font: Font = null
 static var _heading_font: Font = null
 static var _icon_cache: Dictionary = {}
 static var _item_icon_cache: Dictionary = {}
 static var _item_manifest: Dictionary = {}
 
 
-static func _load_otf(path: String) -> Font:
-	if ResourceLoader.exists(path):
-		var loaded: Resource = load(path)
-		if loaded is Font:
-			return loaded as Font
-	if FileAccess.file_exists(path):
-		var dynamic_font := FontFile.new()
-		if dynamic_font.load_dynamic_font(path) == OK:
-			return dynamic_font
-	return null
-
-
-static func _system_font(weight: int) -> Font:
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray([
-		"PingFang SC",
-		"Hiragino Sans GB",
-		"Source Han Sans SC",
-		"Noto Sans CJK SC",
-		"Microsoft YaHei UI",
-		"sans-serif",
-	])
-	font.allow_system_fallback = true
-	font.font_weight = weight
-	return font
-
-
-static func _embolden(base: Font, amount: float) -> Font:
-	if base == null:
-		return _system_font(600)
+static func _weight(weight: int) -> FontVariation:
 	var variation := FontVariation.new()
-	variation.base_font = base
-	variation.variation_embolden = amount
+	variation.base_font = UI_FONT
+	variation.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	return variation
 
 
 static func get_body_font() -> Font:
 	if _body_font == null:
-		_body_font = _load_otf(FONT_MEDIUM_PATH)
-		if _body_font == null:
-			_body_font = _load_otf(FONT_REGULAR_PATH)
-		if _body_font == null:
-			_body_font = _system_font(500)
+		_body_font = _weight(500)
 	return _body_font
 
 
 static func get_medium_font() -> Font:
-	if _medium_font == null:
-		_medium_font = _load_otf(FONT_MEDIUM_PATH)
-		if _medium_font == null:
-			_medium_font = get_body_font()
-	return _medium_font
+	return get_body_font()
 
 
 static func get_heading_font() -> Font:
 	if _heading_font == null:
-		_heading_font = _load_otf(FONT_SEMIBOLD_PATH)
-		if _heading_font == null:
-			_heading_font = _embolden(get_medium_font(), 0.42)
+		_heading_font = _weight(700)
 	return _heading_font
 
 

@@ -1,8 +1,8 @@
 {
   "kong": {
     "sheet": "res://assets/characters/kong/battle_sheet.webp",
-    "frame_width": 512,
-    "frame_height": 512,
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -21,8 +21,8 @@
   },
   "helen": {
     "sheet": "res://assets/characters/helen/battle_sheet.webp",
-    "frame_width": 512,
-    "frame_height": 512,
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -41,8 +41,8 @@
   },
   "william": {
     "sheet": "res://assets/characters/william/battle_sheet.webp",
-    "frame_width": 512,
-    "frame_height": 512,
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -61,8 +61,8 @@
   },
   "simpe": {
     "sheet": "res://assets/characters/simpe/battle_sheet.webp",
-    "frame_width": 512,
-    "frame_height": 512,
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -81,8 +81,8 @@
   },
   "barbara": {
     "sheet": "res://assets/characters/barbara/battle_sheet.webp",
-    "frame_width": 512,
-    "frame_height": 512,
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -101,8 +101,8 @@
   },
   "asura": {
     "sheet": "res://assets/characters/asura/battle_sheet.webp",
-    "frame_width": 512,
-    "frame_height": 512,
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1

@@ -113,6 +113,7 @@ def process_battle(cid: str) -> dict:
         frame_meta.append({"bbox": bbox, "size": [subject.width, subject.height]})
     target = OUT / cid / "battle_sheet.webp"
     target.parent.mkdir(parents=True, exist_ok=True)
+    sheet = PROCESS.battle_strip(sheet)
     PROCESS.save_rgba(sheet, target)
     return {
         "source": str(source_path.relative_to(ROOT)),

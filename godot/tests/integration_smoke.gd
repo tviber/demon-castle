@@ -249,7 +249,11 @@ func _check_art_manifest() -> void:
 func _check_battle_stages() -> void:
 	for room_id in DataDB.rooms_walk:
 		var room: Dictionary = DataDB.rooms_walk[room_id]
-		var texture := load(room.background) as Texture2D
+		for source in room.source_scenes:
+			_check(DataDB.room_for_original_scene(int(source)) == room_id, "ambiguous scene: " + str(source))
+		var texture := DataDB.scene_art(room.background)
+		_check(texture == DataDB.scene_art(room.background), "room lost on cache hit")
+		_check(DataDB._art_bytes <= DataDB.ART_BUDGET, "scene textures exceeded cache budget")
 		_check(texture != null and texture.get_size() == Vector2(room.width, room.height) * room.tile_size,
 			"room texture does not match collision grid: " + str(room_id))
 		var scene := int(room.primary_scene)
@@ -257,6 +261,9 @@ func _check_battle_stages() -> void:
 			var expected := DataDB.scene_battle_map_id(scene, false)
 			var actual := DataDB.battle_stage(encounter_id, room.area, {"room_id": room_id})
 			_check(expected > 0 and actual.path == DataDB.battle_map_background(expected), "wrong patrol backdrop: " + str(encounter_id))
+	_check(DataDB._recent_art.size() < DataDB.rooms_walk.size(), "scene cache never evicted")
+	DataDB.notification(NOTIFICATION_OS_MEMORY_WARNING)
+	_check(DataDB._recent_art.is_empty() and DataDB._art_bytes == 0, "scene cache ignored memory warning")
 	for entry in [["event-maid-alice", "catacomb-vault", 104], ["library-void", "library-observatory", 106]]:
 		var stage := DataDB.battle_stage(entry[0], "gate", {"room_id": entry[1], "boss": true})
 		_check(stage.path == DataDB.battle_map_background(entry[2]), "unmatched formation lost room backdrop: " + str(entry[0]))
