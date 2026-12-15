@@ -34,8 +34,14 @@ case $target in
         ndk="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
         scons "${flags[@]}" arch=arm64
         for lib in libgodot_android.so libc++_shared.so; do
+            echo "Stripping and checking $lib (ELF arm64)"
             "$ndk/llvm-strip" --strip-unneeded -o "$out/$lib" "platform/android/java/lib/libs/release/arm64-v8a/$lib"
-            "$ndk/llvm-readelf" -h "$out/$lib" | grep -q 'Machine:.*AArch64'
+            # A short-circuiting pipe can make LLVM exit with EX_IOERR on SIGPIPE.
+            header=$(LC_ALL=C "$ndk/llvm-readelf" -h "$out/$lib")
+            [[ $header =~ (^|$'\n')[[:blank:]]*Machine:[[:blank:]]+AArch64[[:blank:]]*($|$'\n') ]] || {
+                printf 'Expected AArch64 in %s:\n%s\n' "$lib" "$header" >&2
+                exit 1
+            }
         done
         ;;
     *) exit 2 ;;
