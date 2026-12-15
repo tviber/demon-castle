@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: bf9b1d17f27d0f104a076d5223ba055aeaa97916
+          ref: 143de314659bd78fbf7e682dd9ec632d5504c2c8
           persist-credentials: false
           sparse-checkout: scripts
       - name: Check immutable preview artifact provenance
