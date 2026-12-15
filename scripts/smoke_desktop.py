@@ -1,5 +1,7 @@
 """Boot the extracted release game, not the editor or a separate test pack."""
 from pathlib import Path
+import hashlib
+import plistlib
 import subprocess
 import sys
 import tarfile
@@ -7,14 +9,30 @@ from tempfile import TemporaryDirectory
 
 mac = sys.platform == "darwin"
 suffix = "macos-universal" if mac else "windows-x86_64"
+target = 'macos' if mac else 'windows'
 archive, = Path(sys.argv[1]).glob(f"v*/BloodSummonHD-v*-{suffix}.tar.xz")
+with archive.open("rb") as fp:
+    digest = hashlib.file_digest(fp, "sha256").hexdigest()
+expected = (archive.parent / f"SHA256SUMS.{target}").read_text()
+if expected.strip() != f"{digest}  ./{archive.name}":
+    raise SystemExit(f"Archive checksum mismatch: {archive.name}")
+
 with TemporaryDirectory() as directory:
     root = Path(directory)
     with tarfile.open(archive) as package:
         package.extractall(root, filter="data")
     if mac:
         app, = root.glob("*.app")
-        binary, = app.glob("Contents/MacOS/*")
+        with (app / "Contents/Info.plist").open("rb") as info:
+            plist = plistlib.load(info)
+        version = archive.parent.name.removeprefix("v")
+        if (plist["CFBundleIdentifier"], plist["CFBundleShortVersionString"], plist["CFBundleVersion"]) != (
+            "com.demoncastle.bloodsummon", version, version,
+        ):
+            raise SystemExit("Unexpected Mac bundle ID/version")
+        binary = app / "Contents/MacOS" / plist["CFBundleExecutable"]
+        if not (app / "Contents/Resources" / f"{binary.stem}.pck").is_file():
+            raise SystemExit("No matching .pck in the exported app")
         subprocess.run(["lipo", binary, "-verify_arch", "x86_64", "arm64"], check=True)
         subprocess.run(["codesign", "--verify", "--deep", "--strict", "--all-architectures", app], check=True)
     else:
