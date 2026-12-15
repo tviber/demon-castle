@@ -19,7 +19,7 @@ scripts/ci.sh             # 常规检查
 scripts/ci.sh --release   # 从头执行检查并打包，不上传
 ```
 
-本地使用已安装的模板；若为官方版本，包体会大于精简版。输出到 `dist/<标签>/`。同版本目录已存在时不会覆盖。
+本地使用已安装的模板；若为官方版本，包体会大于精简版。可直接执行 `scripts/package-release.sh windows|macos|android` 重跑单一平台打包（不含独立回归）。输出到 `dist/<标签>/`。同版本目录已存在时不会覆盖。
 
 ## 包体检查
 
@@ -29,8 +29,17 @@ scripts/ci.sh --release   # 从头执行检查并打包，不上传
 
 ## 精简引擎与预演
 
-正式发布调用 `Slim engine preview`，只发布同一次运行通过验证的 `slim-preview` 构件。手动运行该预演工作流或推送到 `dot/slim-template-preview`、`dot/v*-release-prep` 只做构建和验证，不会发版。三个编译任务使用同一份经过校验的 Godot 4.7.2 源码，Windows 使用 LLVM-MinGW，Android 使用 NDK 29.0.14206865，macOS 由 Xcode 编译 Intel 和 Apple Silicon 后合并。下载 `slim-preview` 后比较解开外层 Actions ZIP 后的 APK、两个 tar.xz 与上一版同名平台产物；不要比较 Actions 外包装或单独 EXE 的大小。
+正式发布调用 `Slim engine preview`，只发布同一次运行通过验证的 `slim-preview` 构件。平台构建与 Linux 回归并行；Windows 只等 Windows 完整包就可原生启动，macOS 构建、签名、打包、原生启动在同一台 runner 完成。最终收集任务要求三个包来自同一提交、签名/启动检查通过、SHA256 完全匹配后才允许发布。手动运行该预演工作流或推送到 `dot/slim-template-preview`、`dot/v*-release-prep`、`dot/parallel-ci-arm-preview` 只做构建和验证，不会发版。三个编译任务使用同一份经过校验的 Godot 4.7.2 源码，Windows 使用 LLVM-MinGW，Android 使用 NDK 29.0.14206865，macOS 由 Xcode 编译 Intel 和 Apple Silicon 后合并。下载 `slim-preview` 后比较解开外层 Actions ZIP 后的 APK、两个 tar.xz 与上一版同名平台产物；不要比较 Actions 外包装或单独 EXE 的大小。
 
 - [编译参数](../scripts/build-slim-engine.sh)依据 [Godot 体积优化指南](https://docs.godotengine.org/en/latest/engine_details/development/compiling/optimizing_for_size.html)。项目只用 GLES3、2D 节点和脚本格子判定，因此停用 3D、物理、导航、XR、Vulkan 等，保留完整 GUI、GDScript、FreeType/CFF、高级文本排版、SVG、WebP、Ogg/Vorbis。保留 CJK 断行与字重，不用简化文本后端。体积优化编译不保证提速。
 - [装配脚本](../scripts/stage-slim-engine.py)只将运行时放入独立的同版官方模板，随后由 Godot 正常导出、签名和校验。Android 保留配套的 C++ 运行库；macOS 应用采用 Godot 内置临时签名，不等于开发者 ID 签名或公证。所有游戏素材仍离线随包分发。
-- 精简版不含 AccessKit 屏幕阅读器、ANGLE 后备渲染和 Windows WinRT 扩展。需要这些功能时可用官方模板本地构建。CI 在 Windows x64 与 macOS 上分别无界面启动最终桌面包，另查 macOS 双架构和应用签名、Android 包名与版本和运行库字节。真机验收仍需在目标设备上验证中文排版与字重、半透明特效、房间切换、战斗、音乐和存读档。新增引擎模块依赖后应同步复核白名单。
+- 精简版不含 AccessKit 屏幕阅读器、ANGLE 后备渲染和 Windows WinRT 扩展。需要这些功能时可用官方模板本地构建。CI 在 Windows x64 与 macOS 上分别无界面启动最终桌面包，另查 macOS 双架构、应用签名、应用标识和版本，以及 Android 包名、版本和运行库字节。真机验收仍需在目标设备上验证中文排版与字重、半透明特效、房间切换、战斗、音乐和存读档。新增引擎模块依赖后应同步复核白名单。
+
+## CI 耗时与缓存
+
+- [候选运行 49563630063](https://github.com/tviber/demon-castle/actions/runs/49563630063) 中，Windows、Android 编译各约 10、6 分钟；macOS 双架构编译按顺序各约 8 分钟，编译 runner 晚约 5 分钟开始。之后串行验证和打包用 5 分钟，Windows 原生启动仍需等待它；macOS 的第二次 runner 分配等待超过 17 分钟后取消。[较早运行](https://github.com/tviber/demon-castle/actions/runs/49556961146) 双架构共约 13 分钟。排队会随时段变化，这些不是新架构的速度保证。
+- [Intel 冷预演](https://github.com/tviber/demon-castle/actions/runs/49591400886) 两切片分别编译 16:16 和 13:19，约 33 分钟后通过签名与 x86_64 原生启动。该次编译比前述 Apple Silicon 样本慢，但仍只分配一次 Mac runner；单次数据不代表所有 runner 都有相同耗时。
+- 保持单台 macOS runner 内两个架构逐个编译，避免超出标准 runner 的处理器和内存预算或再排队。编译、官方 Godot 导出和最终已打包应用检查复用这一台机器，不跳过原生检验。Mac 启动测试验证最终下载档内的通用二进制、临时签名、版本与资源；不等于真机游玩或公证。
+- 隔离预演可选择 `xcode-27` Apple Silicon，或用 [GitHub 标准 `macos-15-intel` runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)验证 Intel 的 x86_64 原生启动；同一最终应用仍要检查 x86_64 与 arm64 两个切片及签名。正式发布和分支预演默认用 Apple Silicon `xcode-27`，不会用 Intel 结果替代 arm64 实际启动；手动预演可以明确选择 runner。原生启动前从队列取消的作业不能证明任何架构通过。
+- 仅可信 main 的推送可写运行时缓存，main 手动发版可读；PR、预演分支和标签均不用该缓存。精确键涵盖源码摘要、编译/工作流脚本、目标、runner 镜像、Python/SCons 和平台工具链；无模糊键。缓存只有运行时与校验和，包、存档、签名私钥不入缓存。即便命中，也重新导出、重新检查包并启动。
+- 比较耗时分别记录排队、冷/暖编译、打包验证与总时长；不能把少等一台 runner、缓存命中和编译提速混为一项。
