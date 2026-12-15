@@ -15,7 +15,9 @@ with TemporaryDirectory() as directory:
     if mac:
         app, = root.glob("*.app")
         binary, = app.glob("Contents/MacOS/*")
-        subprocess.run(["lipo", binary, "-verify_arch", "x86_64", "arm64"], check=True)
+        archs = subprocess.check_output(["xcrun", "lipo", "-archs", binary], text=True).split()
+        if sorted(archs) != ["arm64", "x86_64"]:
+            raise SystemExit(f"{binary}: expected arm64 and x86_64, found {archs}")
         subprocess.run(["codesign", "--verify", "--deep", "--strict", "--all-architectures", app], check=True)
     else:
         binary = root / "BloodSummonHD.exe"

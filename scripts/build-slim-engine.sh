@@ -26,7 +26,12 @@ case $target in
         done
         exe=$out/godot_macos_release.universal
         lipo -create bin/godot.macos.template_release.{x86_64,arm64} -output "$exe"
-        lipo "$exe" -verify_arch x86_64 arm64
+        archs=$(xcrun lipo -archs "$exe")
+        read -r -a slices <<< "$archs"
+        if [[ ${#slices[@]} != 2 || ${slices[*]} != "arm64 x86_64" && ${slices[*]} != "x86_64 arm64" ]]; then
+            printf 'Expected arm64 and x86_64 in %s, found: %s\n' "$exe" "$archs" >&2
+            exit 1
+        fi
         codesign --force -s - "$exe"
         codesign --verify --all-architectures "$exe"
         ;;
