@@ -64,7 +64,7 @@ func _phase_flags_ok(phase: Dictionary) -> bool:
 func _tick() -> void:
 	var world = _main.world
 	if is_instance_valid(world) and world._hud != null and world._hud.is_message_open():
-		_dialogue[world.current_room_id] = world._hud._message_body.text
+		_dialogue[world.current_room_id] = world._hud.dialogue.body.text
 		for page in world._hud._pages:
 			_dialogue[world.current_room_id] += "\n" + str(page["text"])
 	await super()

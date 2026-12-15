@@ -7,6 +7,7 @@ signal message_closed
 signal virtual_stick_cancelled
 
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
+const DialogueCard = preload("res://scripts/exploration/dialogue_card.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 
 var overlay_host: Control
@@ -22,13 +23,8 @@ var _banner_subtitle_label: Label
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _message_dim: ColorRect
-var _message_card: PanelContainer
-var _message_title: Label
-var _message_body: RichTextLabel
+var dialogue: DialogueCard
 var _message_close: Button
-var _message_portrait: TextureRect
-var _portrait_on_right := false
-var _message_scroll: ScrollContainer
 var _pages: Array = []
 var dialogue_focus := Vector2i(-1, -1)
 var _flash_rect: ColorRect
@@ -147,51 +143,39 @@ func advance_message() -> void:
 		return
 	var page: Dictionary = _pages.pop_front()
 	var actor := str(page.get("portrait", ""))
-	_message_portrait.texture = null if actor.is_empty() else load("res://assets/characters/%s/portrait.png" % actor)
-	_message_portrait.visible = _message_portrait.texture != null
+	var speaker := str(page.get("speaker", ""))
 	dialogue_focus = page.get("focus", Vector2i(-1, -1))
-	_portrait_on_right = actor == "kong"
+	var right := actor == "kong"
 	if dialogue_focus.x >= 0:
 		# Keep the highlighted doorway visible when the camera reaches a room edge.
-		_portrait_on_right = dialogue_focus.x * 2 < int(DataDB.room(GameState.current_room)["width"])
-	_message_portrait.flip_h = not _portrait_on_right
-	_layout_portrait()
-	_present_message(str(page.get("speaker", "")), str(page["text"]), "gold")
+		right = dialogue_focus.x * 2 < int(DataDB.room(GameState.current_room)["width"])
+	_present_message(speaker, str(page["text"]), "gold", actor, right)
 
 
 func show_message(title_value: String, body_value: String, tone: String = "gold") -> void:
 	_pages.clear()
-	_message_portrait.hide()
 	dialogue_focus = Vector2i(-1, -1)
 	_present_message(title_value, body_value, tone)
 
 
-func _present_message(title_value: String, body_value: String, tone: String) -> void:
+func _present_message(title_value: String, body_value: String, tone: String, actor: String = "", right: bool = false) -> void:
 	hide_room_banner()
-	_message_title.visible = not title_value.is_empty()
-	_message_scroll.scroll_vertical = 0
-	_message_close.text = "继续" if not _pages.is_empty() else "关闭"
-	if _pages.is_empty():
-		UIStyle.apply_button_icon(_message_close, "close", 18)
-	else:
-		_message_close.icon = null
-	_message_title.text = title_value
-	_message_body.text = body_value
-	_message_card.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(
-		20,
-		_message_fill(tone),
-		true
-	))
-	_message_dim.visible = true
-	_message_card.visible = true
+	var last := _pages.is_empty()
+	_message_close.text = "关闭" if last else "继续"
+	UIStyle.apply_button_icon(_message_close, "close" if last else "selection-diamond", 14)
+	UIStyle.indigo_action(_message_close, last)
+	dialogue.present(title_value, body_value, actor, right, not right, "",
+		UIStyle.GOLD_BRIGHT if tone == "gold" else _toast_text_color(tone))
+	_message_dim.color = Color(UIStyle.SCRIM, 0.0 if dialogue.portrait.visible else 0.13)
+	_message_dim.show()
 	if _message_open:
 		return
-	_message_card.modulate = Color(1, 1, 1, 0)
+	dialogue.modulate = Color(1, 1, 1, 0)
 	_message_open = true
 	set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
 	virtual_stick_cancelled.emit()
 	var tween := create_tween()
-	tween.tween_property(_message_card, "modulate", Color(1, 1, 1, 1), 0.14)
+	tween.tween_property(dialogue, "modulate", Color(1, 1, 1, 1), 0.14)
 
 
 func close_message(emit_signal: bool = true) -> void:
@@ -200,10 +184,8 @@ func close_message(emit_signal: bool = true) -> void:
 	_message_open = false
 	_pages.clear()
 	dialogue_focus = Vector2i(-1, -1)
-	_message_portrait.hide()
-	_message_portrait.texture = null
-	_message_dim.visible = false
-	_message_card.visible = false
+	_message_dim.hide()
+	dialogue.clear()
 	if emit_signal:
 		message_closed.emit()
 	_drain_toasts()
@@ -225,6 +207,14 @@ func play_encounter_flash(accent: Color, callback: Callable) -> void:
 	_flash_tween.tween_property(_flash_rect, "modulate", Color(1, 1, 1, 0), 0.18)
 	_flash_tween.parallel().tween_property(_vignette_rect, "modulate", Color(1, 1, 1, 0), 0.18)
 	_flash_tween.tween_callback(callback)
+
+
+func show_recovery_after_light() -> void:
+	var notify := show_toast.bind("全队 HP/MP 已恢复。", "leaf", 1.8)
+	if _heal_tween != null and _heal_tween.is_valid():
+		_heal_tween.tween_callback(notify)
+	else:
+		notify.call()
 
 
 func play_heal_light(duration: float = 1.0) -> void:
@@ -463,62 +453,19 @@ func _build_overlay_layer() -> void:
 	_message_dim.gui_input.connect(_on_message_dim_input)
 	overlay_host.add_child(_message_dim)
 
-	_message_portrait = TextureRect.new()
-	_message_portrait.name = "SpeakerPortrait"
-	_message_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_message_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_message_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_message_portrait.hide()
-	overlay_host.add_child(_message_portrait)
+	dialogue = DialogueCard.new()
+	dialogue.name = "Dialogue"
+	overlay_host.add_child(dialogue)
+	dialogue.hide()
 
-	_message_card = PanelContainer.new()
-	_message_card.name = "MessageCard"
-	_message_card.anchor_left = 0.5
-	_message_card.anchor_top = 1.0
-	_message_card.anchor_right = 0.5
-	_message_card.anchor_bottom = 1.0
-	_message_card.offset_left = -380.0
-	_message_card.offset_top = -300.0
-	_message_card.offset_right = 380.0
-	_message_card.offset_bottom = -20.0
-	_message_card.mouse_filter = Control.MOUSE_FILTER_STOP
-	_message_card.visible = false
-	overlay_host.add_child(_message_card)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 8)
-	_message_card.add_child(content)
-	_message_title = UIStyle.make_heading("", 28, UIStyle.GOLD)
-	content.add_child(_message_title)
-	var rule := HSeparator.new()
-	content.add_child(rule)
-	var body_scroll := ScrollContainer.new()
-	_message_scroll = body_scroll
-	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body_scroll.clip_contents = true
-	UIStyle.apply_scroll_theme(body_scroll)
-	UIStyle.enable_touch_scroll(body_scroll)
-	content.add_child(body_scroll)
-	_message_body = RichTextLabel.new()
-	_message_body.fit_content = true
-	_message_body.scroll_active = false
-	_message_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_message_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_message_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_message_body.add_theme_font_size_override("normal_font_size", 20)
-	_message_body.add_theme_color_override("default_color", UIStyle.TEXT)
-	body_scroll.add_child(_message_body)
-	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 10)
-	content.add_child(footer)
 	_message_close = Button.new()
 	_message_close.text = "关闭"
 	_message_close.focus_mode = Control.FOCUS_NONE
-	_message_close.custom_minimum_size = Vector2(130, 44)
+	_message_close.custom_minimum_size = Vector2(96, 42)
+	_message_close.add_theme_font_size_override("font_size", 17)
 	UIStyle.apply_button_icon(_message_close, "close", 18)
 	_message_close.pressed.connect(_on_message_close_pressed)
-	footer.add_child(_message_close)
+	dialogue.footer.add_child(_message_close)
 
 
 func _build_flash_layer() -> void:
@@ -605,28 +552,18 @@ func _apply_responsive_layout() -> void:
 		_place_control(_menu_button, Rect2(design.x - 134.0, design.y - 60.0, 120.0, 46.0))
 		_place_control(_banner_panel, Rect2((design.x - 280.0) * 0.5, 150.0, 280.0, 40.0))
 		_place_control(_toast_panel, Rect2((design.x - 400.0) * 0.5, 278.0, 400.0, 46.0))
-		var message_width := minf(700.0, design.x - 24.0)
-		var message_height := minf(224.0, design.y - 100.0)
-		_place_control(_message_card, Rect2((design.x - message_width) * 0.5, design.y - message_height - 12.0, message_width, message_height))
+
 	else:
 		_place_control(_menu_button, Rect2(design.x - 144.0, design.y - 64.0, 126.0, 46.0))
 		_place_control(_banner_panel, Rect2((design.x - 420.0) * 0.5, 86.0, 420.0, 58.0))
 		_place_control(_toast_panel, Rect2((design.x - 520.0) * 0.5, 250.0, 520.0, 50.0))
-		_place_control(_message_card, Rect2((design.x - 820.0) * 0.5, design.y - 246.0, 820.0, 226.0))
 
-	_layout_portrait()
 	_banner_panel.pivot_offset = _banner_panel.size * 0.5
 	_room_label.add_theme_font_size_override("font_size", 16 if compact else 18)
 	_banner_area_label.add_theme_font_size_override("font_size", 13)
 	_banner_room_label.add_theme_font_size_override("font_size", 19 if compact else 24)
 	_banner_subtitle_label.add_theme_font_size_override("font_size", 15)
 	_banner_area_label.visible = false
-
-func _layout_portrait() -> void:
-	var box := _message_card.get_rect()
-	var dim := clampf(box.position.y + 12.0, 32.0, 286.0)
-	var x := box.end.x - dim - 18.0 if _portrait_on_right else box.position.x + 18.0
-	_place_control(_message_portrait, Rect2(x, box.position.y - dim + 12.0, dim, dim))
 
 
 func _place_control(control: Control, rect: Rect2) -> void:
@@ -651,18 +588,6 @@ func _toast_style(tone: String) -> StyleBoxFlat:
 	elif tone == "leaf":
 		bg_color = Color(0.10, 0.18, 0.13, 0.78)
 	return UIStyle.panel_style(bg_color, Color.TRANSPARENT, 16, false)
-
-
-func _message_fill(tone: String) -> Color:
-	match tone:
-		"rose":
-			return Color(0.35, 0.10, 0.15, 0.88)
-		"sky":
-			return Color(0.10, 0.17, 0.22, 0.88)
-		"leaf":
-			return Color(0.10, 0.18, 0.13, 0.88)
-		_:
-			return UIStyle.GLASS_ELEVATED
 
 
 func _toast_text_color(tone: String) -> Color:

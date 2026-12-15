@@ -6,6 +6,7 @@ signal new_game_requested(slot: int)
 signal active_slot_deleted
 
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
+const UILayout = preload("res://scripts/core/ui_layout.gd")
 
 var in_world := false
 var _rows: VBoxContainer
@@ -19,26 +20,21 @@ var _pending := Callable()
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(UIStyle.make_scrim(0.78))
-	var layout := MarginContainer.new()
-	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for edge in ["left", "right", "top", "bottom"]:
-		layout.add_theme_constant_override("margin_" + edge, 16)
-	add_child(layout)
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(18, UIStyle.GLASS_ELEVATED, true))
-	layout.add_child(card)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 8)
-	card.add_child(body)
+	var design := UILayout.design_size(self)
+	var body := UIStyle.add_centered_panel(self, Vector2(minf(860.0, design.x - 28.0), minf(520.0, design.y - 28.0)), 8)
 	var header := HBoxContainer.new()
 	body.add_child(header)
 	var heading := UIStyle.make_heading("换档", 26, UIStyle.GOLD_BRIGHT)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
 	_close_button = UIStyle.make_button("返回", Callable(self, "handle_back"), 16)
+	UIStyle.apply_button_icon(_close_button, "back", 16)
+	UIStyle.indigo_action(_close_button, true)
 	header.add_child(_close_button)
-	body.add_child(UIStyle.make_body_label("自动存档只写入当前槽。保存到其他槽不会切换。", 15, UIStyle.TEXT_MUTED))
+	var note := UIStyle.make_body_label("自动存档只写入当前槽。保存到其他槽不会切换。", 15, UIStyle.TEXT_MUTED)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(note)
+	body.add_child(UIStyle.indigo_rule())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -57,7 +53,9 @@ func _ready() -> void:
 	_confirm_box.add_child(_confirm_label)
 	var buttons := HBoxContainer.new()
 	_confirm_box.add_child(buttons)
-	buttons.add_child(UIStyle.make_button("取消", Callable(self, "_cancel_confirm"), 16))
+	var cancel := UIStyle.make_button("取消", Callable(self, "_cancel_confirm"), 16)
+	UIStyle.indigo_action(cancel, true)
+	buttons.add_child(cancel)
 	_accept = UIStyle.make_button("确认", Callable(self, "_apply_confirm"), 16)
 	buttons.add_child(_accept)
 	body.add_child(_confirm_box)
@@ -81,10 +79,19 @@ func _refresh() -> void:
 		var available := bool(summary.get("exists", false))
 		var corrupted := bool(summary.get("corrupted", false))
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(12, UIStyle.GLASS_SOFT, true))
+		var style := UIStyle.row_style(false, Color(UIStyle.INDIGO_HOVER, 0.35), 0)
+		style.border_width_left = 2 if slot == GameState.current_slot else 1
+		style.border_color = UIStyle.COPPER if slot == GameState.current_slot else Color(UIStyle.COPPER, 0.34)
+		style.set_corner_radius_all(0)
+		card.add_theme_stylebox_override("panel", style)
 		_rows.add_child(card)
+		var compact := UILayout.design_size(self).x < 580.0
+		var layout: BoxContainer = VBoxContainer.new() if compact else HBoxContainer.new()
+		card.add_child(layout)
 		var column := VBoxContainer.new()
-		card.add_child(column)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		layout.add_child(column)
 		var current := " · 当前槽" if slot == GameState.current_slot else ""
 		column.add_child(UIStyle.make_heading("存档 %d%s" % [slot + 1, current], 19, UIStyle.TEXT))
 		var detail := "存档损坏，未找到可用备份" if corrupted else "空槽"
@@ -102,8 +109,9 @@ func _refresh() -> void:
 		var description := UIStyle.make_body_label(detail, 16, UIStyle.TEXT_MUTED)
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(description)
-		var actions := HFlowContainer.new()
-		column.add_child(actions)
+		var actions: Container = HFlowContainer.new() if compact else HBoxContainer.new()
+		actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		layout.add_child(actions)
 		if available:
 			actions.add_child(UIStyle.make_button("载入", Callable(self, "_request_load").bind(slot), 16))
 		if in_world:
@@ -111,7 +119,9 @@ func _refresh() -> void:
 		elif not available and not corrupted:
 			actions.add_child(UIStyle.make_button("在此槽开始", Callable(self, "_new_game").bind(slot), 16))
 		if available or corrupted:
-			actions.add_child(UIStyle.make_button("删除", Callable(self, "_request_delete").bind(slot), 16))
+			var remove := UIStyle.make_button("删除", Callable(self, "_request_delete").bind(slot), 16)
+			UIStyle.indigo_action(remove, true)
+			actions.add_child(remove)
 
 
 func _request_load(slot: int) -> void:

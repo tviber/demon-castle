@@ -1,4 +1,5 @@
 """Check the final APK, not just Godot's intermediate export preset."""
+import json
 import re
 import sys
 from pathlib import Path
@@ -15,6 +16,20 @@ with ZipFile(apk) as archive:
     if required - names or any(n.startswith(("assets/tests/", "assets/dev/")) for n in names):
         raise SystemExit(f"Unexpected runtime contents; missing: {sorted(required - names)}")
 
+    # An editor-enabled room script silently embeds full RGB images into
+    # exported .res files. Each map should carry only a header and tile IDs.
+    rooms = json.loads((project / "data/rooms_walk.json").read_text())["rooms"]
+    for room in rooms.values():
+        path = room["background"].replace("res://", "assets/")
+        if path + ".remap" in names:
+            target = re.search(rb'^path="res://([^"]+)"$', archive.read(path + ".remap"), re.M)
+            if not target:
+                raise SystemExit(f"Missing exported room mapping: {path}")
+            path = "assets/" + target[1].decode()
+        size = archive.getinfo(path).file_size
+        if not 0 < size <= 2048 + room["width"] * room["height"] * 4:
+            raise SystemExit(f"Expected compact room layout: {path} ({size:,} bytes)")
+
     imported = webps = 0
     for meta in (project / "assets").rglob("*.import"):
         match = re.search(r'^path="res://([^"]+)"$', meta.read_text(), re.M)
@@ -25,7 +40,8 @@ with ZipFile(apk) as archive:
         if not payload or payload != (project / path).read_bytes():
             raise SystemExit(f"Export disagrees with staged resource: {path}")
         imported += 1
-        if meta.name.endswith(".webp.import"):
+        # Transparent animation sheets keep Godot's alpha-border processing.
+        if meta.name.endswith(".webp.import") and meta.relative_to(project).parts[1] in {"maps", "backgrounds", "ui"}:
             if payload[56:] != meta.with_suffix("").read_bytes():
                 raise SystemExit(f"WebP payload was re-encoded: {meta.name}")
             webps += 1

@@ -4,59 +4,64 @@ signal closed
 signal service_committed(result: Dictionary)
 
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
-const UILayout = preload("res://scripts/core/ui_layout.gd")
+const DialogueCard = preload("res://scripts/exploration/dialogue_card.gd")
+const Portraits = preload("res://scripts/exploration/dialogue_portraits.gd")
 
 var _npc: Dictionary
 var _feedback: Label
-var _intro: Label
 var _choices: Array[Button] = []
 var _back: Button
 var _finished := false
+var dialogue: DialogueCard
 
 
 func show_npc(npc: Dictionary) -> void:
 	_npc = npc
-	var design := UILayout.design_size(self)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
-	var minimum := Vector2(minf(630.0, design.x - 30.0), minf(520.0, design.y - 35.0))
-	var stack := UIStyle.add_centered_panel(self, minimum, 8)
-	stack.add_child(UIStyle.make_heading(str(npc.get("label", "小精灵")), 28, UIStyle.TEXT))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	UIStyle.apply_scroll_theme(scroll)
-	UIStyle.enable_touch_scroll(scroll)
-	stack.add_child(scroll)
-	var body := VBoxContainer.new()
-	body.size_flags_horizontal = SIZE_EXPAND_FILL
-	scroll.add_child(body)
-	_intro = UIStyle.make_body_label(_intro_text(npc), 18, UIStyle.TEXT)
-	_intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_intro)
-	_feedback = UIStyle.make_body_label("", 16, UIStyle.SAGE)
+	dialogue = DialogueCard.new()
+	dialogue.name = "Dialogue"
+	dialogue.inlay = true
+	add_child(dialogue)
+	_feedback = UIStyle.make_body_label("", 16, UIStyle.SAGE_SOFT)
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_feedback)
+	_feedback.hide()
+	dialogue.content.add_child(_feedback)
+	var actions := HFlowContainer.new()
+	actions.alignment = FlowContainer.ALIGNMENT_END
+	actions.size_flags_horizontal = SIZE_EXPAND_FILL
+	actions.add_theme_constant_override("h_separation", 8)
+	actions.add_theme_constant_override("v_separation", 4)
+	dialogue.footer.add_child(actions)
 	var options: Array = MissionDirector.service_options(str(npc["id"]))
-	var first_button: Button
 	for i in range(options.size()):
 		var button := _button(str(options[i].get("label", "确认")))
 		_choices.append(button)
-		body.add_child(button)
+		UIStyle.apply_button_icon(button, "selection-diamond", 13)
+		actions.add_child(button)
 		button.pressed.connect(_select.bind(i))
-		if first_button == null:
-			first_button = button
-	_back = _button("返回")
+	_back = _button("返回", true)
+	UIStyle.apply_button_icon(_back, "back", 16)
 	_back.pressed.connect(_close)
-	stack.add_child(_back)
-	if first_button != null:
-		first_button.grab_focus()
-	else:
-		_back.grab_focus()
+	actions.add_child(_back)
+	var entrance := _intro(npc)
+	var intro: String = entrance.text
+	var actor := Portraits.npc_actor(npc)
+	var speaker := str(npc.get("label", "小精灵"))
+	# Inspection hotspots with authored hero lines use the speaker, never a generic fairy.
+	if actor.is_empty():
+		var original: String = entrance.actor
+		if not original.is_empty():
+			actor = original
+			speaker = str(DataDB.characters[actor]["name"])
+			intro = intro.replace("(%s：)" % speaker, "")
+	dialogue.present(speaker, intro, actor)
+	(_back if _choices.is_empty() else _choices[0]).grab_focus()
 
 
-func _intro_text(npc: Dictionary) -> String:
-	var initial: Array[String] = []
+func _intro(npc: Dictionary) -> Dictionary:
+	var lines: Array[String] = []
+	var actor := ""
 	for cmd in npc.get("commands", []):
 		if not _intro_guards_match(cmd.get("guards", [])):
 			continue
@@ -67,11 +72,14 @@ func _intro_text(npc: Dictionary) -> String:
 			continue
 		var args: Array = cmd.get("args", [])
 		if args.size() >= 3 and not str(args[2]).is_valid_int():
-			initial.append(str(args[2]))
-	if initial.is_empty() and str(npc.get("service", "")) == "dialogue":
+			if lines.is_empty():
+				actor = MissionDirector.HEROES.get(int(args[1]), "")
+			lines.append(str(args[2]))
+	if lines.is_empty() and str(npc.get("service", "")) == "dialogue":
 		for line in npc.get("lines", []):
-			initial.append(str(line))
-	return "\n".join(initial) if not initial.is_empty() else "请选择。"
+			lines.append(str(line))
+	return {"text": "\n".join(lines) if not lines.is_empty() else "请选择。", "actor": actor}
+
 
 
 func _intro_guards_match(raw_guards: Array) -> bool:
@@ -92,10 +100,11 @@ func _intro_guards_match(raw_guards: Array) -> bool:
 	return true
 
 
-func _button(label: String) -> Button:
+func _button(label: String, secondary: bool = false) -> Button:
 	var button := Button.new()
 	button.text = label
-	button.custom_minimum_size = Vector2(0, 44)
+	button.custom_minimum_size = Vector2(114, 44)
+	UIStyle.indigo_action(button, secondary)
 	button.add_theme_font_size_override("font_size", 18)
 	return button
 
@@ -109,12 +118,15 @@ func _select(index: int) -> void:
 		_close()
 		return
 	var message := str(result.get("message", ""))
-	message = message.trim_prefix(_intro.text + "\n")
+	message = message.trim_prefix(dialogue.body.text + "\n")
+	_feedback.show()
 	_feedback.text = message if not message.is_empty() else ("已完成。" if bool(result.get("ok", false)) else "条件不符。")
 	_feedback.add_theme_color_override("font_color", UIStyle.SAGE if bool(result.get("ok", false)) else UIStyle.BLOOD_SOFT)
 	if bool(result.get("ok", false)):
 		if not DataDB.npc_active(GameState.current_room, _npc) or MissionDirector.service_options(npc_id).is_empty():
 			_finished = true
+			dialogue.body.hide()
+			_feedback.text = _feedback.text.replace("\n", "    ")
 			for choice in _choices:
 				choice.disabled = true
 				choice.hide()

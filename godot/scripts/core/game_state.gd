@@ -383,7 +383,7 @@ func enter_room(
 	current_room = room_id
 	player_tile = tile
 	visited[room_id] = true
-	var room: Dictionary = DataDB.room(room_id)
+	var room: Dictionary = DataDB.rooms_walk.get(room_id, {})
 	if room.get("prayer", false):
 		last_sanctuary = room_id
 	if allow_chapter_advance:
@@ -395,7 +395,7 @@ func enter_room(
 
 
 func room_chapter(room_id: String) -> int:
-	var room: Dictionary = DataDB.room(room_id)
+	var room: Dictionary = DataDB.rooms_walk.get(room_id, {})
 	return maxi(1, int(room.get("chapter", 1)))
 
 

@@ -31,6 +31,11 @@ func _ready() -> void:
 		if _main.battle_scene != null:
 			var encounter: String = _main.pending_scripted_battle.encounter
 			battles.append(encounter)
+			var expected := "res://assets/backgrounds/battle-101.webp" if encounter == "prologue-hall-mobs" else "res://assets/maps/fullroom/orig-66.tres"
+			var stage: Texture2D = _main.battle_scene._backdrop.stage_texture
+			_check(stage != null and stage.resource_path == expected, "wrong prologue backdrop: " + encounter)
+			if not _capture.is_empty():
+				await _shot("battle-" + encounter)
 			_main._on_battle_finished({"victory": not _main.pending_scripted_battle.scripted_defeat})
 		elif _main.overlay_kind != "cutscene":
 			break
@@ -87,14 +92,17 @@ func _check_dialogue(line: Dictionary) -> void:
 	var label: RichTextLabel = _main.active_overlay.find_child("Body", true, false)
 	_check(label.is_visible_in_tree() and label.text == line.text, "missing dialogue: " + line.text)
 	if not line.portrait.is_empty():
-		var portrait: TextureRect = _main._cutscene_portrait
+		var portrait: TextureRect = _main._story_dialogue.portrait
 		_check(portrait.is_visible_in_tree() and portrait.texture != null and line.portrait in portrait.texture.resource_path, "missing portrait: " + line.speaker)
 	if line.speaker == "魔王德古拉":
+		var bust: Texture2D = _main._story_dialogue.portrait.texture
+		_check(bust != null and bust.resource_path == "res://assets/characters/boss-dracula/portrait.png",
+			"Dracula dialogue must use the dedicated bust, not the full battle sprite")
 		_dracula.append(line.text)
 	if line.get("duet", false):
 		_duet_count += 1
-		var partner: TextureRect = _main._cutscene_partner
-		_check(partner.is_visible_in_tree() and partner.texture != _main._cutscene_portrait.texture, "both portraits visible")
+		var partner: TextureRect = _main._story_dialogue.partner
+		_check(partner.is_visible_in_tree() and partner.texture != _main._story_dialogue.portrait.texture, "both portraits visible")
 	if not _capture.is_empty():
 		await _shot(line.portrait + ("-duet" if line.get("duet", false) else ""))
 

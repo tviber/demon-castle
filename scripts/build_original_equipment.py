@@ -6,8 +6,9 @@ import argparse
 import json
 from pathlib import Path
 
+from scene_snapshot import read_snapshot
+
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "reference/scene-events.json"
 OUTPUT = ROOT / "godot/data/game_data.json"
 
 CLASSES = {
@@ -26,7 +27,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    source = json.loads(SOURCE.read_text(encoding="utf-8"))["tables"]
+    source = read_snapshot()["tables"]
     old = OUTPUT.read_text(encoding="utf-8")
     data = json.loads(old)
     originals = {}

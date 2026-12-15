@@ -6672,7 +6672,6 @@
     "gate-patrol": {
       "id": "gate-patrol",
       "name": "恶犬与小妖",
-      "subtitle": "短尾恶犬与狩猎小妖挡住了去路。",
       "enemies": [
         "orig-short-hound",
         "orig-hunting-imp"
@@ -6682,7 +6681,6 @@
     "gate-gargoyle": {
       "id": "gate-gargoyle",
       "name": "铁血卫士",
-      "subtitle": "铁血卫士进入战斗。",
       "enemies": [
         "gargoyle"
       ],
@@ -6691,7 +6689,6 @@
     "catacomb-bones": {
       "id": "catacomb-bones",
       "name": "骷髅兵",
-      "subtitle": "骷髅兵进入战斗。",
       "enemies": [
         "bone-knight",
         "bone-knight"
@@ -6701,7 +6698,6 @@
     "catacomb-wraith": {
       "id": "catacomb-wraith",
       "name": "无头幽灵",
-      "subtitle": "无头幽灵进入战斗。",
       "enemies": [
         "wraith"
       ],
@@ -6710,7 +6706,6 @@
     "catacomb-depths": {
       "id": "catacomb-depths",
       "name": "墓穴敌人",
-      "subtitle": "无头幽灵与骷髅兵进入战斗。",
       "enemies": [
         "wraith",
         "bone-knight"
@@ -6720,7 +6715,6 @@
     "clock-ember": {
       "id": "clock-ember",
       "name": "炎灵",
-      "subtitle": "炎灵进入战斗。",
       "enemies": [
         "ember-gargoyle"
       ],
@@ -6729,7 +6723,6 @@
     "clock-guard": {
       "id": "clock-guard",
       "name": "火焰刺客",
-      "subtitle": "火焰刺客进入战斗。",
       "enemies": [
         "mirror-knight"
       ],
@@ -6738,7 +6731,6 @@
     "clock-mixed": {
       "id": "clock-mixed",
       "name": "钟楼敌人",
-      "subtitle": "炎灵与火焰刺客进入战斗。",
       "enemies": [
         "ember-gargoyle",
         "mirror-knight"
@@ -6748,7 +6740,6 @@
     "gallery-mirrors": {
       "id": "gallery-mirrors",
       "name": "画廊敌人",
-      "subtitle": "火焰刺客与无头幽灵进入战斗。",
       "enemies": [
         "mirror-knight",
         "wraith"
@@ -6758,7 +6749,6 @@
     "gallery-wraiths": {
       "id": "gallery-wraiths",
       "name": "无头幽灵",
-      "subtitle": "两只无头幽灵进入战斗。",
       "enemies": [
         "wraith",
         "wraith"
@@ -6768,7 +6758,6 @@
     "library-void": {
       "id": "library-void",
       "name": "书库敌人",
-      "subtitle": "长袍巫师与火焰刺客进入战斗。",
       "enemies": [
         "abyss-wraith",
         "mirror-knight"
@@ -6778,7 +6767,6 @@
     "library-abyss": {
       "id": "library-abyss",
       "name": "长袍巫师",
-      "subtitle": "两只长袍巫师进入战斗。",
       "enemies": [
         "abyss-wraith",
         "abyss-wraith"
@@ -6788,7 +6776,6 @@
     "throne-guards": {
       "id": "throne-guards",
       "name": "王座守卫",
-      "subtitle": "火焰刺客与炎灵进入战斗。",
       "enemies": [
         "mirror-knight",
         "ember-gargoyle"
@@ -6798,7 +6785,6 @@
     "throne-void": {
       "id": "throne-void",
       "name": "长袍巫师",
-      "subtitle": "两只长袍巫师进入战斗。",
       "enemies": [
         "abyss-wraith",
         "abyss-wraith"
@@ -6808,7 +6794,6 @@
     "boss-bone-sentinel": {
       "id": "boss-bone-sentinel",
       "name": "幽灵使徒",
-      "subtitle": "与幽灵使徒交战。",
       "enemies": [
         "boss-bone-sentinel"
       ],
@@ -6818,7 +6803,6 @@
     "boss-ice-apostle": {
       "id": "boss-ice-apostle",
       "name": "冰魔使徒",
-      "subtitle": "与冰魔使徒交战。",
       "enemies": [
         "boss-ice-apostle"
       ],
@@ -6828,7 +6812,6 @@
     "boss-fire-apostle": {
       "id": "boss-fire-apostle",
       "name": "炎魔使徒",
-      "subtitle": "与炎魔使徒交战。",
       "enemies": [
         "boss-fire-apostle"
       ],
@@ -6838,7 +6821,6 @@
     "boss-william": {
       "id": "boss-william",
       "name": "幽灵使徒与威廉",
-      "subtitle": "与被控制的威廉交战。",
       "enemies": [
         "boss-bone-sentinel",
         "boss-william"
@@ -6849,7 +6831,6 @@
     "boss-dracula": {
       "id": "boss-dracula",
       "name": "魔王德古拉",
-      "subtitle": "与魔王德古拉交战。",
       "enemies": [
         "boss-dracula"
       ],
@@ -6859,7 +6840,6 @@
     "graveyard-patrol": {
       "id": "graveyard-patrol",
       "name": "骷髅兵",
-      "subtitle": "骷髅兵进入战斗。",
       "enemies": [
         "bone-knight",
         "bone-knight"
@@ -6868,7 +6848,6 @@
     "castle-watch": {
       "id": "castle-watch",
       "name": "城堡守卫",
-      "subtitle": "骷髅兵与铁血卫士进入战斗。",
       "enemies": [
         "bone-knight",
         "gargoyle"
@@ -6877,7 +6856,6 @@
     "castle-mirrors": {
       "id": "castle-mirrors",
       "name": "画廊敌人",
-      "subtitle": "火焰刺客与无头幽灵进入战斗。",
       "enemies": [
         "mirror-knight",
         "wraith"
@@ -6886,7 +6864,6 @@
     "castle-ember": {
       "id": "castle-ember",
       "name": "钟楼敌人",
-      "subtitle": "炎灵与骷髅兵进入战斗。",
       "enemies": [
         "ember-gargoyle",
         "bone-knight"
@@ -6895,7 +6872,6 @@
     "sanctuary-echoes": {
       "id": "sanctuary-echoes",
       "name": "圣堂敌人",
-      "subtitle": "长袍巫师与火焰刺客进入战斗。",
       "enemies": [
         "abyss-wraith",
         "mirror-knight"
@@ -6904,7 +6880,6 @@
     "huts-memory": {
       "id": "huts-memory",
       "name": "小屋敌人",
-      "subtitle": "无头幽灵与长袍巫师进入战斗。",
       "enemies": [
         "wraith",
         "abyss-wraith"
@@ -6913,7 +6888,6 @@
     "maze-phantoms": {
       "id": "maze-phantoms",
       "name": "迷宫敌人",
-      "subtitle": "长袍巫师与火焰刺客进入战斗。",
       "enemies": [
         "abyss-wraith",
         "mirror-knight"
@@ -6922,7 +6896,6 @@
     "timegate-echoes": {
       "id": "timegate-echoes",
       "name": "时空回廊敌人",
-      "subtitle": "两只长袍巫师进入战斗。",
       "enemies": [
         "abyss-wraith",
         "abyss-wraith"
@@ -6931,7 +6904,6 @@
     "variants-trial": {
       "id": "variants-trial",
       "name": "试炼敌人",
-      "subtitle": "火焰刺客与炎灵进入战斗。",
       "enemies": [
         "mirror-knight",
         "ember-gargoyle"
@@ -6940,7 +6912,6 @@
     "catacomb-bats": {
       "id": "catacomb-bats",
       "name": "吸血蝙蝠群",
-      "subtitle": "吸血蝙蝠从黑暗中俯冲而下。",
       "enemies": [
         "blood-bat",
         "blood-bat"
@@ -6950,7 +6921,6 @@
     "catacomb-frost": {
       "id": "catacomb-frost",
       "name": "寒冰巫师队",
-      "subtitle": "刺骨的寒流在墓穴中凝聚。",
       "enemies": [
         "frost-mage",
         "blood-bat"
@@ -6960,7 +6930,6 @@
     "clocktower-flames": {
       "id": "clocktower-flames",
       "name": "烈焰骷髅队",
-      "subtitle": "焦黑的骸骨举起燃火长剑。",
       "enemies": [
         "flame-skeleton",
         "flame-skeleton"
@@ -6970,7 +6939,6 @@
     "gallery-blood-guard": {
       "id": "gallery-blood-guard",
       "name": "血甲近卫",
-      "subtitle": "赤红重甲骑士封住了画廊。",
       "enemies": [
         "blood-knight",
         "crimson-gargoyle"
@@ -6980,7 +6948,6 @@
     "library-construct": {
       "id": "library-construct",
       "name": "书库守卫魔像",
-      "subtitle": "炼金魔像在书架之间苏醒。",
       "enemies": [
         "alchemy-golem",
         "frost-mage"
@@ -6990,7 +6957,6 @@
     "maze-reapers": {
       "id": "maze-reapers",
       "name": "无尽回廊死神",
-      "subtitle": "暗影死神挥舞镰刀逼近。",
       "enemies": [
         "shadow-reaper",
         "blood-knight"
@@ -7000,7 +6966,6 @@
     "timegate-vanguard": {
       "id": "timegate-vanguard",
       "name": "时空守卫队",
-      "subtitle": "时之回廊的守卫阻挡在前。",
       "enemies": [
         "time-guardian",
         "shadow-reaper"
@@ -7010,7 +6975,6 @@
     "timegate-trial": {
       "id": "timegate-trial",
       "name": "双生时空守卫",
-      "subtitle": "两尊时空守卫同时拔剑。",
       "enemies": [
         "time-guardian",
         "time-guardian"
@@ -7020,7 +6984,6 @@
     "orig-entry-outer-a": {
       "id": "orig-entry-outer-a",
       "name": "前哨恶魔群",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7030,7 +6993,6 @@
     "orig-entry-outer-b": {
       "id": "orig-entry-outer-b",
       "name": "荒野魔群",
-      "subtitle": "狩猎小妖与食骨秃鹫袭来。",
       "enemies": [
         "orig-hunting-imp",
         "orig-bone-vulture"
@@ -7040,7 +7002,6 @@
     "orig-hall1-a": {
       "id": "orig-hall1-a",
       "name": "一楼徘徊魔物",
-      "subtitle": "短尾恶犬与幽灵面具现身。",
       "enemies": [
         "orig-short-hound",
         "orig-ghost-mask"
@@ -7050,7 +7011,6 @@
     "orig-hall1-b": {
       "id": "orig-hall1-b",
       "name": "前哨巡逻队",
-      "subtitle": "前哨恶魔与狩猎小妖冲了过来。",
       "enemies": [
         "orig-outpost-demon",
         "orig-hunting-imp"
@@ -7060,7 +7020,6 @@
     "orig-hall1-bone-a": {
       "id": "orig-hall1-bone-a",
       "name": "骸骨巡哨",
-      "subtitle": "骷髅兵与前哨恶魔拔剑迎敌。",
       "enemies": [
         "bone-knight",
         "orig-outpost-demon"
@@ -7070,7 +7029,6 @@
     "orig-hall1-bone-b": {
       "id": "orig-hall1-bone-b",
       "name": "恶犬与小妖",
-      "subtitle": "短尾恶犬与狩猎小妖扑了过来。",
       "enemies": [
         "orig-short-hound",
         "orig-hunting-imp"
@@ -7080,7 +7038,6 @@
     "orig-hall2-a": {
       "id": "orig-hall2-a",
       "name": "魔偶与银甲蝎",
-      "subtitle": "提线木偶与银甲蝎子拦住走廊。",
       "enemies": [
         "orig-marionette",
         "orig-silver-scorpion"
@@ -7090,7 +7047,6 @@
     "orig-hall2-b": {
       "id": "orig-hall2-b",
       "name": "女仆与魔剑",
-      "subtitle": "恶魔女仆与圣堂魔剑现身。",
       "enemies": [
         "orig-demon-maid",
         "orig-sanctum-blade"
@@ -7100,7 +7056,6 @@
     "orig-water-a": {
       "id": "orig-water-a",
       "name": "水牢魔物",
-      "subtitle": "水豆与地牢水仙从积水中涌出。",
       "enemies": [
         "orig-water-bean",
         "orig-prison-nymph"
@@ -7110,7 +7065,6 @@
     "orig-water-b": {
       "id": "orig-water-b",
       "name": "深寒妖影",
-      "subtitle": "半蛇妖与冰灵散发着刺骨寒气。",
       "enemies": [
         "orig-half-naga",
         "orig-ice-spirit"
@@ -7120,7 +7074,6 @@
     "orig-tower-a": {
       "id": "orig-tower-a",
       "name": "塔楼烈焰阵",
-      "subtitle": "炎灵与牛头战士挡在楼梯口。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7130,7 +7083,6 @@
     "orig-tower-b": {
       "id": "orig-tower-b",
       "name": "暗焰突袭",
-      "subtitle": "吸血蝙蝠与火焰刺客从阴影扑出。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7140,7 +7092,6 @@
     "orig-armor-a": {
       "id": "orig-armor-a",
       "name": "重铠守卫",
-      "subtitle": "重铠武士与格斗之兽联手逼近。",
       "enemies": [
         "orig-heavy-samurai",
         "orig-brawler-beast"
@@ -7150,7 +7101,6 @@
     "orig-armor-b": {
       "id": "orig-armor-b",
       "name": "盗贼与巫师",
-      "subtitle": "寻宝盗贼与长袍巫师拦住去路。",
       "enemies": [
         "orig-treasure-thief",
         "abyss-wraith"
@@ -7160,7 +7110,6 @@
     "orig-tomb-a": {
       "id": "orig-tomb-a",
       "name": "墓穴亡灵",
-      "subtitle": "跳舞的石棺与骷髅弓箭手苏醒。",
       "enemies": [
         "orig-dancing-coffin",
         "orig-bone-archer"
@@ -7170,7 +7119,6 @@
     "orig-tomb-b": {
       "id": "orig-tomb-b",
       "name": "冥界幽魂",
-      "subtitle": "无头幽灵与冥界引路者悄然浮现。",
       "enemies": [
         "wraith",
         "orig-nether-guide"
@@ -7180,7 +7128,6 @@
     "orig-maze-a": {
       "id": "orig-maze-a",
       "name": "魔宫守卫",
-      "subtitle": "火蛇梅杜莎与巨人战士踏步逼近。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -7190,7 +7137,6 @@
     "orig-maze-b": {
       "id": "orig-maze-b",
       "name": "暗月魔阵",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -7200,7 +7146,6 @@
     "orig-sky-a": {
       "id": "orig-sky-a",
       "name": "雷鹰与卫士",
-      "subtitle": "雷鹰与铁血卫士封锁了通道。",
       "enemies": [
         "orig-thunder-hawk",
         "gargoyle"
@@ -7210,7 +7155,6 @@
     "orig-sky-b": {
       "id": "orig-sky-b",
       "name": "魔境奇袭",
-      "subtitle": "高傲的猫女与恶魔小精灵跃出。",
       "enemies": [
         "orig-proud-catgirl",
         "orig-demon-pixie"
@@ -7220,7 +7164,6 @@
     "orig-abyss-a": {
       "id": "orig-abyss-a",
       "name": "深渊霸主",
-      "subtitle": "兽王斯哥拉与暗夜天使兽咆哮而至。",
       "enemies": [
         "orig-beast-king",
         "orig-night-angel"
@@ -7230,7 +7173,6 @@
     "orig-abyss-b": {
       "id": "orig-abyss-b",
       "name": "暗夜魔女",
-      "subtitle": "魔法女巫与暗夜天使兽吟唱禁忌咒文。",
       "enemies": [
         "orig-magic-witch",
         "orig-night-angel"
@@ -7240,7 +7182,6 @@
     "prologue-dracula-twin": {
       "id": "prologue-dracula-twin",
       "name": "双生魔王德古拉",
-      "subtitle": "德古拉施展分身术，两名魔王同时释放毁灭魔力！",
       "enemies": [
         "prologue-dracula-a",
         "prologue-dracula-b"
@@ -7251,7 +7192,6 @@
     "orig-map-4-a": {
       "id": "orig-map-4-a",
       "name": "后庭墓地魔物",
-      "subtitle": "重铠武士与格斗之兽挡住了去路。",
       "enemies": [
         "orig-heavy-samurai",
         "orig-brawler-beast"
@@ -7261,7 +7201,6 @@
     "orig-map-4-b": {
       "id": "orig-map-4-b",
       "name": "后庭墓地魔物",
-      "subtitle": "寻宝盗贼与长袍巫师现身了。",
       "enemies": [
         "orig-treasure-thief",
         "abyss-wraith"
@@ -7271,7 +7210,6 @@
     "orig-map-5-a": {
       "id": "orig-map-5-a",
       "name": "塔楼长廊魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7281,7 +7219,6 @@
     "orig-map-5-b": {
       "id": "orig-map-5-b",
       "name": "塔楼长廊魔物",
-      "subtitle": "狩猎小妖与食骨秃鹫现身了。",
       "enemies": [
         "orig-hunting-imp",
         "orig-bone-vulture"
@@ -7291,7 +7228,6 @@
     "orig-map-6-a": {
       "id": "orig-map-6-a",
       "name": "塔楼过道魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7301,7 +7237,6 @@
     "orig-map-6-b": {
       "id": "orig-map-6-b",
       "name": "塔楼过道魔物",
-      "subtitle": "狩猎小妖与食骨秃鹫现身了。",
       "enemies": [
         "orig-hunting-imp",
         "orig-bone-vulture"
@@ -7311,7 +7246,6 @@
     "orig-map-7-a": {
       "id": "orig-map-7-a",
       "name": "一层前厅魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7321,7 +7255,6 @@
     "orig-map-7-b": {
       "id": "orig-map-7-b",
       "name": "一层前厅魔物",
-      "subtitle": "幽灵面具与狩猎小妖现身了。",
       "enemies": [
         "orig-ghost-mask",
         "orig-hunting-imp"
@@ -7331,7 +7264,6 @@
     "orig-map-8-a": {
       "id": "orig-map-8-a",
       "name": "左厅过道魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7341,7 +7273,6 @@
     "orig-map-8-b": {
       "id": "orig-map-8-b",
       "name": "左厅过道魔物",
-      "subtitle": "幽灵面具与狩猎小妖现身了。",
       "enemies": [
         "orig-ghost-mask",
         "orig-hunting-imp"
@@ -7351,7 +7282,6 @@
     "orig-map-9-a": {
       "id": "orig-map-9-a",
       "name": "右厅过道魔物",
-      "subtitle": "提线木偶与银甲蝎子挡住了去路。",
       "enemies": [
         "orig-marionette",
         "orig-silver-scorpion"
@@ -7361,7 +7291,6 @@
     "orig-map-9-b": {
       "id": "orig-map-9-b",
       "name": "右厅过道魔物",
-      "subtitle": "恶魔女仆与圣堂魔剑现身了。",
       "enemies": [
         "orig-demon-maid",
         "orig-sanctum-blade"
@@ -7371,7 +7300,6 @@
     "orig-map-10-a": {
       "id": "orig-map-10-a",
       "name": "中庭长廊左魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7381,7 +7309,6 @@
     "orig-map-10-b": {
       "id": "orig-map-10-b",
       "name": "中庭长廊左魔物",
-      "subtitle": "狩猎小妖与骷髅兵现身了。",
       "enemies": [
         "orig-hunting-imp",
         "bone-knight"
@@ -7391,7 +7318,6 @@
     "orig-map-11-a": {
       "id": "orig-map-11-a",
       "name": "中庭长廊右魔物",
-      "subtitle": "提线木偶与银甲蝎子挡住了去路。",
       "enemies": [
         "orig-marionette",
         "orig-silver-scorpion"
@@ -7401,7 +7327,6 @@
     "orig-map-11-b": {
       "id": "orig-map-11-b",
       "name": "中庭长廊右魔物",
-      "subtitle": "恶魔女仆与圣堂魔剑现身了。",
       "enemies": [
         "orig-demon-maid",
         "orig-sanctum-blade"
@@ -7411,7 +7336,6 @@
     "orig-map-12-a": {
       "id": "orig-map-12-a",
       "name": "地下室入口魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7421,7 +7345,6 @@
     "orig-map-12-b": {
       "id": "orig-map-12-b",
       "name": "地下室入口魔物",
-      "subtitle": "狩猎小妖与骷髅兵现身了。",
       "enemies": [
         "orig-hunting-imp",
         "bone-knight"
@@ -7431,7 +7354,6 @@
     "orig-map-16-a": {
       "id": "orig-map-16-a",
       "name": "议会室过道魔物",
-      "subtitle": "提线木偶与银甲蝎子挡住了去路。",
       "enemies": [
         "orig-marionette",
         "orig-silver-scorpion"
@@ -7441,7 +7363,6 @@
     "orig-map-16-b": {
       "id": "orig-map-16-b",
       "name": "议会室过道魔物",
-      "subtitle": "恶魔女仆与圣堂魔剑现身了。",
       "enemies": [
         "orig-demon-maid",
         "orig-sanctum-blade"
@@ -7451,7 +7372,6 @@
     "orig-map-20-a": {
       "id": "orig-map-20-a",
       "name": "偏厅过道魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7461,7 +7381,6 @@
     "orig-map-20-b": {
       "id": "orig-map-20-b",
       "name": "偏厅过道魔物",
-      "subtitle": "幽灵面具与狩猎小妖现身了。",
       "enemies": [
         "orig-ghost-mask",
         "orig-hunting-imp"
@@ -7471,7 +7390,6 @@
     "orig-map-21-a": {
       "id": "orig-map-21-a",
       "name": "偏厅过道魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7481,7 +7399,6 @@
     "orig-map-21-b": {
       "id": "orig-map-21-b",
       "name": "偏厅过道魔物",
-      "subtitle": "幽灵面具与狩猎小妖现身了。",
       "enemies": [
         "orig-ghost-mask",
         "orig-hunting-imp"
@@ -7491,7 +7408,6 @@
     "orig-map-24-a": {
       "id": "orig-map-24-a",
       "name": "二层前厅魔物",
-      "subtitle": "前哨恶魔与短尾恶犬挡住了去路。",
       "enemies": [
         "orig-outpost-demon",
         "orig-short-hound"
@@ -7501,7 +7417,6 @@
     "orig-map-24-b": {
       "id": "orig-map-24-b",
       "name": "二层前厅魔物",
-      "subtitle": "幽灵面具与狩猎小妖现身了。",
       "enemies": [
         "orig-ghost-mask",
         "orig-hunting-imp"
@@ -7511,7 +7426,6 @@
     "orig-map-27-a": {
       "id": "orig-map-27-a",
       "name": "地下室一层魔物",
-      "subtitle": "水豆与地牢水仙挡住了去路。",
       "enemies": [
         "orig-water-bean",
         "orig-prison-nymph"
@@ -7521,7 +7435,6 @@
     "orig-map-27-b": {
       "id": "orig-map-27-b",
       "name": "地下室一层魔物",
-      "subtitle": "半蛇妖与冰灵现身了。",
       "enemies": [
         "orig-half-naga",
         "orig-ice-spirit"
@@ -7531,7 +7444,6 @@
     "orig-map-28-a": {
       "id": "orig-map-28-a",
       "name": "地下室二层魔物",
-      "subtitle": "水豆与地牢水仙挡住了去路。",
       "enemies": [
         "orig-water-bean",
         "orig-prison-nymph"
@@ -7541,7 +7453,6 @@
     "orig-map-28-b": {
       "id": "orig-map-28-b",
       "name": "地下室二层魔物",
-      "subtitle": "半蛇妖与冰灵现身了。",
       "enemies": [
         "orig-half-naga",
         "orig-ice-spirit"
@@ -7551,7 +7462,6 @@
     "orig-map-29-a": {
       "id": "orig-map-29-a",
       "name": "地下室三层魔物",
-      "subtitle": "水豆与地牢水仙挡住了去路。",
       "enemies": [
         "orig-water-bean",
         "orig-prison-nymph"
@@ -7561,7 +7471,6 @@
     "orig-map-29-b": {
       "id": "orig-map-29-b",
       "name": "地下室三层魔物",
-      "subtitle": "半蛇妖与冰灵现身了。",
       "enemies": [
         "orig-half-naga",
         "orig-ice-spirit"
@@ -7571,7 +7480,6 @@
     "orig-map-30-a": {
       "id": "orig-map-30-a",
       "name": "地下室三层魔物",
-      "subtitle": "水豆与地牢水仙挡住了去路。",
       "enemies": [
         "orig-water-bean",
         "orig-prison-nymph"
@@ -7581,7 +7489,6 @@
     "orig-map-30-b": {
       "id": "orig-map-30-b",
       "name": "地下室三层魔物",
-      "subtitle": "半蛇妖与冰灵现身了。",
       "enemies": [
         "orig-half-naga",
         "orig-ice-spirit"
@@ -7591,7 +7498,6 @@
     "orig-map-31-a": {
       "id": "orig-map-31-a",
       "name": "地下室水牢魔物",
-      "subtitle": "水豆与地牢水仙挡住了去路。",
       "enemies": [
         "orig-water-bean",
         "orig-prison-nymph"
@@ -7601,7 +7507,6 @@
     "orig-map-31-b": {
       "id": "orig-map-31-b",
       "name": "地下室水牢魔物",
-      "subtitle": "半蛇妖与冰灵现身了。",
       "enemies": [
         "orig-half-naga",
         "orig-ice-spirit"
@@ -7611,7 +7516,6 @@
     "orig-map-32-a": {
       "id": "orig-map-32-a",
       "name": "塔楼底层魔物",
-      "subtitle": "炎灵与牛头战士挡住了去路。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7621,7 +7525,6 @@
     "orig-map-32-b": {
       "id": "orig-map-32-b",
       "name": "塔楼底层魔物",
-      "subtitle": "吸血蝙蝠与火焰刺客现身了。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7631,7 +7534,6 @@
     "orig-map-33-a": {
       "id": "orig-map-33-a",
       "name": "塔楼二层魔物",
-      "subtitle": "炎灵与牛头战士挡住了去路。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7641,7 +7543,6 @@
     "orig-map-33-b": {
       "id": "orig-map-33-b",
       "name": "塔楼二层魔物",
-      "subtitle": "吸血蝙蝠与火焰刺客现身了。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7651,7 +7552,6 @@
     "orig-map-34-a": {
       "id": "orig-map-34-a",
       "name": "塔楼三层魔物",
-      "subtitle": "炎灵与牛头战士挡住了去路。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7661,7 +7561,6 @@
     "orig-map-34-b": {
       "id": "orig-map-34-b",
       "name": "塔楼三层魔物",
-      "subtitle": "吸血蝙蝠与火焰刺客现身了。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7671,7 +7570,6 @@
     "orig-map-35-a": {
       "id": "orig-map-35-a",
       "name": "塔楼三层魔物",
-      "subtitle": "炎灵与牛头战士挡住了去路。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7681,7 +7579,6 @@
     "orig-map-35-b": {
       "id": "orig-map-35-b",
       "name": "塔楼三层魔物",
-      "subtitle": "吸血蝙蝠与火焰刺客现身了。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7691,7 +7588,6 @@
     "orig-map-36-a": {
       "id": "orig-map-36-a",
       "name": "塔楼四层魔物",
-      "subtitle": "炎灵与牛头战士挡住了去路。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7701,7 +7597,6 @@
     "orig-map-36-b": {
       "id": "orig-map-36-b",
       "name": "塔楼四层魔物",
-      "subtitle": "吸血蝙蝠与火焰刺客现身了。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7711,7 +7606,6 @@
     "orig-map-37-a": {
       "id": "orig-map-37-a",
       "name": "塔楼四层魔物",
-      "subtitle": "炎灵与牛头战士挡住了去路。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7721,7 +7615,6 @@
     "orig-map-37-b": {
       "id": "orig-map-37-b",
       "name": "塔楼四层魔物",
-      "subtitle": "吸血蝙蝠与火焰刺客现身了。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7731,7 +7624,6 @@
     "orig-map-38-a": {
       "id": "orig-map-38-a",
       "name": "塔楼五层魔物",
-      "subtitle": "炎灵与牛头战士挡住了去路。",
       "enemies": [
         "ember-gargoyle",
         "orig-minotaur"
@@ -7741,7 +7633,6 @@
     "orig-map-38-b": {
       "id": "orig-map-38-b",
       "name": "塔楼五层魔物",
-      "subtitle": "吸血蝙蝠与火焰刺客现身了。",
       "enemies": [
         "blood-bat",
         "mirror-knight"
@@ -7751,7 +7642,6 @@
     "orig-map-40-a": {
       "id": "orig-map-40-a",
       "name": "教堂魔物",
-      "subtitle": "提线木偶与银甲蝎子挡住了去路。",
       "enemies": [
         "orig-marionette",
         "orig-silver-scorpion"
@@ -7761,7 +7651,6 @@
     "orig-map-40-b": {
       "id": "orig-map-40-b",
       "name": "教堂魔物",
-      "subtitle": "恶魔女仆与圣堂魔剑现身了。",
       "enemies": [
         "orig-demon-maid",
         "orig-sanctum-blade"
@@ -7771,7 +7660,6 @@
     "orig-map-41-a": {
       "id": "orig-map-41-a",
       "name": "休息室魔物",
-      "subtitle": "提线木偶与银甲蝎子挡住了去路。",
       "enemies": [
         "orig-marionette",
         "orig-silver-scorpion"
@@ -7781,7 +7669,6 @@
     "orig-map-41-b": {
       "id": "orig-map-41-b",
       "name": "休息室魔物",
-      "subtitle": "恶魔女仆与圣堂魔剑现身了。",
       "enemies": [
         "orig-demon-maid",
         "orig-sanctum-blade"
@@ -7791,7 +7678,6 @@
     "orig-map-42-a": {
       "id": "orig-map-42-a",
       "name": "使用(烛台火种魔物",
-      "subtitle": "重铠武士与格斗之兽挡住了去路。",
       "enemies": [
         "orig-heavy-samurai",
         "orig-brawler-beast"
@@ -7801,7 +7687,6 @@
     "orig-map-42-b": {
       "id": "orig-map-42-b",
       "name": "使用(烛台火种魔物",
-      "subtitle": "寻宝盗贼与长袍巫师现身了。",
       "enemies": [
         "orig-treasure-thief",
         "abyss-wraith"
@@ -7811,7 +7696,6 @@
     "orig-map-43-a": {
       "id": "orig-map-43-a",
       "name": "后庭过道魔物",
-      "subtitle": "重铠武士与格斗之兽挡住了去路。",
       "enemies": [
         "orig-heavy-samurai",
         "orig-brawler-beast"
@@ -7821,7 +7705,6 @@
     "orig-map-43-b": {
       "id": "orig-map-43-b",
       "name": "后庭过道魔物",
-      "subtitle": "寻宝盗贼与长袍巫师现身了。",
       "enemies": [
         "orig-treasure-thief",
         "abyss-wraith"
@@ -7831,7 +7714,6 @@
     "orig-map-44-a": {
       "id": "orig-map-44-a",
       "name": "墓地回廊魔物",
-      "subtitle": "重铠武士与格斗之兽挡住了去路。",
       "enemies": [
         "orig-heavy-samurai",
         "orig-brawler-beast"
@@ -7841,7 +7723,6 @@
     "orig-map-44-b": {
       "id": "orig-map-44-b",
       "name": "墓地回廊魔物",
-      "subtitle": "格斗之兽与寻宝盗贼现身了。",
       "enemies": [
         "orig-brawler-beast",
         "orig-treasure-thief"
@@ -7851,7 +7732,6 @@
     "orig-map-52-a": {
       "id": "orig-map-52-a",
       "name": "地下墓穴一层魔物",
-      "subtitle": "跳舞的石棺与骷髅弓箭手挡住了去路。",
       "enemies": [
         "orig-dancing-coffin",
         "orig-bone-archer"
@@ -7861,7 +7741,6 @@
     "orig-map-52-b": {
       "id": "orig-map-52-b",
       "name": "地下墓穴一层魔物",
-      "subtitle": "无头幽灵与冥界引路者现身了。",
       "enemies": [
         "wraith",
         "orig-nether-guide"
@@ -7871,7 +7750,6 @@
     "orig-map-53-a": {
       "id": "orig-map-53-a",
       "name": "地下墓穴二层魔物",
-      "subtitle": "跳舞的石棺与骷髅弓箭手挡住了去路。",
       "enemies": [
         "orig-dancing-coffin",
         "orig-bone-archer"
@@ -7881,7 +7759,6 @@
     "orig-map-53-b": {
       "id": "orig-map-53-b",
       "name": "地下墓穴二层魔物",
-      "subtitle": "无头幽灵与冥界引路者现身了。",
       "enemies": [
         "wraith",
         "orig-nether-guide"
@@ -7891,7 +7768,6 @@
     "orig-map-54-a": {
       "id": "orig-map-54-a",
       "name": "地下墓穴三层魔物",
-      "subtitle": "跳舞的石棺与骷髅弓箭手挡住了去路。",
       "enemies": [
         "orig-dancing-coffin",
         "orig-bone-archer"
@@ -7901,7 +7777,6 @@
     "orig-map-54-b": {
       "id": "orig-map-54-b",
       "name": "地下墓穴三层魔物",
-      "subtitle": "无头幽灵与冥界引路者现身了。",
       "enemies": [
         "wraith",
         "orig-nether-guide"
@@ -7911,7 +7786,6 @@
     "orig-map-55-a": {
       "id": "orig-map-55-a",
       "name": "德古拉之墓魔物",
-      "subtitle": "跳舞的石棺与骷髅弓箭手挡住了去路。",
       "enemies": [
         "orig-dancing-coffin",
         "orig-bone-archer"
@@ -7921,7 +7795,6 @@
     "orig-map-55-b": {
       "id": "orig-map-55-b",
       "name": "德古拉之墓魔物",
-      "subtitle": "无头幽灵与冥界引路者现身了。",
       "enemies": [
         "wraith",
         "orig-nether-guide"
@@ -7931,7 +7804,6 @@
     "orig-map-60-a": {
       "id": "orig-map-60-a",
       "name": "最终迷宫魔物",
-      "subtitle": "火蛇梅杜莎与巨人战士挡住了去路。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -7941,7 +7813,6 @@
     "orig-map-60-b": {
       "id": "orig-map-60-b",
       "name": "最终迷宫魔物",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身了。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -7951,7 +7822,6 @@
     "orig-map-61-a": {
       "id": "orig-map-61-a",
       "name": "最终迷宫魔物",
-      "subtitle": "火蛇梅杜莎与巨人战士挡住了去路。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -7961,7 +7831,6 @@
     "orig-map-61-b": {
       "id": "orig-map-61-b",
       "name": "最终迷宫魔物",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身了。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -7971,7 +7840,6 @@
     "orig-map-62-a": {
       "id": "orig-map-62-a",
       "name": "最终迷宫魔物",
-      "subtitle": "火蛇梅杜莎与巨人战士挡住了去路。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -7981,7 +7849,6 @@
     "orig-map-62-b": {
       "id": "orig-map-62-b",
       "name": "最终迷宫魔物",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身了。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -7991,7 +7858,6 @@
     "orig-map-63-a": {
       "id": "orig-map-63-a",
       "name": "最终迷宫魔物",
-      "subtitle": "火蛇梅杜莎与巨人战士挡住了去路。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -8001,7 +7867,6 @@
     "orig-map-63-b": {
       "id": "orig-map-63-b",
       "name": "最终迷宫魔物",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身了。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -8011,7 +7876,6 @@
     "orig-map-64-a": {
       "id": "orig-map-64-a",
       "name": "最终迷宫魔物",
-      "subtitle": "火蛇梅杜莎与巨人战士挡住了去路。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -8021,7 +7885,6 @@
     "orig-map-64-b": {
       "id": "orig-map-64-b",
       "name": "最终迷宫魔物",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身了。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -8031,7 +7894,6 @@
     "orig-map-65-a": {
       "id": "orig-map-65-a",
       "name": "最终迷宫魔物",
-      "subtitle": "火蛇梅杜莎与巨人战士挡住了去路。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -8041,7 +7903,6 @@
     "orig-map-65-b": {
       "id": "orig-map-65-b",
       "name": "最终迷宫魔物",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身了。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -8051,7 +7912,6 @@
     "orig-map-66-a": {
       "id": "orig-map-66-a",
       "name": "德古拉大殿魔物",
-      "subtitle": "火蛇梅杜莎与巨人战士挡住了去路。",
       "enemies": [
         "orig-fire-medusa",
         "orig-giant-warrior"
@@ -8061,7 +7921,6 @@
     "orig-map-66-b": {
       "id": "orig-map-66-b",
       "name": "德古拉大殿魔物",
-      "subtitle": "死翼魔爪兽与月下唱魔者现身了。",
       "enemies": [
         "orig-deathwing-beast",
         "orig-moon-chanter"
@@ -8071,7 +7930,6 @@
     "orig-map-70-a": {
       "id": "orig-map-70-a",
       "name": "时空之门入口魔物",
-      "subtitle": "重铠武士与格斗之兽挡住了去路。",
       "enemies": [
         "orig-heavy-samurai",
         "orig-brawler-beast"
@@ -8081,7 +7939,6 @@
     "orig-map-70-b": {
       "id": "orig-map-70-b",
       "name": "时空之门入口魔物",
-      "subtitle": "寻宝盗贼与长袍巫师现身了。",
       "enemies": [
         "orig-treasure-thief",
         "abyss-wraith"
@@ -8091,7 +7948,6 @@
     "orig-map-71-a": {
       "id": "orig-map-71-a",
       "name": "时空之门通道内魔物",
-      "subtitle": "雷鹰与铁血卫士挡住了去路。",
       "enemies": [
         "orig-thunder-hawk",
         "gargoyle"
@@ -8101,7 +7957,6 @@
     "orig-map-71-b": {
       "id": "orig-map-71-b",
       "name": "时空之门通道内魔物",
-      "subtitle": "高傲的猫女与恶魔小精灵现身了。",
       "enemies": [
         "orig-proud-catgirl",
         "orig-demon-pixie"
@@ -8111,7 +7966,6 @@
     "orig-map-72-a": {
       "id": "orig-map-72-a",
       "name": "时空之门通道内魔物",
-      "subtitle": "雷鹰与铁血卫士挡住了去路。",
       "enemies": [
         "orig-thunder-hawk",
         "gargoyle"
@@ -8121,7 +7975,6 @@
     "orig-map-72-b": {
       "id": "orig-map-72-b",
       "name": "时空之门通道内魔物",
-      "subtitle": "高傲的猫女与恶魔小精灵现身了。",
       "enemies": [
         "orig-proud-catgirl",
         "orig-demon-pixie"
@@ -8131,7 +7984,6 @@
     "orig-map-73-a": {
       "id": "orig-map-73-a",
       "name": "时空之门通道内魔物",
-      "subtitle": "兽王斯哥拉与暗夜天使兽挡住了去路。",
       "enemies": [
         "orig-beast-king",
         "orig-night-angel"
@@ -8141,7 +7993,6 @@
     "orig-map-73-b": {
       "id": "orig-map-73-b",
       "name": "时空之门通道内魔物",
-      "subtitle": "暗夜天使兽与魔法女巫现身了。",
       "enemies": [
         "orig-night-angel",
         "orig-magic-witch"
@@ -8151,7 +8002,6 @@
     "orig-map-74-a": {
       "id": "orig-map-74-a",
       "name": "时空之门魔物",
-      "subtitle": "兽王斯哥拉与暗夜天使兽挡住了去路。",
       "enemies": [
         "orig-beast-king",
         "orig-night-angel"
@@ -8161,7 +8011,6 @@
     "orig-map-74-b": {
       "id": "orig-map-74-b",
       "name": "时空之门魔物",
-      "subtitle": "暗夜天使兽与魔法女巫现身了。",
       "enemies": [
         "orig-night-angel",
         "orig-magic-witch"
@@ -8171,7 +8020,6 @@
     "prologue-hall-mobs": {
       "id": "prologue-hall-mobs",
       "name": "一楼前厅魔物",
-      "subtitle": "魔法女巫与暗夜天使拦住了去路！",
       "enemies": [
         "prologue-witch",
         "prologue-night-angel",
@@ -8183,7 +8031,6 @@
     "prologue-dracula-solo": {
       "id": "prologue-dracula-solo",
       "name": "魔王德古拉",
-      "subtitle": "刚苏醒的魔王德古拉现身于王座之前！",
       "enemies": [
         "prologue-dracula-solo"
       ],
@@ -8237,7 +8084,6 @@
     "boss-dracula-twin": {
       "id": "boss-dracula-twin",
       "name": "魔王德古拉",
-      "subtitle": "德古拉分身术造出的假身与本体同时现身。",
       "enemies": [
         "dracula-fake",
         "boss-dracula"
@@ -8248,7 +8094,6 @@
     "boss-dracula-ultimate": {
       "id": "boss-dracula-ultimate",
       "name": "魔王德古拉",
-      "subtitle": "恢复全部力量的两个德古拉真身。",
       "enemies": [
         "dracula-ultimate-a",
         "dracula-ultimate-b"
@@ -8259,7 +8104,6 @@
     "event-dread-lord": {
       "id": "event-dread-lord",
       "name": "德拉雷德",
-      "subtitle": "德古拉的兄弟，守护着时空之门。",
       "enemies": [
         "orig-dread-lord"
       ],
@@ -8269,7 +8113,6 @@
     "event-demon-angel": {
       "id": "event-demon-angel",
       "name": "恶魔天使",
-      "subtitle": "守在最终迷宫入口的恶魔天使。",
       "enemies": [
         "orig-demon-angel"
       ],
@@ -8278,7 +8121,6 @@
     "event-time-gate-duke": {
       "id": "event-time-gate-duke",
       "name": "黑暗公爵",
-      "subtitle": "幻之门的第一名守卫。",
       "enemies": [
         "event-dark-duke"
       ],
@@ -8288,7 +8130,6 @@
     "event-time-gate-dragon": {
       "id": "event-time-gate-dragon",
       "name": "黑龙骑士",
-      "subtitle": "幻之门的第二名守卫。",
       "enemies": [
         "event-dark-dragon-knight"
       ],
@@ -8799,7 +8640,7 @@
         "lines": [
           {
             "speaker": "幽灵使徒",
-            "portrait": "enemy-bone-knight",
+            "portrait": "boss-bone-sentinel",
             "text": "来者止步。"
           },
           {
@@ -9182,7 +9023,7 @@
           {
             "speaker": "死神",
             "portrait": "boss-bone-sentinel",
-            "text": "地下墓穴最深处的石门后，摆着一口刻有德古拉名字的空棺。威廉站在棺前，黑刺从肩甲里生长出来，像一棵倒错的树。"
+            "text": "等你们很久了，箜、海伦。认得我吗，我是恶魔城中掌管死亡的死神。"
           },
           {
             "speaker": "死神",
@@ -12255,7 +12096,7 @@
         "lines": [
           {
             "speaker": "爱丽丝",
-            "portrait": "dracula",
+            "portrait": "orig-demon-maid",
             "text": "我是魔王德古拉的侍女。你们不该踏入这里。"
           },
           {
@@ -12282,7 +12123,7 @@
         "lines": [
           {
             "speaker": "冰魔",
-            "portrait": "dracula",
+            "portrait": "orig-ice-spirit",
             "text": "这里的宝箱由我们看守，不许靠近。"
           },
           {

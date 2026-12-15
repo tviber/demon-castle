@@ -4,6 +4,8 @@ import argparse
 import json
 from collections import deque
 from pathlib import Path
+
+from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any
 
 from normalize_room_portals import portal_destinations
@@ -17,7 +19,7 @@ GODOT = ROOT / "godot"
 DATA_PATH = GODOT / "data" / "game_data.json"
 WALK_PATH = GODOT / "data" / "rooms_walk.json"
 AUDIO_MANIFEST_PATH = GODOT / "assets" / "audio" / "audio_manifest.json"
-ORIGINAL_SCENE_EVENTS_PATH = ROOT / "reference" / "scene-events.json"
+ORIGINAL_SCENE_EVENTS_PATH = SCENE_SNAPSHOT
 START_ROOM = "gate-approach"
 REQUIRED_TARGETS = ("orig-38", "orig-55", "orig-66", "library-seal")
 EXPECTED_BOSS_EVENTS = {
@@ -651,7 +653,7 @@ def load_original_scene_encounters() -> dict[int, Any] | None:
     """
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return None
-    payload = load_json(ORIGINAL_SCENE_EVENTS_PATH)
+    payload = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH)
     scenes = payload.get("scenes", [])
     result: dict[int, Any] = {}
     for scene in scenes if isinstance(scenes, list) else []:
@@ -1151,7 +1153,7 @@ def validate_prologue(cutscenes: dict[str, Any], report: Report) -> None:
     faces = {0: ("众人", ""), 1: ("箜", "kong"), 2: ("海伦", "helen"), 3: ("威廉", "william"),
              4: ("辛普", "simpe"), 5: ("芭芭拉", "barbara"), 6: ("阿修罗", "asura"), 11: ("魔王德古拉", "boss-dracula")}
     chunks = [[]]
-    for scene in load_json(ORIGINAL_SCENE_EVENTS_PATH)["scenes"]:
+    for scene in read_snapshot(ORIGINAL_SCENE_EVENTS_PATH)["scenes"]:
         if not 120 <= scene["scene"] <= 125:
             continue
         for command in scene["entry_commands"]:
@@ -1249,7 +1251,7 @@ def validate_original_skill_fidelity(
     """
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return
-    records = load_json(ORIGINAL_SCENE_EVENTS_PATH).get("tables", {}).get("items", {})
+    records = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH).get("tables", {}).get("items", {})
     if not isinstance(records, dict):
         return
     for enemy_id, enemy in enemies.items():
@@ -1431,7 +1433,7 @@ def original_party_skill_grants() -> dict[str, set[int]]:
     grants: dict[str, set[int]] = {}
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return grants
-    scenes = load_json(ORIGINAL_SCENE_EVENTS_PATH).get("scenes", [])
+    scenes = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH).get("scenes", [])
     for scene in scenes if isinstance(scenes, list) else []:
         if not isinstance(scene, dict):
             continue
@@ -1552,7 +1554,7 @@ def validate_hero_skill_grants(
     """Keep every hero's spell list traceable to the original scene scripts."""
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return
-    records = load_json(ORIGINAL_SCENE_EVENTS_PATH).get("tables", {}).get("items", {})
+    records = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH).get("tables", {}).get("items", {})
     if not isinstance(records, dict):
         return
     grants = original_party_skill_grants()
@@ -1771,7 +1773,7 @@ def validate_references(
     for enemy_id, enemy_def in enemies.items():
         sprite_id = str(enemy_def.get("sprite_id", enemy_id)) if isinstance(enemy_def, dict) else str(enemy_id)
         art = GODOT / "assets" / "enemies" / f"{sprite_id}.png"
-        if not art.exists():
+        if not art.exists() and not art.with_suffix(".tres").exists():
             report.error(f"enemy {enemy_id}: missing art {art}")
 
     validate_original_skill_fidelity(enemies, report)
@@ -1854,7 +1856,7 @@ def main() -> int:
     original_scene_encounters = load_original_scene_encounters()
     if original_scene_encounters is None:
         report.error(
-            "reference/scene-events.json is missing; the original-fidelity checks "
+            "reference/scene-events.json.xz is missing; the original-fidelity checks "
             "cannot run. Regenerate it with scripts/extract_scene_events.py."
         )
 

@@ -45,10 +45,24 @@ test_project=$profile/release
 touch "$test_project/.release-stage"
 playtest_run 300 --headless --path "$test_project" --script "$PWD/scripts/pack_webp.gd"
 export_game --export-release 'Windows Desktop' "$profile/windows/BloodSummonHD.exe"
-(cd "$profile/windows" && test -s BloodSummonHD.exe && test -s BloodSummonHD.pck &&
-    zip -q -9 "$out/$base-windows-x86_64.zip" BloodSummonHD.exe BloodSummonHD.pck)
-export_game --export-release macOS "$out/$base-macos-universal.zip"
-unzip -tq "$out/$base-macos-universal.zip"
+# Normalize archive metadata and compare each extracted build byte-for-byte.
+pack_desktop() {
+    local dir=$1 archive=$2
+    # Both binaries contain x86-64 code. Avoid the newer ARM64 filter on older macOS decoders.
+    tar -C "$dir" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+        -cf - . | xz -T1 --x86 --lzma2=preset=7 > "$archive"
+    mkdir "$dir.check"
+    tar -C "$dir.check" -xf "$archive"
+    diff -qr "$dir" "$dir.check"
+    du -b "$archive"
+}
+test -s "$profile/windows/BloodSummonHD.exe"
+test -s "$profile/windows/BloodSummonHD.pck"
+pack_desktop "$profile/windows" "$out/$base-windows-x86_64.tar.xz"
+export_game --export-release macOS "$profile/mac.zip"
+unzip -q "$profile/mac.zip" -d "$profile/mac"
+pack_desktop "$profile/mac" "$out/$base-macos-universal.tar.xz"
+test -x "$profile/mac.check/"*.app/Contents/MacOS/*
 # The release template has no remote debugger. Never reuse an unrelated
 # signing identity; GitHub builds get a temporary key, not an update key.
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$profile/signing.keystore"
@@ -66,15 +80,22 @@ python3 scripts/check_release.py "$test_project" "$apk"
 # Boot the actual desktop resource pack without access to loose project files.
 # The headless Ogg player can report two live resources at engine shutdown.
 log=$profile/boot.log
-if ! XDG_DATA_HOME="$profile/boot-data" playtest_run 60 --headless --verbose --path "$profile/windows" \
-        --main-pack "$profile/windows/BloodSummonHD.pck" --quit-after 90 >"$log" 2>&1 ||
-   ! grep -Fq "Completed load for: 'res://assets/ui/key-art.png'" "$log" ||
+if ! XDG_DATA_HOME="$profile/boot-data" playtest_run 60 --headless --verbose --path "$profile/windows.check" \
+        --main-pack "$profile/windows.check/BloodSummonHD.pck" --quit-after 90 >"$log" 2>&1 ||
+   ! grep -Fq "Completed load for: 'res://assets/ui/key-art.webp'" "$log" ||
    grep -E '^(SCRIPT )?ERROR:' "$log" | grep -Ev '^ERROR: 2 resources still in use at exit\.$'; then
     tail -100 "$log" >&2
     exit 1
 fi
-(cd "$out" && sha256sum ./*.apk ./*.zip > SHA256SUMS)
+if ! playtest_run 60 --headless --path "$profile/windows.check" \
+        --main-pack "$profile/windows.check/BloodSummonHD.pck" \
+        --script "$PWD/scripts/check_backgrounds.gd" >"$log" 2>&1 ||
+   ! grep -F 'RELEASE_BACKGROUNDS_OK' "$log" || grep -Eq '^(SCRIPT )?ERROR:' "$log"; then
+    tail -100 "$log" >&2
+    exit 1
+fi
+(cd "$out" && sha256sum ./*.apk ./*.tar.xz > SHA256SUMS)
 mkdir -p dist
 mkdir "dist/$tag"
-mv "$out"/*.apk "$out"/*.zip "$out"/SHA256SUMS "dist/$tag/"
+mv "$out"/*.apk "$out"/*.tar.xz "$out"/SHA256SUMS "dist/$tag/"
 echo "Release files: dist/$tag"

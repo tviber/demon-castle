@@ -9,11 +9,12 @@ import re
 from collections import defaultdict, deque
 from pathlib import Path
 
+from scene_snapshot import read_snapshot
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "godot/data"
 SERVICES = DATA / "original_services.json"
 ROOMS = DATA / "rooms_walk.json"
-SOURCE = ROOT / "reference/scene-events.json"
 
 SPECIAL = {
     (4, 0): "task", (4, 1): "task", (11, 0): "task", (15, 1): "task",
@@ -350,7 +351,7 @@ def main():
     p.add_argument("--check", action="store_true")
     args=p.parse_args()
     old=contents(SERVICES)
-    updated=compile_services(contents(SOURCE),deepcopy(old))
+    updated=compile_services(read_snapshot(),deepcopy(old))
     if args.check:
         if updated != old:
             raise SystemExit("original_services.json is out of date")

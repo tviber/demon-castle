@@ -13,10 +13,11 @@ import argparse
 import json
 import re
 from pathlib import Path
+
+from scene_snapshot import read_snapshot
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENE_EVENTS = ROOT / "reference" / "scene-events.json"
 ROOMS_WALK = ROOT / "godot" / "data" / "rooms_walk.json"
 GAME_DATA = ROOT / "godot" / "data" / "game_data.json"
 OUTPUT = ROOT / "godot" / "data" / "original_chests.json"
@@ -63,7 +64,7 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="Only verify the generated file is current")
     args = parser.parse_args()
 
-    events = json.loads(SCENE_EVENTS.read_text(encoding="utf-8"))
+    events = read_snapshot()
     rooms_doc = json.loads(ROOMS_WALK.read_text(encoding="utf-8"))
     rooms = rooms_doc["rooms"] if "rooms" in rooms_doc else rooms_doc
     game_data = json.loads(GAME_DATA.read_text(encoding="utf-8"))

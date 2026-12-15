@@ -24,6 +24,27 @@ func _ready() -> void:
 	if _exploration.player_tile != Vector2i(13, 12):
 		_fail("Grid step did not move exactly one tile")
 		return
+	if not GameState.active_heroes().has("helen") or _exploration._followers.get_child_count() != 0:
+		_fail("Helen must remain in combat but not trail Kong after walking")
+		return
+	GameState.set_party_leader("helen")
+	_exploration._try_step("down")
+	await get_tree().create_timer(0.22).timeout
+	var followers := _exploration._followers as Node2D
+	if _exploration._leader_id != "helen" or not _exploration._player_sprite.is_visible_in_tree() or (
+			followers.get_child_count() != 1 or not followers.get_child(0).is_visible_in_tree() or
+			followers.get_child(0).position != _exploration._tile_center(Vector2i(13, 12))):
+		_fail("Helen can still lead and other party members follow her")
+		return
+	GameState.set_party_leader("kong")
+	if not GameState.save_game() or not GameState.load_game():
+		_fail("Cannot reload the exploration party")
+		return
+	_exploration._try_step("up")
+	await get_tree().create_timer(0.22).timeout
+	if _exploration._leader_id != "kong" or not GameState.active_heroes().has("helen") or followers.get_child_count() != 0:
+		_fail("Switching back and reloading must not restore Helen's trail")
+		return
 	_exploration.refresh_room()
 	await get_tree().process_frame
 	_exploration._open_menu()
@@ -151,11 +172,23 @@ func _ready() -> void:
 		return
 	_exploration._hud.close_message(true)
 	await get_tree().process_frame
+	_exploration._activate_room("gallery-approach", Vector2i(18, 12), "up", false, false, false, false, 22)
+	await get_tree().process_frame
+	for tile in [Vector2i(18, 10), Vector2i(19, 10), Vector2i(18, 11), Vector2i(19, 11)]:
+		if _chest_art_at(tile) != ["chest_closed_1.png"]:
+			_fail("Arena chests should show individual closed lids at %s" % tile)
+			return
+	_exploration._try_step("up")
+	await get_tree().process_frame
+	_exploration._hud.close_message(true)
+	if _chest_art_at(Vector2i(18, 11)) != ["chest_open.png"] or _chest_art_at(Vector2i(19, 11)) != ["chest_closed_1.png"]:
+		_fail("Opening one arena chest must leave its neighbor closed")
+		return
 	# Some chests are also mission scripts. Keep one owner, not two payouts.
 	_exploration._activate_room("orig-44", Vector2i(10, 6), "down", false, false, false, false, 44)
 	await get_tree().process_frame
 	var gift := Vector2i(10, 7)
-	if _chest_art_at(gift) != ["chest_closed_3.png"] or not _exploration._interaction_at(Vector2i(10, 11)).is_empty():
+	if _chest_art_at(gift) != ["chest_closed_1.png"] or not _exploration._interaction_at(Vector2i(10, 11)).is_empty():
 		_fail("Relocated gift must have one chest, not a second pickup at its old coordinates")
 		return
 	_exploration._try_step("down")

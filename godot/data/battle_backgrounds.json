@@ -27,7 +27,8 @@
         "image": "godot/assets/backgrounds/battle-108.webp"
       },
       "109": {
-        "image": "godot/assets/backgrounds/battle-109.webp"
+        "image": "godot/assets/maps/fullroom/orig-66.tres",
+        "focus_y": 0.32
       },
       "110": {
         "image": "godot/assets/backgrounds/battle-110.webp"
@@ -8003,291 +8004,291 @@
   },
   "unmapped": {
     "gate-patrol": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "gate-gargoyle": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "catacomb-bones": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "catacomb-wraith": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "catacomb-depths": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "clock-ember": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "clock-guard": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "clock-mixed": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "gallery-mirrors": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "gallery-wraiths": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "library-void": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": [
         "library-observatory"
       ]
     },
     "library-abyss": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "throne-guards": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "throne-void": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "boss-bone-sentinel": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "boss-dracula": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "graveyard-patrol": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "castle-watch": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "castle-mirrors": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "castle-ember": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "sanctuary-echoes": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "huts-memory": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "maze-phantoms": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "timegate-echoes": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "variants-trial": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "catacomb-bats": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "catacomb-frost": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "one or more runtime enemies has no original fighter ID",
       "rooms_without_match": []
     },
     "clocktower-flames": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "one or more runtime enemies has no original fighter ID",
       "rooms_without_match": []
     },
     "gallery-blood-guard": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "one or more runtime enemies has no original fighter ID",
       "rooms_without_match": []
     },
     "library-construct": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "one or more runtime enemies has no original fighter ID",
       "rooms_without_match": []
     },
     "maze-reapers": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "one or more runtime enemies has no original fighter ID",
       "rooms_without_match": []
     },
     "timegate-vanguard": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "one or more runtime enemies has no original fighter ID",
       "rooms_without_match": []
     },
     "timegate-trial": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "one or more runtime enemies has no original fighter ID",
       "rooms_without_match": []
     },
     "orig-entry-outer-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-entry-outer-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-hall1-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-hall1-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-hall1-bone-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-hall1-bone-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-hall2-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-hall2-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-water-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-water-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-tower-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-tower-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-armor-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-armor-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-tomb-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-tomb-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-maze-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-maze-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-sky-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-sky-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-abyss-a": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "orig-abyss-b": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     },
     "event-maid-alice": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": [
         "catacomb-vault"
       ]
     },
     "event-time-gate-guardians": {
-      "fallback": "options.background, then runtime area's legacy backdrop",
+      "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
     }

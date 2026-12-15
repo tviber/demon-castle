@@ -1,8 +1,8 @@
 {
   "bone-knight": {
-    "sheet": "res://assets/enemies/animations/bone-knight.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/bone-knight.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -14,9 +14,9 @@
     "fps": 8
   },
   "gargoyle": {
-    "sheet": "res://assets/enemies/animations/gargoyle.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/gargoyle.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -28,9 +28,9 @@
     "fps": 8
   },
   "wraith": {
-    "sheet": "res://assets/enemies/animations/wraith.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/wraith.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -42,9 +42,9 @@
     "fps": 8
   },
   "mirror-knight": {
-    "sheet": "res://assets/enemies/animations/mirror-knight.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/mirror-knight.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -56,9 +56,9 @@
     "fps": 8
   },
   "ember-gargoyle": {
-    "sheet": "res://assets/enemies/animations/ember-gargoyle.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/ember-gargoyle.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -70,9 +70,9 @@
     "fps": 8
   },
   "abyss-wraith": {
-    "sheet": "res://assets/enemies/animations/abyss-wraith.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/abyss-wraith.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -84,9 +84,9 @@
     "fps": 8
   },
   "boss-bone-sentinel": {
-    "sheet": "res://assets/enemies/animations/boss-bone-sentinel.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/boss-bone-sentinel.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -98,9 +98,9 @@
     "fps": 8
   },
   "boss-ice-apostle": {
-    "sheet": "res://assets/enemies/animations/boss-ice-apostle.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/boss-ice-apostle.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -112,9 +112,9 @@
     "fps": 8
   },
   "boss-fire-apostle": {
-    "sheet": "res://assets/enemies/animations/boss-fire-apostle.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/boss-fire-apostle.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -126,9 +126,9 @@
     "fps": 8
   },
   "boss-william": {
-    "sheet": "res://assets/enemies/animations/boss-william.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/boss-william.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1
@@ -140,9 +140,9 @@
     "fps": 8
   },
   "boss-dracula": {
-    "sheet": "res://assets/enemies/animations/boss-dracula.png",
-    "frame_width": 512,
-    "frame_height": 512,
+    "sheet": "res://assets/enemies/animations/boss-dracula.webp",
+    "frame_width": 256,
+    "frame_height": 256,
     "idle": [
       0,
       1

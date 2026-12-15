@@ -76,6 +76,7 @@ def process_portrait(cid: str) -> dict:
         matted = matte(raw)
         source_size = list(raw.size)
     output = fit_center(matted, 512, 500, 500, 4)
+    output = output.resize(PROCESS.PORTRAIT_SIZE, Image.Resampling.LANCZOS)
     target = OUT / cid / "portrait.png"
     target.parent.mkdir(parents=True, exist_ok=True)
     PROCESS.save_rgba(output, target)
@@ -111,8 +112,9 @@ def process_battle(cid: str) -> dict:
         canvas.alpha_composite(subject, ((512 - subject.width) // 2, 512 - 8 - subject.height))
         sheet.alpha_composite(canvas, (index * 512, 0))
         frame_meta.append({"bbox": bbox, "size": [subject.width, subject.height]})
-    target = OUT / cid / "battle_sheet.png"
+    target = OUT / cid / "battle_sheet.webp"
     target.parent.mkdir(parents=True, exist_ok=True)
+    sheet = PROCESS.battle_strip(sheet)
     PROCESS.save_rgba(sheet, target)
     return {
         "source": str(source_path.relative_to(ROOT)),

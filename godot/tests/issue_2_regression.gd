@@ -168,7 +168,7 @@ func _doors() -> void:
 	GameState.inventory["bone-key"] = 1
 	_world._try_step("up")
 	_check(GameState.player_tile == Vector2i(8, 12) and _world._hud.is_message_open()
-		and _world._hud._message_body.text == "铁门已打开。", "internal gate skipped opening dialog")
+		and _world._hud.dialogue.body.text == "铁门已打开。", "internal gate skipped opening dialog")
 	_world._hud.close_message()
 	_check(_world._transitioning, "tower gate lost its animation after rebuilding markers")
 	await _settle_world()
@@ -205,7 +205,7 @@ func _open_door(door: Dictionary, message: String) -> void:
 	var action := "move_" + direction
 	Input.action_press(action)
 	_world._try_step(direction, true)
-	_check(_world._hud.is_message_open() and _world._hud._message_body.text == message, "wrong door dialog: " + flag)
+	_check(_world._hud.is_message_open() and _world._hud.dialogue.body.text == message, "wrong door dialog: " + flag)
 	_check(not _world._moving and not _world._transitioning and not _step_into_lock(door), "early crossing: " + flag)
 	_world._hud.close_message(true)
 	_check(_world._transitioning and not _world._can_accept_world_input(), "missing opening animation: " + flag)
@@ -425,21 +425,21 @@ func _services() -> void:
 		var intro := NPC_SERVICE.new()
 		GameState.flags.erase("original-event-12")
 		var escort: Dictionary = DataDB.original_npc("npc-s015-01")
-		_check("你们可以把我安全送回去吗" in str(intro.call("_intro_text", escort)),
+		_check("你们可以把我安全送回去吗" in intro._intro(escort).text,
 			"guarded escort request is missing from the fairy introduction")
 		GameState.flags["original-event-13"] = true
 		var librarian: Dictionary = DataDB.original_npc("npc-s025-02")
-		var library_intro := str(intro.call("_intro_text", librarian))
+		var library_intro := str(intro._intro(librarian).text)
 		_check("长桌子" in library_intro and not "同伴不见了" in library_intro,
 			"guarded rescued-library hint is missing from the fairy introduction")
 		intro.free()
 		GameState.new_game()
 		GameState.flags["original-event-12"] = true
 		_world._activate_room("gallery-portrait-hall", Vector2i(-1, -1), "down", false, false, false, false, 25)
-		_check(_world._hud.is_message_open() and "这里就是藏书馆" in _world._hud._message_body.text,
+		_check(_world._hud.is_message_open() and "这里就是藏书馆" in _world._hud.dialogue.body.text,
 			"library introduction did not precede the escort reward")
 		_world._hud.advance_message()
-		_check("谢谢你们送我回来" in _world._hud._message_body.text, "escort reward dialogue was discarded")
+		_check("谢谢你们送我回来" in _world._hud.dialogue.body.text, "escort reward dialogue was discarded")
 		_world._hud.close_message()
 		await get_tree().process_frame
 		if _world._hud._toast_tween != null and _world._hud._toast_tween.is_valid():
@@ -567,24 +567,35 @@ func _check_shop() -> void:
 	overlay.queue_free()
 
 
+func _start_without_announcement(encounter_id: String) -> Node:
+	var battle: Node = BATTLE.instantiate()
+	battle.setup(encounter_id, {"auto_battle": false, "pacing": 0.25})
+	add_child(battle)
+	for _i in range(5):
+		await get_tree().process_frame
+		if not battle._log_history.is_empty():
+			break
+	_check(battle.find_child("IntroOverlay", true, false) == null, encounter_id + ": announcement covers fighters")
+	_check(battle.round_number == 1 and battle._log_label.get_parsed_text() == "第 1 回合",
+		encounter_id + ": battle log should begin with round one, without an entry message")
+	for enemy in battle.enemies:
+		_check(enemy["view"].is_visible_in_tree(), encounter_id + ": enemy hidden on entry")
+	return battle
+
+
 func _battle_target() -> void:
 	for map_id in range(101, 112):
 		var image_path := DataDB.battle_map_background(map_id)
 		_check(not image_path.is_empty() and ResourceLoader.exists(image_path), "no original battle background for map %d" % map_id)
-	var battle: Node = BATTLE.instantiate()
-	battle.setup("gate-patrol", {"auto_battle": false, "pacing": 0.25})
-	add_child(battle)
+	var boss := await _start_without_announcement("prologue-dracula-solo")
+	boss.queue_free()
 	await get_tree().process_frame
-	var skip: Button = battle.find_child("SkipIntro", true, false) as Button
-	if skip != null:
-		skip.pressed.emit()
-	else:
-		_check(false, "battle intro has no skip action")
+	var battle := await _start_without_announcement("gate-patrol")
 	for _i in range(80):
 		if battle.phase == "choose":
 			break
 		await get_tree().create_timer(0.025).timeout
-	_check(battle.phase == "choose", "skip did not enter a command turn")
+	_check(battle.phase == "choose", "battle did not enter a command turn without skipping")
 	var name_view: Label = battle.find_child("TargetName", true, false) as Label
 	var hp_view: ProgressBar = battle.find_child("TargetHP", true, false) as ProgressBar
 	if name_view == null or hp_view == null or battle.enemies.size() != 2:

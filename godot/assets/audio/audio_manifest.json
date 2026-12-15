@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-14T16:14:47+00:00",
+  "generated_at_utc": "2026-12-15T13:06:16+00:00",
   "generator": "scripts/audio/build_music.py",
   "soundfont": "GeneralUser GS 2.0.3",
   "fluidsynth": "2.6.3",
@@ -16,7 +16,7 @@
     "loop_fade_in_seconds": 0.015,
     "loop_fade_out_seconds": 0.05,
     "one_shot_fade_out_seconds": 0.08,
-    "ogg_quality": 5
+    "ogg_quality": 0
   },
   "music": [
     {
@@ -26,14 +26,14 @@
       "title": "Blood Moon Overture",
       "usage": "Title screen and prayer-reward fanfare",
       "loop": true,
-      "integrated_lufs": -17.9,
-      "true_peak_dbfs": -5.6,
+      "integrated_lufs": -18.0,
+      "true_peak_dbfs": -5.8,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 32.193,
-      "size_bytes": 711039,
-      "sha256": "aeadac2a41fb9249d880fab72e471bde820bd372f9e8dc62c1109b9b9d4c0173"
+      "size_bytes": 210845,
+      "sha256": "4a2a7211dc46aaf83539072456331408b47546df432209a1336cd3b7dca53eda"
     },
     {
       "id": "01-battle",
@@ -42,14 +42,14 @@
       "title": "Battle at the Gate",
       "usage": "Normal encounters",
       "loop": true,
-      "integrated_lufs": -18.0,
-      "true_peak_dbfs": -3.5,
+      "integrated_lufs": -18.1,
+      "true_peak_dbfs": -3.8,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 86.093,
-      "size_bytes": 1570779,
-      "sha256": "c135ebfbc38c1eec25e5a5d945985d121e575cf1a98e770a9febb333ce6f0151"
+      "size_bytes": 554317,
+      "sha256": "d124707471199e91aa62227aa24312896ed55d2c17ae4135943a926882ec68c4"
     },
     {
       "id": "02-boss",
@@ -58,14 +58,14 @@
       "title": "Lord of the Crimson Keep",
       "usage": "Story bosses and named apostles",
       "loop": true,
-      "integrated_lufs": -18.0,
-      "true_peak_dbfs": -4.5,
+      "integrated_lufs": -18.1,
+      "true_peak_dbfs": -4.3,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 76.966,
-      "size_bytes": 1474113,
-      "sha256": "e3366e00dbab76afcc095523f0efcff0083086f872d1c61670bae31d4797f86b"
+      "size_bytes": 497851,
+      "sha256": "f217a92e4face89438f21bfb3f6ff5939a0d302657f899740ed38bfa1a2a2dde"
     },
     {
       "id": "03-victory",
@@ -74,14 +74,14 @@
       "title": "Victory",
       "usage": "Victory jingle",
       "loop": false,
-      "integrated_lufs": -18.1,
-      "true_peak_dbfs": -6.6,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -6.3,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 3.122,
-      "size_bytes": 59599,
-      "sha256": "aa7852670b72f262d41279b564c0ad61ef46af2a7cbc29e07a3621da306f1d6c"
+      "size_bytes": 24201,
+      "sha256": "5d3f1072d66e5adbd0ecdd26452b9eb823ed729f58100f7aabcdbf808cf4ac51"
     },
     {
       "id": "10-gate",
@@ -90,14 +90,14 @@
       "title": "Approach to the Castle",
       "usage": "Gate courtyard and castle entrance exploration",
       "loop": true,
-      "integrated_lufs": -18.1,
-      "true_peak_dbfs": -3.7,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -4.0,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 67.586,
-      "size_bytes": 1156667,
-      "sha256": "8cf5549aa930f45008c07d3ee22b2bdb8f55bbaba63a9bc24da97d9fb1847c79"
+      "size_bytes": 423338,
+      "sha256": "c1169dd265fea6064f6762587dac84b31abbc9391b70d1c354047b9583777fda"
     },
     {
       "id": "11-time-gate",
@@ -106,14 +106,14 @@
       "title": "Beyond the Time Gate",
       "usage": "Time-gate and otherworldly regions",
       "loop": true,
-      "integrated_lufs": -18.0,
+      "integrated_lufs": -18.3,
       "true_peak_dbfs": -4.7,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 58.798,
-      "size_bytes": 1231701,
-      "sha256": "68179a88376a9610ee6289dc66cf034692db95db5f8cfebf20065bb2c9cf8a65"
+      "size_bytes": 397904,
+      "sha256": "dcb6e643aa17f457cd423d82cf5855a92148c5ff8f366aae7a426e8a078c1e2d"
     },
     {
       "id": "12-sorrow",
@@ -123,13 +123,13 @@
       "usage": "Somber story scenes and memory-themed exploration",
       "loop": true,
       "integrated_lufs": -18.0,
-      "true_peak_dbfs": -1.7,
+      "true_peak_dbfs": -1.8,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 58.376,
-      "size_bytes": 967123,
-      "sha256": "8bfa5966e44cb39e3ff901722cc75cdf51db94beb6ccc6e1b1d595e6d776154e"
+      "size_bytes": 315990,
+      "sha256": "5e9ac5be9deb93dee4c62c6bbab7a6606e719badb92c57cde872b8923e32b0db"
     },
     {
       "id": "13-clocktower",
@@ -138,14 +138,14 @@
       "title": "The Ashen Clocktower",
       "usage": "Clocktower exploration",
       "loop": true,
-      "integrated_lufs": -18.0,
-      "true_peak_dbfs": -6.4,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -6.5,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 27.653,
-      "size_bytes": 489394,
-      "sha256": "84a541e4ae901321c441bc2b3207ec562c3996a1fc1d3d8286e986589608b8dc"
+      "size_bytes": 173210,
+      "sha256": "9fdefc4eaf6d86d9d10bacb9d4e3b702faed391b0c842b9d323a5bf1449e03da"
     },
     {
       "id": "14-catacomb",
@@ -154,14 +154,14 @@
       "title": "The Sunken Catacombs",
       "usage": "Catacomb exploration",
       "loop": true,
-      "integrated_lufs": -18.0,
-      "true_peak_dbfs": -4.3,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -4.4,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 43.827,
-      "size_bytes": 844548,
-      "sha256": "32c0dbd912797516e80359d4f56e17d7ac1cb78dde5da356183f874a7751ba3e"
+      "size_bytes": 290158,
+      "sha256": "7a0cb285fe37440d630c5faced040ca0bb8b3291dea854c7a976089198e7dbee"
     },
     {
       "id": "15-sanctuary",
@@ -170,14 +170,14 @@
       "title": "Sanctuary",
       "usage": "Prayer rooms, healing, and safe havens",
       "loop": true,
-      "integrated_lufs": -18.0,
+      "integrated_lufs": -18.2,
       "true_peak_dbfs": -6.2,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 72.629,
-      "size_bytes": 1506372,
-      "sha256": "314c10ccc75494a3cf3127127a338bb129e9da4773764cae18d8495e6e27855e"
+      "size_bytes": 509626,
+      "sha256": "ef09bef59ad3441647d5891cad1b9dcc478d9cf9dac240403fb40268dd46576a"
     },
     {
       "id": "16-explore",
@@ -186,14 +186,14 @@
       "title": "Halls of the Castle",
       "usage": "Interior castle and gallery exploration",
       "loop": true,
-      "integrated_lufs": -18.0,
-      "true_peak_dbfs": -5.6,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -5.8,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 77.97,
-      "size_bytes": 1504710,
-      "sha256": "8f3dd9f6cf0939134313d399f69de1e60b990cd1ec4bf9d828cccebb597a6846"
+      "size_bytes": 446646,
+      "sha256": "1204ad5a986b090bdf4e488022496d7fdba853470f22a19155541ac2c2612b5f"
     },
     {
       "id": "17-final-maze",
@@ -202,14 +202,14 @@
       "title": "The Endless Night Labyrinth",
       "usage": "Final maze and throne approach",
       "loop": true,
-      "integrated_lufs": -18.0,
-      "true_peak_dbfs": -3.3,
+      "integrated_lufs": -18.1,
+      "true_peak_dbfs": -3.7,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 88.601,
-      "size_bytes": 1444317,
-      "sha256": "b10ede8d6ac1c7cb664241e2db6dc33c0d154ce4caf0b6296ffd2c46cbf8e374"
+      "size_bytes": 518949,
+      "sha256": "f82225a68ac28121156675f4a75405f7ca2d711d0ca179f1db9185edc9c2f1d0"
     },
     {
       "id": "18-graveyard",
@@ -218,14 +218,14 @@
       "title": "The Graveyard Road",
       "usage": "Graveyard and exterior regions",
       "loop": true,
-      "integrated_lufs": -17.9,
-      "true_peak_dbfs": -5.7,
+      "integrated_lufs": -18.1,
+      "true_peak_dbfs": -5.3,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 49.003,
-      "size_bytes": 877890,
-      "sha256": "7dee3f85f22b9666455092275abad3ee5664c8334b160cfe6fc4c5b2738e3e19"
+      "size_bytes": 285608,
+      "sha256": "6d21ff834b168bec57a75491f468273c76f437c25bbb4d4f7afb5a92fa88748b"
     },
     {
       "id": "19-dracula",
@@ -234,14 +234,14 @@
       "title": "Dracula's Judgment",
       "usage": "Dracula confrontation",
       "loop": true,
-      "integrated_lufs": -18.1,
-      "true_peak_dbfs": -4.4,
+      "integrated_lufs": -18.2,
+      "true_peak_dbfs": -4.2,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 82.57,
-      "size_bytes": 1356546,
-      "sha256": "1ec899bd69684619bc2f5bf501eeb2cfff18207d552db12f2a1849fa24fc9b17"
+      "size_bytes": 460343,
+      "sha256": "5cc2fb72edb2737d3e8f75e52ef79ba666cc05ab7dfe166383458a3821ab3723"
     },
     {
       "id": "20-ending",
@@ -250,14 +250,14 @@
       "title": "Dawn After the Night",
       "usage": "Ending narration and credits",
       "loop": true,
-      "integrated_lufs": -18.0,
-      "true_peak_dbfs": -4.9,
+      "integrated_lufs": -18.1,
+      "true_peak_dbfs": -4.8,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 45.776,
-      "size_bytes": 811210,
-      "sha256": "6b27ab77aa9e06cad2edea577036be8ee7ce09af2b8806175009f5ea8472415a"
+      "size_bytes": 269076,
+      "sha256": "179543f8bf09e4d92929a5d0c7e42a29e37a6e170666bc50f959ece8d27cedf2"
     },
     {
       "id": "21-intro",
@@ -266,14 +266,14 @@
       "title": "Prologue: The Summons",
       "usage": "Prologue and opening story sequence",
       "loop": true,
-      "integrated_lufs": -18.1,
-      "true_peak_dbfs": -6.8,
+      "integrated_lufs": -18.3,
+      "true_peak_dbfs": -6.6,
       "codec": "vorbis",
       "sample_rate": 44100,
       "channels": 2,
       "duration_seconds": 47.971,
-      "size_bytes": 897055,
-      "sha256": "f6b34ab6cecdda7f45f92e73e493e00851abf527f0516c2752ee7ba5025532b8"
+      "size_bytes": 284804,
+      "sha256": "d4872ee07ee6ff60cedf08b4687b4d587cd558786a5e1069db96bf12debf51e9"
     }
   ],
   "sfx": [
@@ -369,7 +369,8 @@
   "totals": {
     "music_files": 16,
     "sfx_files": 8,
-    "total_bytes": 17004388,
-    "total_mib": 16.22
-  }
+    "total_bytes": 5764191,
+    "total_mib": 5.5
+  },
+  "encoding_note": "Compact Vorbis q0 transcodes the original q5 soundtrack masters rather than re-encoding q1; stereo, sample rate, loop metadata and SFX are unchanged. Fresh builds encode q0 from the original render."
 }

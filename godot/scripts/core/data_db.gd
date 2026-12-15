@@ -2,6 +2,7 @@ extends Node
 
 var data: Dictionary = {}
 var rooms_walk: Dictionary = {}
+var _room_by_scene: Dictionary[int, String] = {}
 var original_chests: Dictionary = {}
 var characters: Dictionary = {}
 var character_order: Array = []
@@ -19,9 +20,53 @@ var character_animations: Dictionary = {}
 var enemy_animations: Dictionary = {}
 
 
+# ResourceLoader only retains resources while in use. Keep recent room and
+# formation art alive across scene changes, charging full sheets (not regions).
+const ART_BUDGET := 88 * 1024 * 1024
+var _recent_art: Dictionary[String, Texture2D] = {}
+var _art_bytes := 0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_OS_MEMORY_WARNING:
+		_recent_art.clear()
+		_art_bytes = 0
+
+
+func _texture_bytes(texture: Texture2D) -> int:
+	if texture is AtlasTexture:
+		texture = texture.atlas
+	return texture.get_width() * texture.get_height() * 4
+
+
+func scene_art(path: String) -> Texture2D:
+	var texture: Texture2D = _recent_art.get(path)
+	if texture != null:
+		_recent_art.erase(path)
+	else:
+		if path.is_empty() or not ResourceLoader.exists(path):
+			return null
+		texture = load(path) as Texture2D
+		if texture == null:
+			return null
+		var bytes := _texture_bytes(texture)
+		if bytes > ART_BUDGET:
+			return texture
+		_art_bytes += bytes
+		while _art_bytes > ART_BUDGET:
+			var oldest: String = _recent_art.keys()[0]
+			_art_bytes -= _texture_bytes(_recent_art[oldest])
+			_recent_art.erase(oldest)
+	_recent_art[path] = texture
+	return texture
+
+
 func _ready() -> void:
 	data = _load_json("res://data/game_data.json")
 	rooms_walk = _load_json("res://data/rooms_walk.json").get("rooms", {})
+	for room_id in rooms_walk:
+		for scene in rooms_walk[room_id].get("source_scenes", []):
+			_room_by_scene[int(scene)] = room_id
 	characters = data.get("characters", {})
 	character_order = data.get("characterOrder", [])
 	equipment = data.get("equipment", {})
@@ -83,7 +128,7 @@ func room(room_id: String) -> Dictionary:
 
 
 func room_display_name(room_id: String) -> String:
-	var room_data: Dictionary = room(room_id)
+	var room_data: Dictionary = rooms_walk.get(room_id, {})
 	var original := str(room_data.get("original_name", "")).strip_edges()
 	if not original.is_empty():
 		return original
@@ -95,13 +140,51 @@ func mission(mission_id: String) -> Dictionary:
 	return missions_value if missions_value is Dictionary else {}
 
 
+func battle_map_asset(map_id: int) -> Dictionary:
+	return battle_backgrounds.get("source", {}).get("assets", {}).get(str(map_id), {})
+
+
 func battle_map_background(map_id: int) -> String:
+	var path := str(battle_map_asset(map_id).get("image", "")).replace("godot/", "res://")
+	return path if not path.is_empty() and ResourceLoader.exists(path) else ""
+
+
+func battle_stage(encounter_id: String, area_id: String, options: Dictionary) -> Dictionary:
+	var encounter: Dictionary = encounters.get(encounter_id, {})
+	var room_id := str(options.get("room_id", encounter.get("room_id", GameState.current_room)))
+	var scene_id := int(options.get("source_scene", -1))
+	var map_id := int(options.get("battle_map_id", 0))
+	var scripted := bool(options.get("boss", encounter.get("boss", false))) or options.has("party_override") or options.has("encounter")
+	# Cutscenes can start fights in a different room before moving the player.
+	# World encounters, in contrast, must use the active variant of the room.
+	if scene_id <= 0 and not scripted:
+		scene_id = active_scene_for_room(room_id)
 	if map_id <= 0:
-		return ""
-	var path := "res://assets/backgrounds/battle-%d.webp" % map_id
-	if ResourceLoader.exists(path):
-		return path
-	return ""
+		map_id = encounter_battle_map_id(encounter_id, room_id, scene_id)
+	if map_id <= 0:
+		if scene_id <= 0:
+			scene_id = active_scene_for_room(room_id)
+		map_id = scene_battle_map_id(scene_id, scripted)
+	var path := battle_map_background(map_id)
+	if not path.is_empty():
+		return {"path": path, "focus_y": float(battle_map_asset(map_id).get("focus_y", 0.5))}
+	for candidate in [options.get("background", ""), rooms_walk.get(room_id, {}).get("background", "")]:
+		if not str(candidate).is_empty() and ResourceLoader.exists(str(candidate)):
+			return {"path": str(candidate), "focus_y": 0.5}
+	return {"path": battle_background(area_id), "focus_y": 0.5}
+
+
+func scene_battle_map_id(scene_id: int, scripted: bool) -> int:
+	# Do not let an unmatched formation jump to a different room's scenery.
+	# A scripted fight and walking enemies may use different stages in one room.
+	var choices: Array = battle_backgrounds.get("scenes", {}).get(str(scene_id), [])
+	var maps := {}
+	for choice in choices:
+		if (choice.kind == "fight") == scripted:
+			maps[int(choice.battle_map_id)] = true
+	if scripted and maps.is_empty():
+		return scene_battle_map_id(scene_id, false)
+	return int(maps.keys()[0]) if maps.size() == 1 else 0
 
 
 func encounter_battle_map_id(encounter_id: String, room_id: String, source_scene: int = -1) -> int:
@@ -197,16 +280,7 @@ func original_skill_id(original_id: int) -> String:
 
 
 func room_for_original_scene(scene_id: int) -> String:
-	if scene_id >= 101 and scene_id <= 111 and rooms_walk.has("orig-%d" % scene_id):
-		# Legacy duplicate rooms still exist during incremental conversion.
-		for candidate_id in rooms_walk:
-			if not str(candidate_id).begins_with("orig-10") and not str(candidate_id).begins_with("orig-11"):
-				if _scene_in_room(room(str(candidate_id)), scene_id):
-					return str(candidate_id)
-	for room_id in rooms_walk:
-		if _scene_in_room(room(str(room_id)), scene_id):
-			return str(room_id)
-	return ""
+	return _room_by_scene.get(scene_id, "")
 
 
 func _scene_in_room(room_data: Dictionary, scene_id: int) -> bool:
@@ -222,8 +296,7 @@ func active_scene_for_room(room_id: String) -> int:
 	var source_scenes: Array = room_data.get("source_scenes", [])
 	# Stored scene is valid only for the actual current room and only if
 	# that source scene belongs to the room's canonical map.
-	var explicit_value: Variant = GameState.get("current_original_scene") if _has_scene_property() else -1
-	var explicit := int(explicit_value)
+	var explicit := GameState.current_original_scene
 	if room_id == GameState.current_room and _scene_in_room(room_data, explicit):
 		return explicit
 	for raw_variant in room_data.get("shop_variants", []):
@@ -241,13 +314,6 @@ func active_scene_for_room(room_id: String) -> int:
 		if GameState.flags.get("original-event-42", false) or GameState.chapter >= 3:
 			return 104
 	return int(room_data.get("primary_scene", source_scenes[0] if not source_scenes.is_empty() else -1))
-
-
-func _has_scene_property() -> bool:
-	for property in GameState.get_property_list():
-		if property.get("name") == "current_original_scene":
-			return true
-	return false
 
 
 func chest_opened(marker: Dictionary) -> bool:
@@ -470,15 +536,11 @@ func _resolve_original_item(original_item_id: Variant) -> Dictionary:
 
 
 func battle_background(area_id: String) -> String:
-	for ext in ["webp", "png"]:
-		var path := "res://assets/backgrounds/%s.%s" % [area_id, ext]
-		if ResourceLoader.exists(path):
-			return path
-	for ext in ["webp", "png"]:
-		var fallback := "res://assets/backgrounds/gate.%s" % ext
-		if ResourceLoader.exists(fallback):
-			return fallback
-	return "res://assets/backgrounds/gate.webp"
+	# Only used when a caller supplied no valid scene, room or backdrop.
+	for room in rooms_walk.values():
+		if room.area == area_id and ResourceLoader.exists(room.background):
+			return room.background
+	return battle_map_background(101)
 
 
 func character_battle_frames(character_id: String) -> Dictionary:
@@ -487,10 +549,19 @@ func character_battle_frames(character_id: String) -> Dictionary:
 
 func enemy_art(enemy_id: String) -> String:
 	var sprite_id := str(enemies.get(enemy_id, {}).get("sprite_id", enemy_id))
+	var atlas := "res://assets/enemies/%s.tres" % sprite_id
+	if ResourceLoader.exists(atlas):
+		return atlas
 	var path := "res://assets/enemies/%s.png" % sprite_id
 	if ResourceLoader.exists(path):
 		return path
-	return "res://assets/enemies/bone-knight.png"
+	return "res://assets/enemies/bone-knight.tres"
+
+
+# Preserve the former 1024px portrait's minimum drawn height for the shared animation frame.
+func enemy_scale(tex: Texture2D, height: float, minimum: float, maximum: float) -> float:
+	var ratio := 1024.0 / tex.get_height() if tex is AtlasTexture else 1.0
+	return clampf(height / maxf(tex.get_height(), 1.0), minimum * ratio, maximum * ratio)
 
 
 func enemy_battle_frames(enemy_id: String) -> Dictionary:

@@ -30,8 +30,11 @@ func _run() -> void:
 		"original-table-book": "run_original_book", "original-foyer": "run_original_foyer",
 		"magic-door-first-open": "run_magic_door",
 		"foyer-portraits": "run_foyer_portraits", "basement-portraits": "run_basement_portraits",
-		"water-rescue": "run_water_rescue",
+		"water-rescue": "run_water_rescue", "scenery-portraits": "run_scenery_portraits",
 	}
+	# The action replay verifies real pointer hit-testing, including clipped scroll controls.
+	if DisplayServer.get_name() != "headless":
+		feedback_cases["indigo-actions"] = "run_indigo_actions"
 	for id in feedback_cases:
 		if only not in ["", "feedback", id]:
 			continue
@@ -39,14 +42,19 @@ func _run() -> void:
 		results.append(feedback)
 		print("PLAYTEST_CASE " + JSON.stringify(feedback))
 		ok = bool(feedback["passed"]) and ok
+	if only in ["", "feedback", "library-portrait"]:
+		var library := await preload("res://tests/playtest/library_portrait_route.gd").new().run(self, OS.get_environment("DC_PLAYTEST_SCREENSHOT"))
+		results.append(library)
+		print("PLAYTEST_CASE " + JSON.stringify(library))
+		ok = bool(library["passed"]) and ok
 	if results.is_empty():
 		ok = false
 	var report := {
 		"schema_version": 1, "track": "agent", "passed": ok, "build": OS.get_environment("DEMON_CASTLE_PLAYTEST_BUILD"),
 		"godot": Engine.get_version_info().get("string", ""), "platform": OS.get_name(),
-		"provenance": "direct initial save/world fixture; subsequent discrete keyboard presses use production input",
-		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size(), "executed_count": results.size(),
-		"omissions": ["not a natural playthrough", "no touch/gamepad, combat or UI fidelity assertion"],
+		"provenance": "direct initial save/world fixture; subsequent keyboard and pointer events use production input",
+		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size() + 1, "executed_count": results.size(),
+		"omissions": ["not a natural playthrough", "no device touch/gamepad or combat playthrough"],
 	}
 	if results.is_empty():
 		report["error"] = "unknown case; use furnace, left-hall, hut, ice-prison, gallery-library or feedback"

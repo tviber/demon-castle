@@ -274,15 +274,21 @@ def process_enemy(enemy_id: str) -> dict:
     for index, frame in enumerate(normalized):
         sheet.alpha_composite(frame, (index * FRAME_SIZE, 0))
 
-    target = ANIMATION_DIR / f"{enemy_id}.png"
+    target = ANIMATION_DIR / f"{enemy_id}.webp"
+    sheet = SHARED.battle_strip(sheet)
     SHARED.save_rgba(sheet, target)
-    portrait = normalized[0].resize((1024, 1024), Image.Resampling.LANCZOS)
-    portrait_target = ENEMY_PORTRAIT_DIR / f"{enemy_id}.png"
-    SHARED.save_rgba(portrait, portrait_target)
+    portrait_target = ENEMY_PORTRAIT_DIR / f"{enemy_id}.tres"
+    portrait_target.write_text(
+        '[gd_resource type="AtlasTexture" format=3]\n\n'
+        f'[ext_resource type="Texture2D" path="res://assets/enemies/animations/{target.name}" id="1"]\n\n'
+        '[resource]\natlas = ExtResource("1")\n'
+        f'region = Rect2(0, 0, {sheet.height}, {sheet.height})\nfilter_clip = true\n',
+        encoding="utf-8",
+    )
     return {
-        "sheet": f"res://assets/enemies/animations/{enemy_id}.png",
-        "frame_width": FRAME_SIZE,
-        "frame_height": FRAME_SIZE,
+        "sheet": f"res://assets/enemies/animations/{enemy_id}.webp",
+        "frame_width": sheet.height,
+        "frame_height": sheet.height,
         "idle": idle,
         "attack": attack,
         "fps": FPS,
@@ -438,7 +444,7 @@ def build_report(processed: dict[str, dict], failures: dict[str, str]) -> None:
         f"- Contact sheet: `{CONTACT_PATH.relative_to(ROOT).as_posix()}`",
         f"- Enemy manifest: `{ANIMATION_MANIFEST_PATH.relative_to(ROOT).as_posix()}`",
         "- Workflow: original low-res dual-pose sprite only -> 4-frame GIF -> magenta "
-        "matte -> shared scale/baseline -> 512px horizontal strip and 1024px cutscene portrait.",
+        "matte -> shared scale/baseline -> 256px horizontal strip and shared idle-frame cutscene portrait.",
         "- Style lock: bright saturated classic Japanese anime JRPG, cel shading, crisp "
         "deep-indigo line art; explicitly no grimdark or Soulslike rendering.",
         "",
@@ -487,7 +493,7 @@ def build_report(processed: dict[str, dict], failures: dict[str, str]) -> None:
             "back to `portrait_path`.",
             "- `hurt` is an optional manifest animation. When absent, the existing hit flash, "
             "shake and damage feedback remain unchanged.",
-            "- The first normalized idle frame also updates `assets/enemies/<enemy>.png`, so "
+            "- The first normalized idle frame also updates `assets/enemies/<enemy>.tres`, so "
             "cutscene portraits and battle art use the same corrected design.",
             "- Enemy names use a two-line smart wrap; 4-5 character names use a 78px/84px "
             "intermediate plate and 6+ character names use 88px/94px (normal/boss), without "
@@ -536,7 +542,7 @@ def build_report(processed: dict[str, dict], failures: dict[str, str]) -> None:
             debug = processed[enemy_id]["_debug"]
             lines.append(
                 f"- processed frames: {debug['frame_count']} at "
-                f"{FRAME_SIZE}x{FRAME_SIZE}; GIF durations {debug['frame_durations_ms']} ms"
+                f"{SHARED.BATTLE_FRAME}x{SHARED.BATTLE_FRAME}; GIF durations {debug['frame_durations_ms']} ms"
             )
         prompt = status.get("prompt")
         if prompt:

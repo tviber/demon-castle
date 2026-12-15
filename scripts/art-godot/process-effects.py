@@ -13,8 +13,8 @@ RAW = ROOT / "analysis" / "godot-art-work" / "raw" / "skill-fx"
 OUT = ROOT / "godot" / "assets" / "effects"
 PREVIEW_DIR = ROOT / "analysis" / "godot-art-work" / "previews"
 REPORT = ROOT / "analysis" / "godot-art-work" / "skill-fx-report.json"
-FRAME_SIZE = 512
-CONTENT_LIMIT = 460
+FRAME_SIZE = 320
+CONTENT_LIMIT = 288
 
 JOBS = {
     "slash": ("slash-14.png", 3),

@@ -245,7 +245,7 @@
         "floor": 1
       },
       "map_id": 1,
-      "background": "res://assets/maps/fullroom/gate-approach.webp",
+      "background": "res://assets/maps/fullroom/gate-approach.tres",
       "tile_size": 64,
       "solid": [
         "1111111111110000111111111111",
@@ -637,7 +637,7 @@
         "floor": 1
       },
       "map_id": 2,
-      "background": "res://assets/maps/fullroom/gate-bailey.webp",
+      "background": "res://assets/maps/fullroom/gate-bailey.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111",
@@ -989,7 +989,7 @@
       },
       "map_id": 3,
       "unreachableByDesign": true,
-      "background": "res://assets/maps/fullroom/orig-3.webp",
+      "background": "res://assets/maps/fullroom/orig-3.tres",
       "tile_size": 64,
       "solid": [
         "1111001111111111111111111111111111111111",
@@ -1360,7 +1360,7 @@
           }
         }
       },
-      "background": "res://assets/maps/fullroom/throne-hall.webp",
+      "background": "res://assets/maps/fullroom/throne-hall.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111111111111111111111",
@@ -1811,7 +1811,7 @@
         "floor": 2
       },
       "map_id": 5,
-      "background": "res://assets/maps/fullroom/orig-5.webp",
+      "background": "res://assets/maps/fullroom/orig-5.tres",
       "tile_size": 64,
       "solid": [
         "110001111111111111111111111111111111111111111111",
@@ -2206,7 +2206,7 @@
         "floor": 2
       },
       "map_id": 6,
-      "background": "res://assets/maps/fullroom/orig-6.webp",
+      "background": "res://assets/maps/fullroom/orig-6.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111",
@@ -3165,7 +3165,7 @@
         "floor": 1
       },
       "map_id": 7,
-      "background": "res://assets/maps/fullroom/gate-hall.webp",
+      "background": "res://assets/maps/fullroom/gate-hall.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111111111111111",
@@ -4210,7 +4210,7 @@
         "floor": 3
       },
       "map_id": 8,
-      "background": "res://assets/maps/fullroom/clock-gears.webp",
+      "background": "res://assets/maps/fullroom/clock-gears.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111",
@@ -4798,7 +4798,7 @@
         "floor": 3
       },
       "map_id": 9,
-      "background": "res://assets/maps/fullroom/clock-stairs.webp",
+      "background": "res://assets/maps/fullroom/clock-stairs.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111",
@@ -5756,7 +5756,7 @@
         "floor": 3
       },
       "map_id": 10,
-      "background": "res://assets/maps/fullroom/clock-bell.webp",
+      "background": "res://assets/maps/fullroom/clock-bell.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111111111111111111111111",
@@ -6562,7 +6562,7 @@
         "floor": 3
       },
       "map_id": 11,
-      "background": "res://assets/maps/fullroom/clock-bridge.webp",
+      "background": "res://assets/maps/fullroom/clock-bridge.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111111111111111111",
@@ -6984,7 +6984,7 @@
           }
         }
       },
-      "background": "res://assets/maps/fullroom/clock-sanctum.webp",
+      "background": "res://assets/maps/fullroom/clock-sanctum.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111",
@@ -7244,7 +7244,7 @@
         "floor": 2
       },
       "map_id": 13,
-      "background": "res://assets/maps/fullroom/catacomb-stairs.webp",
+      "background": "res://assets/maps/fullroom/catacomb-stairs.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111",
@@ -7596,7 +7596,7 @@
         "floor": 2
       },
       "map_id": 14,
-      "background": "res://assets/maps/fullroom/catacomb-cistern.webp",
+      "background": "res://assets/maps/fullroom/catacomb-cistern.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111",
@@ -7892,7 +7892,7 @@
         "floor": 2
       },
       "map_id": 15,
-      "background": "res://assets/maps/fullroom/catacomb-ossuary.webp",
+      "background": "res://assets/maps/fullroom/catacomb-ossuary.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111",
@@ -8456,7 +8456,7 @@
         "floor": 2
       },
       "map_id": 16,
-      "background": "res://assets/maps/fullroom/catacomb-vault.webp",
+      "background": "res://assets/maps/fullroom/catacomb-vault.tres",
       "tile_size": 64,
       "solid": [
         "11111111111100011111",
@@ -8732,7 +8732,7 @@
         "floor": 2
       },
       "map_id": 17,
-      "background": "res://assets/maps/fullroom/catacomb-chapel.webp",
+      "background": "res://assets/maps/fullroom/catacomb-chapel.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111111",
@@ -9083,7 +9083,7 @@
         "floor": 2
       },
       "map_id": 18,
-      "background": "res://assets/maps/fullroom/orig-18.webp",
+      "background": "res://assets/maps/fullroom/orig-18.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111",
@@ -9340,7 +9340,7 @@
           }
         }
       },
-      "background": "res://assets/maps/fullroom/catacomb-sanctum.webp",
+      "background": "res://assets/maps/fullroom/catacomb-sanctum.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111",
@@ -9685,7 +9685,7 @@
         "floor": 2
       },
       "map_id": 20,
-      "background": "res://assets/maps/fullroom/orig-20.webp",
+      "background": "res://assets/maps/fullroom/orig-20.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111001111",
@@ -10079,7 +10079,7 @@
         "floor": 2
       },
       "map_id": 21,
-      "background": "res://assets/maps/fullroom/orig-21.webp",
+      "background": "res://assets/maps/fullroom/orig-21.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111",
@@ -10489,7 +10489,7 @@
         "floor": 4
       },
       "map_id": 22,
-      "background": "res://assets/maps/fullroom/gallery-approach.webp",
+      "background": "res://assets/maps/fullroom/gallery-approach.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111",
@@ -10895,7 +10895,7 @@
         "floor": 4
       },
       "map_id": 23,
-      "background": "res://assets/maps/fullroom/gallery-mirror-hall.webp",
+      "background": "res://assets/maps/fullroom/gallery-mirror-hall.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111",
@@ -11413,7 +11413,7 @@
         "floor": 4
       },
       "map_id": 24,
-      "background": "res://assets/maps/fullroom/gallery-rest.webp",
+      "background": "res://assets/maps/fullroom/gallery-rest.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111111111",
@@ -11825,7 +11825,7 @@
         "floor": 4
       },
       "map_id": 25,
-      "background": "res://assets/maps/fullroom/gallery-portrait-hall.webp",
+      "background": "res://assets/maps/fullroom/gallery-portrait-hall.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111",
@@ -12133,7 +12133,7 @@
           }
         }
       },
-      "background": "res://assets/maps/fullroom/gallery-sanctum.webp",
+      "background": "res://assets/maps/fullroom/gallery-sanctum.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111",
@@ -12511,7 +12511,7 @@
         "floor": 5
       },
       "map_id": 27,
-      "background": "res://assets/maps/fullroom/library-atrium.webp",
+      "background": "res://assets/maps/fullroom/library-atrium.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111",
@@ -13057,7 +13057,7 @@
         "floor": 5
       },
       "map_id": 28,
-      "background": "res://assets/maps/fullroom/library-stacks.webp",
+      "background": "res://assets/maps/fullroom/library-stacks.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111",
@@ -13416,7 +13416,7 @@
         "floor": 5
       },
       "map_id": 29,
-      "background": "res://assets/maps/fullroom/library-archive.webp",
+      "background": "res://assets/maps/fullroom/library-archive.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111",
@@ -13863,7 +13863,7 @@
         "floor": 5
       },
       "map_id": 30,
-      "background": "res://assets/maps/fullroom/library-observatory.webp",
+      "background": "res://assets/maps/fullroom/library-observatory.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111111",
@@ -14315,7 +14315,7 @@
           "gold": 380
         }
       },
-      "background": "res://assets/maps/fullroom/library-seal.webp",
+      "background": "res://assets/maps/fullroom/library-seal.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111111111111111111",
@@ -14964,7 +14964,7 @@
         "floor": 3
       },
       "map_id": 32,
-      "background": "res://assets/maps/fullroom/orig-32.webp",
+      "background": "res://assets/maps/fullroom/orig-32.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111",
@@ -15729,7 +15729,7 @@
         "floor": 3
       },
       "map_id": 33,
-      "background": "res://assets/maps/fullroom/orig-33.webp",
+      "background": "res://assets/maps/fullroom/orig-33.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111111",
@@ -16441,7 +16441,7 @@
         "floor": 3
       },
       "map_id": 34,
-      "background": "res://assets/maps/fullroom/orig-34.webp",
+      "background": "res://assets/maps/fullroom/orig-34.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111111111",
@@ -16936,7 +16936,7 @@
         "floor": 3
       },
       "map_id": 35,
-      "background": "res://assets/maps/fullroom/orig-35.webp",
+      "background": "res://assets/maps/fullroom/orig-35.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111",
@@ -17531,7 +17531,7 @@
         "floor": 3
       },
       "map_id": 36,
-      "background": "res://assets/maps/fullroom/orig-36.webp",
+      "background": "res://assets/maps/fullroom/orig-36.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111111",
@@ -17921,7 +17921,7 @@
         "floor": 3
       },
       "map_id": 37,
-      "background": "res://assets/maps/fullroom/orig-37.webp",
+      "background": "res://assets/maps/fullroom/orig-37.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111",
@@ -18296,7 +18296,7 @@
         "floor": 3
       },
       "map_id": 38,
-      "background": "res://assets/maps/fullroom/orig-38.webp",
+      "background": "res://assets/maps/fullroom/orig-38.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111",
@@ -18568,7 +18568,7 @@
         "floor": 4
       },
       "map_id": 39,
-      "background": "res://assets/maps/fullroom/orig-39.webp",
+      "background": "res://assets/maps/fullroom/orig-39.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111",
@@ -19108,7 +19108,7 @@
         "floor": 4
       },
       "map_id": 40,
-      "background": "res://assets/maps/fullroom/orig-40.webp",
+      "background": "res://assets/maps/fullroom/orig-40.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111",
@@ -19539,7 +19539,7 @@
         "floor": 4
       },
       "map_id": 41,
-      "background": "res://assets/maps/fullroom/orig-41.webp",
+      "background": "res://assets/maps/fullroom/orig-41.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111",
@@ -20850,7 +20850,7 @@
         "floor": 2
       },
       "map_id": 42,
-      "background": "res://assets/maps/fullroom/orig-42.webp",
+      "background": "res://assets/maps/fullroom/orig-42.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111111111111",
@@ -21306,7 +21306,7 @@
         "floor": 2
       },
       "map_id": 43,
-      "background": "res://assets/maps/fullroom/orig-43.webp",
+      "background": "res://assets/maps/fullroom/orig-43.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111",
@@ -21802,7 +21802,7 @@
         "floor": 2
       },
       "map_id": 44,
-      "background": "res://assets/maps/fullroom/orig-44.webp",
+      "background": "res://assets/maps/fullroom/orig-44.tres",
       "tile_size": 64,
       "solid": [
         "110011111111111111111111",
@@ -22061,7 +22061,7 @@
         "floor": 2
       },
       "map_id": 45,
-      "background": "res://assets/maps/fullroom/orig-45.webp",
+      "background": "res://assets/maps/fullroom/orig-45.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111",
@@ -22339,7 +22339,7 @@
         "floor": 2
       },
       "map_id": 46,
-      "background": "res://assets/maps/fullroom/orig-46.webp",
+      "background": "res://assets/maps/fullroom/orig-46.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111",
@@ -22632,7 +22632,7 @@
         "floor": 2
       },
       "map_id": 47,
-      "background": "res://assets/maps/fullroom/orig-47.webp",
+      "background": "res://assets/maps/fullroom/orig-47.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111",
@@ -22881,7 +22881,7 @@
         "floor": 2
       },
       "map_id": 48,
-      "background": "res://assets/maps/fullroom/orig-48.webp",
+      "background": "res://assets/maps/fullroom/orig-48.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111",
@@ -23117,7 +23117,7 @@
         "floor": 2
       },
       "map_id": 49,
-      "background": "res://assets/maps/fullroom/orig-49.webp",
+      "background": "res://assets/maps/fullroom/orig-49.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111",
@@ -23668,7 +23668,7 @@
         "floor": 5
       },
       "map_id": 50,
-      "background": "res://assets/maps/fullroom/orig-50.webp",
+      "background": "res://assets/maps/fullroom/orig-50.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111",
@@ -24545,7 +24545,7 @@
         "floor": 5
       },
       "map_id": 51,
-      "background": "res://assets/maps/fullroom/orig-51.webp",
+      "background": "res://assets/maps/fullroom/orig-51.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111111111",
@@ -25054,7 +25054,7 @@
         "floor": 6
       },
       "map_id": 52,
-      "background": "res://assets/maps/fullroom/orig-52.webp",
+      "background": "res://assets/maps/fullroom/orig-52.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111",
@@ -25510,7 +25510,7 @@
         "floor": 6
       },
       "map_id": 53,
-      "background": "res://assets/maps/fullroom/orig-53.webp",
+      "background": "res://assets/maps/fullroom/orig-53.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111",
@@ -25911,7 +25911,7 @@
         "floor": 6
       },
       "map_id": 54,
-      "background": "res://assets/maps/fullroom/orig-54.webp",
+      "background": "res://assets/maps/fullroom/orig-54.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111111111",
@@ -26201,7 +26201,7 @@
         "floor": 6
       },
       "map_id": 55,
-      "background": "res://assets/maps/fullroom/orig-55.webp",
+      "background": "res://assets/maps/fullroom/orig-55.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111",
@@ -27838,7 +27838,7 @@
         "floor": 6
       },
       "map_id": 60,
-      "background": "res://assets/maps/fullroom/throne-antechamber.webp",
+      "background": "res://assets/maps/fullroom/throne-antechamber.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111",
@@ -29287,7 +29287,7 @@
         "floor": 7
       },
       "map_id": 61,
-      "background": "res://assets/maps/fullroom/orig-61.webp",
+      "background": "res://assets/maps/fullroom/orig-61.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111",
@@ -30832,7 +30832,7 @@
         "floor": 7
       },
       "map_id": 62,
-      "background": "res://assets/maps/fullroom/orig-62.webp",
+      "background": "res://assets/maps/fullroom/orig-62.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111",
@@ -31288,7 +31288,7 @@
         "floor": 7
       },
       "map_id": 63,
-      "background": "res://assets/maps/fullroom/orig-63.webp",
+      "background": "res://assets/maps/fullroom/orig-63.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111",
@@ -31596,7 +31596,7 @@
         "floor": 7
       },
       "map_id": 64,
-      "background": "res://assets/maps/fullroom/orig-64.webp",
+      "background": "res://assets/maps/fullroom/orig-64.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111",
@@ -32023,7 +32023,7 @@
         "floor": 7
       },
       "map_id": 65,
-      "background": "res://assets/maps/fullroom/orig-65.webp",
+      "background": "res://assets/maps/fullroom/orig-65.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111111111",
@@ -32471,7 +32471,7 @@
         "floor": 7
       },
       "map_id": 66,
-      "background": "res://assets/maps/fullroom/orig-66.webp",
+      "background": "res://assets/maps/fullroom/orig-66.tres",
       "tile_size": 64,
       "solid": [
         "000000000000000000000000000",
@@ -32893,7 +32893,7 @@
         "floor": 9
       },
       "map_id": 70,
-      "background": "res://assets/maps/fullroom/orig-70.webp",
+      "background": "res://assets/maps/fullroom/orig-70.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111",
@@ -33278,7 +33278,7 @@
         "floor": 9
       },
       "map_id": 71,
-      "background": "res://assets/maps/fullroom/orig-71.webp",
+      "background": "res://assets/maps/fullroom/orig-71.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111111111111111",
@@ -34214,7 +34214,7 @@
         "floor": 9
       },
       "map_id": 72,
-      "background": "res://assets/maps/fullroom/orig-72.webp",
+      "background": "res://assets/maps/fullroom/orig-72.tres",
       "tile_size": 64,
       "solid": [
         "1111111111111111111111111",
@@ -34630,7 +34630,7 @@
         "floor": 9
       },
       "map_id": 73,
-      "background": "res://assets/maps/fullroom/orig-73.webp",
+      "background": "res://assets/maps/fullroom/orig-73.tres",
       "tile_size": 64,
       "solid": [
         "11111111111111111111111111111111",
@@ -35094,7 +35094,7 @@
         "floor": 9
       },
       "map_id": 74,
-      "background": "res://assets/maps/fullroom/orig-74.webp",
+      "background": "res://assets/maps/fullroom/orig-74.tres",
       "tile_size": 64,
       "solid": [
         "111111111111111",
