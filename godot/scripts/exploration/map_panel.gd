@@ -2,6 +2,7 @@ extends Control
 
 signal closed
 
+const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const ROOM := Color("18a0e7")
 const PASSAGE := Color("2a53d2")
@@ -90,11 +91,15 @@ func _ready() -> void:
 	add_child(background)
 	var body := VBoxContainer.new()
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	body.offset_left = 14
-	body.offset_top = 10
-	body.offset_right = -14
-	body.offset_bottom = -12
 	add_child(body)
+	var fit := func() -> void:
+		var safe := UILayout.portrait_safe_rect(self, size) if UILayout.is_portrait(self) else Rect2(Vector2.ZERO, size)
+		body.offset_left = safe.position.x + 14
+		body.offset_top = safe.position.y + 10
+		body.offset_right = safe.end.x - size.x - 14
+		body.offset_bottom = safe.end.y - size.y - 12
+	resized.connect(fit)
+	fit.call()
 	var heading := HBoxContainer.new()
 	body.add_child(heading)
 	_title = UIStyle.make_heading("", 20)

@@ -15,6 +15,7 @@ const INK := UIStyle.TEXT
 const MUTED := UIStyle.TEXT_MUTED
 
 var battle
+var _portrait_panel: Panel
 
 var _turn_chip_pool: Array = []
 var _turn_waiting_label: Label = null
@@ -129,6 +130,7 @@ func build_interface() -> void:
 	b._ui_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b._ui_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.add_child(b._ui_layer)
+	_portrait_panel = UILayout.add_portrait_dock(b._ui_layer)
 
 	build_header()
 	build_log_panel()
@@ -187,6 +189,16 @@ func build_header() -> void:
 	b._auto_button.add_theme_color_override("font_hover_color", UIStyle.GOLD_BRIGHT)
 	b._auto_button.add_theme_color_override("font_pressed_color", UIStyle.GOLD)
 	b._auto_button.add_theme_color_override("font_disabled_color", UIStyle.TEXT_DIM)
+
+	b._auto_button.pressed.connect(b._toggle_auto_battle)
+	b._ui_layer.add_child(b._auto_button)
+
+
+func style_auto_button(portrait: bool) -> void:
+	var b = battle
+	if portrait:
+		UIStyle.indigo_action(b._auto_button)
+		return
 	b._auto_button.add_theme_stylebox_override("normal", UIStyle.touch_style(
 		Color(1, 1, 1, 0.035), Color.TRANSPARENT, 16
 	))
@@ -197,9 +209,6 @@ func build_header() -> void:
 		Color(0.874, 0.741, 0.510, 0.15), Color.TRANSPARENT, 16
 	))
 	b._auto_button.add_theme_stylebox_override("focus", UIStyle.focus_style())
-	b._auto_button.pressed.connect(b._toggle_auto_battle)
-	b._ui_layer.add_child(b._auto_button)
-
 
 func build_log_panel() -> void:
 	var b = battle
@@ -341,6 +350,24 @@ func layout_ui() -> void:
 		b._log_panel.size = Vector2(300.0, 92.0)
 		layout_command_panel()
 
+	var portrait := UILayout.is_portrait(b)
+	_portrait_panel.visible = portrait
+	if portrait:
+		var dock := UILayout.portrait_dock(b, design_size)
+		var safe := UILayout.portrait_safe_rect(b, design_size)
+		var slot := UILayout.portrait_action_slot(dock)
+		b._backdrop.offset_bottom = dock.position.y * scale - view_size.y
+		b._backdrop.queue_redraw()
+		UILayout.fit_portrait_dock(_portrait_panel, Rect2(dock.position * scale, dock.size * scale), view_size)
+		b._auto_button.position = slot.position * scale
+		b._auto_button.size = slot.size * scale
+		b._encounter_panel.position = (safe.position + Vector2(8, 8)) * scale
+		b._encounter_panel.size = Vector2(safe.size.x - 16, 58) * scale
+		b._turn_panel.position = (safe.position + Vector2(8, 70)) * scale
+		b._turn_panel.size = Vector2(safe.size.x - 16, 48) * scale
+		b._log_panel.position = (dock.position + Vector2(8, 10)) * scale
+		b._log_panel.size = Vector2(safe.size.x - slot.size.x - 38, 55) * scale
+
 	b._result_panel.custom_minimum_size = Vector2(minf(680.0, design_size.x - 24.0) * scale, minf(290.0, design_size.y - 24.0) * scale) if b._compact else Vector2(680.0, 310.0)
 
 	apply_responsive_fonts()
@@ -380,6 +407,21 @@ func apply_responsive_fonts() -> void:
 
 func layout_fighters(view_size: Vector2) -> void:
 	var b = battle
+	if UILayout.is_portrait(b):
+		var safe := UILayout.portrait_safe_rect(b, view_size)
+		var dock := UILayout.portrait_dock(b, view_size)
+		var top: float = minf(safe.position.y + px(119.0, 119.0), dock.position.y * 0.5)
+		var region := Rect2(Vector2(safe.position.x, top), Vector2(safe.size.x, dock.position.y - top))
+		var card := Vector2(region.size.x / 3.0, region.size.y * 0.49)
+		var foes: Array[Vector2] = []
+		var heroes := []
+		for i in b.enemies.size():
+			foes.append(Vector2(region.get_center().x + (i - b.enemies.size() * 0.5) * card.x, top))
+		for i in b.allies.size():
+			heroes.append({"position": Vector2(region.get_center().x + (i - b.allies.size() * 0.5) * card.x,
+				dock.position.y - card.y - 3.0), "size": card, "plate_scale": 0.9})
+		_position_fighters(foes, card, heroes, 1.0)
+		return
 	if b._compact:
 		layout_compact_fighters()
 		return
@@ -513,6 +555,12 @@ func layout_command_panel() -> void:
 	var scale: float = b._ui_scale if b._compact else 1.0
 	var design_size: Vector2 = view_size / scale
 	var expanded: bool = b._command_mode in ["skills", "items", "item_target"]
+	if UILayout.is_portrait(b):
+		var dock := UILayout.portrait_dock(b, design_size)
+		var top := dock.position.y + 70.0
+		b._command_panel.position = Vector2(dock.position.x + 8.0, top) * scale
+		b._command_panel.size = Vector2(dock.size.x - 16.0, dock.end.y - top - 8.0) * scale
+		return
 	if expanded:
 		var panel_w := minf(700.0, design_size.x - 28.0) if b._compact else minf(760.0, view_size.x - 48.0)
 		var panel_h := minf(310.0, design_size.y - 84.0) if b._compact else minf(390.0, view_size.y - 140.0)
@@ -556,8 +604,16 @@ func build_root_menu() -> void:
 	var actor: Dictionary = b._active_ally()
 	var actor_name := str(actor.get("name", "行动"))
 	b._command_title.text = "%s · 行动" % actor_name if not actor.is_empty() else "行动"
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var row: Container
+	if UILayout.is_portrait(b):
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		row = grid
+	else:
+		row = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
 	b._command_box.add_child(row)
 	var disabled: bool = b.auto_battle or not b._waiting_for_command
 	var defs := [
@@ -783,8 +839,9 @@ func build_target_menu() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	b._command_box.add_child(row)
-	var previous := make_command_button("" if b._compact else "上一个", "back", false)
-	var next := make_command_button("" if b._compact else "下一个", "arrow", false)
+	var portrait := UILayout.is_portrait(b)
+	var previous := make_command_button("上个" if portrait else ("" if b._compact else "上一个"), "back", false)
+	var next := make_command_button("下个" if portrait else ("" if b._compact else "下一个"), "arrow", false)
 	var confirm := make_command_button("确认", "sword", false)
 	var cancel := make_command_button("取消", "close", false)
 	previous.pressed.connect(b._cycle_target.bind(-1))

@@ -40,6 +40,8 @@ var _back_button: Button
 var _nav_panel: PanelContainer
 var _frame_panel: PanelContainer
 var _menu_body: VBoxContainer
+var _menu_columns: BoxContainer
+var _menu_navigation: GridContainer
 var _workspace: ScrollContainer
 var _narrow := false
 
@@ -116,7 +118,8 @@ func _build_interface() -> void:
 
 	root.add_child(UIStyle.indigo_rule())
 
-	var body := HBoxContainer.new()
+	var body := BoxContainer.new()
+	_menu_columns = body
 	body.size_flags_vertical = SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 16)
 	root.add_child(body)
@@ -127,8 +130,10 @@ func _build_interface() -> void:
 	_nav_panel.add_theme_stylebox_override("panel", rail)
 	body.add_child(_nav_panel)
 
-	var sidebar := VBoxContainer.new()
-	sidebar.add_theme_constant_override("separation", 2)
+	var sidebar := GridContainer.new()
+	_menu_navigation = sidebar
+	sidebar.add_theme_constant_override("h_separation", 4)
+	sidebar.add_theme_constant_override("v_separation", 2)
 	var nav_scroll := ScrollContainer.new()
 	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -151,6 +156,7 @@ func _build_interface() -> void:
 		var key := str(entry[0])
 		var button := UIStyle.action(str(entry[1]))
 		button.custom_minimum_size.y = 40
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_mode = Control.FOCUS_NONE
 		UIStyle.apply_button_icon(button, str(entry[2]), 17)
@@ -161,6 +167,7 @@ func _build_interface() -> void:
 
 	var map_button := UIStyle.make_button("地图", func() -> void: map_requested.emit())
 	map_button.custom_minimum_size.y = 40
+	map_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UIStyle.apply_button_icon(map_button, "book-open", 17)
 	map_button.add_theme_constant_override("h_separation", 8)
@@ -228,7 +235,14 @@ func _resize_frame() -> void:
 	_frame_panel.add_theme_stylebox_override("panel", UIStyle.indigo_frame(16 if compact else 20, 8 if compact else 14))
 	_menu_body.add_theme_constant_override("separation", 7 if compact else 12)
 	_content_box.add_theme_constant_override("separation", 8 if compact else 13)
-	_nav_panel.custom_minimum_size.x = 136.0 if compact else 168.0
+	var portrait := UILayout.is_portrait(self)
+	_menu_columns.vertical = portrait
+	_menu_navigation.columns = 2 if portrait else 1
+	_menu_columns.move_child(_nav_panel, 0 if portrait else 1)
+	_nav_panel.custom_minimum_size = Vector2(0, 192) if portrait else Vector2(136.0 if compact else 168.0, 0)
+	if portrait:
+		var safe := UILayout.portrait_safe_rect(self, size)
+		_frame_panel.custom_minimum_size = (safe.size - Vector2(24, 32)).max(Vector2.ONE)
 	for button: Button in _nav_buttons.values():
 		button.custom_minimum_size.y = 35 if compact else 40
 	_page_title.add_theme_font_size_override("font_size", 25 if compact else 29)
@@ -459,7 +473,7 @@ func _make_hero_card(hero_id: String, is_active: bool, on_click: Callable, actio
 
 	if on_click.is_valid():
 		var btn := UIStyle.action(action_text if not action_text.is_empty() else "详情")
-		btn.custom_minimum_size = Vector2(88, 42)
+		btn.custom_minimum_size = Vector2(64 if UILayout.is_portrait(self) else 88, 42)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(on_click)
 		row.add_child(btn)

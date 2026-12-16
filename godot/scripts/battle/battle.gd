@@ -60,6 +60,7 @@ var _fx = BattleFxScript.new()
 var _ui := BattleUIScript.new(self)
 var _ui_scale := 1.0
 var _auto_style_mode := -1
+var _auto_style_portrait := false
 var _auto_style: StyleBoxFlat = null
 
 var _stage: Control
@@ -334,13 +335,22 @@ func _update_auto_button() -> void:
 	_auto_button.add_theme_color_override("font_hover_color", UIStyle.GOLD_BRIGHT if auto_battle else UIStyle.TEXT)
 	_auto_button.add_theme_font_size_override("font_size", _ui.physical_font_size(14, 14))
 	# StyleBoxFlat 按 auto_speed_mode 缓存，避免每次刷新都重新分配。
-	if _auto_style == null or _auto_style_mode != auto_speed_mode:
-		_auto_style = StyleBoxFlat.new()
-		_auto_style.bg_color = fill_col
-		_auto_style.border_color = border_col
-		_auto_style.set_border_width_all(1)
-		_auto_style.set_corner_radius_all(12)
-		_auto_style.anti_aliasing = true
+	var portrait := UILayout.is_portrait(self)
+	if _auto_style == null or _auto_style_mode != auto_speed_mode or _auto_style_portrait != portrait:
+		if _auto_style == null or _auto_style_portrait != portrait:
+			_ui.style_auto_button(portrait)
+		if portrait:
+			_auto_style = UIStyle.indigo_button("pressed" if auto_battle else "normal")
+			if auto_battle:
+				_auto_style.border_color = border_col
+		else:
+			_auto_style = StyleBoxFlat.new()
+			_auto_style.bg_color = fill_col
+			_auto_style.border_color = border_col
+			_auto_style.set_border_width_all(1)
+			_auto_style.set_corner_radius_all(12)
+			_auto_style.anti_aliasing = true
+		_auto_style_portrait = portrait
 		_auto_style_mode = auto_speed_mode
 		_auto_button.add_theme_stylebox_override("normal", _auto_style)
 

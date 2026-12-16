@@ -1,5 +1,6 @@
 extends Node2D
 
+const UILayout = preload("res://scripts/core/ui_layout.gd")
 signal encounter_requested(encounter_id: String)
 signal boss_requested(event_data: Dictionary)
 signal room_entered(room_data: Dictionary)
@@ -270,6 +271,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if touch_event.index != 0:
 			return
 		if touch_event.pressed:
+			if not _hud.accepts_stick_at(touch_event.position):
+				return
 			_stick_touch_index = 0
 			_stick_mouse_active = false
 			_stick_origin = touch_event.position
@@ -280,7 +283,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var was_moved := _stick_moved
 			var drag := touch_event.position - _stick_origin
 			_cancel_virtual_stick()
-			if not was_moved and drag.length() <= TAP_MAX_DRAG:
+			if not UILayout.is_portrait(self) and not was_moved and drag.length() <= TAP_MAX_DRAG:
 				_try_tap_to_move(touch_event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
@@ -299,6 +302,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mouse_event := event as InputEventMouseButton
 		if mouse_event.button_index == MOUSE_BUTTON_LEFT and _stick_touch_index < 0:
 			if mouse_event.pressed:
+				if not _hud.accepts_stick_at(mouse_event.position):
+					return
 				_stick_mouse_active = true
 				_stick_origin = mouse_event.position
 				_stick_direction = ""
@@ -308,7 +313,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				var was_moved := _stick_moved
 				var drag := mouse_event.position - _stick_origin
 				_cancel_virtual_stick()
-				if not was_moved and drag.length() <= 8.0:
+				if not UILayout.is_portrait(self) and not was_moved and drag.length() <= 8.0:
 					_try_tap_to_move(mouse_event.position)
 	elif event is InputEventMouseMotion:
 		if _stick_mouse_active and _stick_touch_index < 0:

@@ -40,6 +40,7 @@ while read -r scene marker; do
     count=$((count + 1))
 done <<'CASES'
 tests/integration_smoke INTEGRATION_OK
+tests/portrait_layout_smoke PORTRAIT_LAYOUT_OK
 tests/battle_feedback_smoke BATTLE_FEEDBACK_OK
 tests/fairy_shutter_smoke FAIRY_SHUTTER_SMOKE_OK
 tests/skill_fx_smoke SKILL_FX_OK

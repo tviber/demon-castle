@@ -39,6 +39,7 @@ var _toast_queue: Array[Dictionary] = []
 var _toast_showing := false
 var _flash_tween: Tween
 var _heal_tween: Tween
+var _portrait_panel: Panel
 var _stick_base: Control
 var _stick_thumb: Control
 var _message_open := false
@@ -104,6 +105,7 @@ func set_controls_enabled(value: bool) -> void:
 		_menu_button.modulate = Color(1, 1, 1, 1) if value else Color(1, 1, 1, 0.55)
 	if _map_button != null:
 		_map_button.disabled = not value
+	set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
 
 
 func set_world_hud_visible(value: bool) -> void:
@@ -111,19 +113,31 @@ func set_world_hud_visible(value: bool) -> void:
 		_root.visible = value
 		if value:
 			_drain_toasts()
-	if not value:
-		set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
+	set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
 
 
 func set_virtual_stick(center: Vector2, offset: Vector2, visible_value: bool) -> void:
 	if _stick_base == null:
 		return
-	_stick_base.visible = visible_value and _root.visible and not _message_open
+	var portrait := UILayout.is_portrait(self)
+	_stick_base.visible = (visible_value or (portrait and _controls_enabled)) and _root.visible and not _message_open
 	if not visible_value:
+		if portrait:
+			_stick_base.position = portrait_stick_zone().get_center() - _stick_base.size * 0.5
+			_stick_thumb.position = (_stick_base.size - _stick_thumb.size) * 0.5
 		return
 	var local_center := _root.get_global_transform_with_canvas().affine_inverse() * center
-	_stick_base.position = local_center - _stick_base.size * 0.5
-	_stick_thumb.position = (_stick_base.size - _stick_thumb.size) * 0.5 + offset.limit_length(42.0)
+	var radius := _stick_base.size * 0.5
+	var thumb_travel := 42.0
+	if portrait:
+		var zone := portrait_stick_zone()
+		var lower := zone.position + radius
+		var upper := zone.end - radius
+		# Keep the artwork in its zone without changing the world input origin.
+		local_center = local_center.clamp(lower.min(zone.get_center()), upper.max(zone.get_center()))
+		thumb_travel = minf(thumb_travel, radius.x - _stick_thumb.size.x * 0.5)
+	_stick_base.position = local_center - radius
+	_stick_thumb.position = (_stick_base.size - _stick_thumb.size) * 0.5 + offset.limit_length(thumb_travel)
 
 
 func hide_room_banner() -> void:
@@ -182,6 +196,7 @@ func close_message(emit_signal: bool = true) -> void:
 	dialogue_focus = Vector2i(-1, -1)
 	_message_dim.hide()
 	dialogue.clear()
+	set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
 	if emit_signal:
 		message_closed.emit()
 	_drain_toasts()
@@ -238,6 +253,7 @@ func _build_interface() -> void:
 	_root.theme = _theme
 	add_child(_root)
 	UILayout.apply_design_canvas(_root, self)
+	_portrait_panel = UILayout.add_portrait_dock(_root)
 	_build_top_left()
 	_build_virtual_stick()
 	_build_touch_controls()
@@ -309,10 +325,13 @@ func _build_top_left() -> void:
 func _build_virtual_stick() -> void:
 	var base := Panel.new()
 	base.name = "FloatingStick"
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base.size = Vector2(128.0, 128.0)
 	base.visible = false
 	var base_style := StyleBoxFlat.new()
 	base_style.bg_color = Color(UIStyle.BG, 0.48)
+	base_style.border_color = Color(UIStyle.GOLD, 0.46)
+	base_style.set_border_width_all(0)
 	base_style.set_corner_radius_all(64)
 	base_style.corner_detail = 20
 	base_style.anti_aliasing = true
@@ -321,6 +340,7 @@ func _build_virtual_stick() -> void:
 	_stick_base = base
 	var thumb := Panel.new()
 	thumb.name = "Thumb"
+	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	thumb.size = Vector2(54.0, 54.0)
 	var thumb_style := StyleBoxFlat.new()
 	thumb_style.bg_color = Color(UIStyle.GOLD, 0.52)
@@ -550,12 +570,36 @@ func _apply_responsive_layout() -> void:
 		_place_control(_banner_panel, Rect2((design.x - 420.0) * 0.5, 86.0, 420.0, 58.0))
 		_place_control(_toast_panel, Rect2((design.x - 520.0) * 0.5, 250.0, 520.0, 50.0))
 
+	var portrait := UILayout.is_portrait(self)
+	_portrait_panel.visible = portrait
+	var stick_style := _stick_base.get_theme_stylebox("panel") as StyleBoxFlat
+	stick_style.set_border_width_all(1 if portrait else 0)
+	if portrait:
+		var dock := UILayout.portrait_dock(self, design)
+		var slot := UILayout.portrait_action_slot(dock)
+		UILayout.fit_portrait_dock(_portrait_panel, dock, design)
+		_place_control(_map_button, slot)
+		_place_control(_menu_button, Rect2(slot.position + Vector2(0, 58), slot.size))
+		var safe := UILayout.portrait_safe_rect(self, design)
+		_area_panel.position = safe.position + Vector2(outer, outer)
+		_place_control(_toast_panel, Rect2(safe.position + Vector2(12, 66), Vector2(safe.size.x - 24, 46)))
+	set_virtual_stick(Vector2.ZERO, Vector2.ZERO, false)
 	_banner_panel.pivot_offset = _banner_panel.size * 0.5
 	_room_label.add_theme_font_size_override("font_size", 16 if compact else 18)
 	_banner_area_label.add_theme_font_size_override("font_size", 13)
 	_banner_room_label.add_theme_font_size_override("font_size", 19 if compact else 24)
 	_banner_subtitle_label.add_theme_font_size_override("font_size", 15)
 	_banner_area_label.visible = false
+
+
+func portrait_stick_zone() -> Rect2:
+	var dock := UILayout.portrait_dock(self, _root.size)
+	return Rect2(dock.position + Vector2(10, 10), Vector2(dock.size.x * 0.57 - 10, dock.size.y - 20))
+
+
+func accepts_stick_at(point: Vector2) -> bool:
+	return not UILayout.is_portrait(self) or portrait_stick_zone().has_point(
+		_root.get_global_transform_with_canvas().affine_inverse() * point)
 
 
 func _place_control(control: Control, rect: Rect2) -> void:
