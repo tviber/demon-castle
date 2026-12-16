@@ -218,9 +218,23 @@ func _show_settings() -> void:
 	var audio := AudioSettings.new()
 	column.add_child(audio)
 	column.add_child(DisplaySettings.new())
+	var export_button := UIStyle.make_button("导出存档", _copy_title_save)
+	export_button.name = "TitleSaveExport"
+	export_button.custom_minimum_size.y = 44
+	export_button.disabled = not GameState.any_slot_saved()
+	column.add_child(export_button)
 	column.add_child(_modal_back_button())
 	audio.focus_music()
 	_fade_in(screen)
+
+
+func _copy_title_save() -> void:
+	var exported := GameState.export_saved_game_json()
+	if exported.is_empty():
+		_show_toast("没有可读取的存档，原文件未改动。")
+		return
+	DisplayServer.clipboard_set(exported)
+	_show_toast("存档已复制到剪贴板。")
 
 
 func _request_new_game() -> void:
