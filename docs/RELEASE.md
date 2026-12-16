@@ -47,15 +47,16 @@ scripts/ci.sh --release   # 从头执行检查并打包，不上传
 - [不发布预演 49845262271](https://github.com/tviber/demon-castle/actions/runs/49845262271) 从触发到预演收集完成用时 8:31；macOS 作业运行 2:15，其中不再编译引擎，另有约 6 分钟排队。双架构签名及原生启动通过。该运行没有 GitHub Release 上传，不能读作正式发布耗时。
 - 归档下载失败、源码/工具版本或构建脚本变化时走精确缓存或源码编译。摘要不符则立即失败。更换基线前先让新配方完成源码构建和正式验证，再从该发布独立核对归档和运行库 SHA256，更新脚本中的固定值。工具链镜像更新本身不再要求重新编译已验证的发行二进制。
 - 源码构建时保持单台 macOS runner 内两个架构逐个编译，避免超出标准 runner 的处理器和内存预算或再排队。编译、官方 Godot 导出和最终已打包应用检查复用这一台机器，不跳过原生检验。Mac 启动测试验证最终下载档内的通用二进制、临时签名、版本与资源；不等于真机游玩或公证。
-- 隔离预演可选择 `xcode-27` Apple Silicon，或用 [GitHub 标准 `macos-15-intel` runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)验证 Intel 的 x86_64 原生启动；同一最终应用仍要检查 x86_64 与 arm64 两个切片及签名。正式发布和分支预演默认用 Apple Silicon `macos-15`，不会用 Intel 结果替代 arm64 实际启动；手动预演可以明确选择 runner。原生启动前从队列取消的作业不能证明任何架构通过。
+- 隔离预演可选择 `xcode-27` Apple Silicon，或用 [GitHub 标准 `macos-15-intel` runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)验证 Intel 的 x86_64 原生启动；同一最终应用仍要检查 x86_64 与 arm64 两个切片及签名。正式发布和分支预演默认用 Apple Silicon `macos-26`，不会用 Intel 结果替代 arm64 实际启动；手动预演可以明确选择 runner。原生启动前从队列取消的作业不能证明任何架构通过。
 - 仅可信 main 的推送可写运行时缓存，main 手动发版可读；PR、预演分支和标签均不用该缓存。精确键涵盖源码摘要、编译/工作流脚本、目标、runner 镜像、Python/SCons 和平台工具链；无模糊键。缓存只有运行时与校验和，包、存档、签名私钥不入缓存。即便命中，也重新导出、重新检查包并启动。
+- [macOS 26 单平台演练](https://github.com/tviber/demon-castle/actions/runs/49850851853) 耗时 2:38（含排队），签名和原生启动均通过。另一次 `macos-15` 因 GitHub 未分配 runner 而取消，因此改用 `macos-26` 作为默认；两者仍可互相补跑。
 - 比较耗时分别记录排队、冷/暖编译、打包验证与总时长；不能把少等一台 runner、缓存命中和编译提速混为一项。
 
 ### 独立平台发布与补跑
 
 - 普通 PR 不发布；分支预演仍只生成 Actions 构件。正式发布在完整游戏回归通过后，Windows、Android、macOS 各自出包、验证并追加到同一版本 Release。Windows 还须通过原生启动，macOS 仍检查双架构、签名及原生启动。
 - 每个平台发布自己的 `SHA256SUMS.<平台>`。无需等其他平台，不生成依赖全部平台的总清单。已上传资产不覆盖；重复上传只有字节一致才判为成功。发布标签必须解析到本次构建 SHA。
-- 平台失败时，可重跑失败的 job（保留原 SHA）；若 main 仍是同一发布提交，也可手动运行「Test and release」，只选对应平台。macOS 默认 `macos-15`，Apple Silicon 排队长或 runner 镜像故障可手动选 `macos-26` 或 `xcode-27`，不重新打包其他平台；不保证 GitHub 队列时延。平台构件保留 14 天。
+- 平台失败时，可重跑失败的 job（保留原 SHA）；若 main 仍是同一发布提交，也可手动运行「Test and release」，只选对应平台。macOS 默认 `macos-26`，Apple Silicon 排队长或 runner 镜像故障可手动选 `macos-15` 或 `xcode-27`，不重新打包其他平台；不保证 GitHub 队列时延。平台构件保留 14 天。
 - 若仓库或组织启用了 Immutable Releases，已发布版本不能追加资产。此流程不会关闭该设置或覆盖文件；需要立即公开已完成平台与版本发布后不可追加这两个要求无法同时满足。
 - 比如 Android APK 用了临时签名，重打后字节可能不同。上传先放校验和再放包；若上传一半失败，请在原运行中选该平台发布 job 重跑，保留同批构件和同一 SHA，不能靠重新打包来覆盖。若原构件已过期又不能重现完全相同的字节，应更换版本，不动旧资产。
 - 只有上传作业进入同版本队列（GitHub Actions `queue: max`），打包和验证仍并行。首个平台先创建带构建 SHA 标记的草稿，校验和与包均成功后才公开；初次上传失败时，重跑原发布 job 可以续传，不会遗留空的公开版本。

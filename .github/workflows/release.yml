@@ -19,8 +19,8 @@ on:
       macos_runner:
         description: Apple Silicon runner for the macOS lane
         type: choice
-        default: macos-15
-        options: [macos-15, macos-26, xcode-27]
+        default: macos-26
+        options: [macos-26, macos-15, xcode-27]
 
 permissions:
   contents: read
@@ -112,7 +112,7 @@ jobs:
     uses: ./.github/workflows/slim-platform.yml
     with:
       target: macos
-      macos_runner: ${{ inputs.macos_runner || 'macos-15' }}
+      macos_runner: ${{ inputs.macos_runner || 'macos-26' }}
 
   boot-windows:
     needs: windows

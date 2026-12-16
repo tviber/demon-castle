@@ -12,8 +12,7 @@ fi
 playtest_init
 playtest_import
 if [[ "$verify" == 1 ]]; then
-    captures="$profile/captures"
-    mkdir -p "$captures"
+    captures="$(mktemp -d "$profile/dc-human-captures.XXXXXXXX")"
 else
     captures="$(mktemp -d "${TMPDIR:-/tmp}/dc-human-captures.XXXXXXXX")"
 fi
