@@ -7,7 +7,7 @@ on:
         type: string
       macos_runner:
         type: string
-        default: xcode-27
+        default: macos-15
 
 permissions:
   contents: read
@@ -31,7 +31,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify pinned slim engine from v0.0.4
+        id: pinned
+        run: python3 scripts/pinned_runtime.py
       - name: Identify the exact runtime toolchain
+        if: steps.pinned.outputs.ready != 'true'
         id: toolchain
         run: |
           set -u
@@ -69,7 +73,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: mv runtime-cache runtime
       - name: Build the exact slim runtime on cache miss
-        if: steps.runtime.outputs.cache-hit != 'true'
+        if: steps.pinned.outputs.ready != 'true' && steps.runtime.outputs.cache-hit != 'true'
         working-directory: ${{ runner.temp }}
         run: |
           curl -fsSL --retry 4 "https://codeload.github.com/godotengine/godot/tar.gz/refs/tags/$ENGINE_VERSION" -o godot.tar.gz
@@ -95,6 +99,9 @@ jobs:
       - name: Verify the runtime and install matching templates
         run: |
           (cd "$RUNNER_TEMP/runtime" && shasum -a 256 -c SHA256SUMS)
+          if [[ $TARGET == macos ]]; then
+            python3 scripts/macos_arch.py "$RUNNER_TEMP/runtime/godot_macos_release.universal"
+          fi
           scripts/setup-ci-godot.sh "$TARGET"
       - name: Package the selected platform
         run: |
@@ -108,6 +115,9 @@ jobs:
           base=BloodSummonHD-$tag
           case "$TARGET" in
             windows)
+              # The editor must rewrite the PE file and product versions.
+              tar -xOf "$base-windows-x86_64.tar.xz" ./BloodSummonHD.exe | strings -el > "$RUNNER_TEMP/win-strings"
+              test "$(grep -Fxc "${tag#v}.0" "$RUNNER_TEMP/win-strings")" -ge 2
               test "$(wc -c < "$base-windows-x86_64.tar.xz")" -le 31945162
               ;;
             macos)
