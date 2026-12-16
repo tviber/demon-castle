@@ -894,6 +894,8 @@ func _valid_save_data(value: Dictionary) -> bool:
 	for hero in heroes.values():
 		if not hero is Dictionary or not hero.get("equipment") is Dictionary:
 			return false
+		if not hero.get("service_skills", []) is Array:
+			return false
 		if hero.has("fruit_bonus"):
 			if not hero["fruit_bonus"] is Dictionary:
 				return false
@@ -965,7 +967,10 @@ func save_game() -> bool:
 func save_slot(slot: int) -> bool:
 	if not _valid_slot(slot) or party.is_empty():
 		return false
-	var payload := _build_save_payload()
+	return _write_slot(slot, _build_save_payload())
+
+
+func _write_slot(slot: int, payload: Dictionary) -> bool:
 	payload["slot"] = slot
 	var save_path := slot_path(slot)
 	var bak_path := _slot_bak_path(slot)
@@ -1111,17 +1116,25 @@ func export_saved_game_json() -> String:
 	return JSON.stringify(data)
 
 
-func import_save_json(raw_json: String) -> Dictionary:
+func import_save_json(raw_json: String, activate := true, ask_before_overwrite := false) -> Dictionary:
 	var text := raw_json.strip_edges()
 	if text.is_empty():
 		return {"ok": false, "message": "请先粘贴存档内容。"}
-	var parsed = JSON.parse_string(text)
-	if not (parsed is Dictionary):
+	var decoder := JSON.new()
+	if decoder.parse(text) != OK or not decoder.data is Dictionary:
 		return {"ok": false, "message": "存档格式无效，无法解析 JSON。"}
-	if not _apply_save_payload(parsed):
+	var payload := _migrate_payload(decoder.data)
+	if not _valid_save_data(payload):
 		return {"ok": false, "message": "存档版本不匹配或缺少角色数据。"}
-	save_game()
-	return {"ok": true, "message": "存档已导入并立即生效！"}
+	if ask_before_overwrite and any_slot_saved():
+		return {"ok": false, "confirm": true}
+	# Commit before changing the running world. The title loads only on Continue.
+	payload["updated_at"] = Time.get_unix_time_from_system()
+	if not _valid_slot(current_slot) or not _write_slot(current_slot, payload):
+		return {"ok": false, "message": "写入存档失败，原进度未改动。"}
+	if activate:
+		_apply_save_payload(payload)
+	return {"ok": true, "message": "存档已导入。"}
 
 
 func has_save() -> bool:

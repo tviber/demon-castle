@@ -8,6 +8,18 @@ var _room_entries: Array[String] = []
 var _cutscenes: Array[String] = []
 
 
+func _only_leader_visible(leader: String) -> bool:
+	if _exploration._leader_id != leader or not _exploration._player_sprite.is_visible_in_tree():
+		return false
+	var paths := []
+	for hero in GameState.active_heroes():
+		paths.append(_exploration._walk_entry_for_character(hero).path)
+	for sprite: Sprite2D in _exploration.find_children("*", "Sprite2D", true, false):
+		if sprite != _exploration._player_sprite and sprite.is_visible_in_tree() and sprite.texture and sprite.texture.resource_path in paths:
+			return false
+	return true
+
+
 func _ready() -> void:
 	GameState.new_game()
 	_exploration = EXPLORATION_SCENE.instantiate()
@@ -24,17 +36,14 @@ func _ready() -> void:
 	if _exploration.player_tile != Vector2i(13, 12):
 		_fail("Grid step did not move exactly one tile")
 		return
-	if not GameState.active_heroes().has("helen") or _exploration._followers.get_child_count() != 0:
+	if not GameState.active_heroes().has("helen") or not _only_leader_visible("kong"):
 		_fail("Helen must remain in combat but not trail Kong after walking")
 		return
 	GameState.set_party_leader("helen")
 	_exploration._try_step("down")
 	await get_tree().create_timer(0.22).timeout
-	var followers := _exploration._followers as Node2D
-	if _exploration._leader_id != "helen" or not _exploration._player_sprite.is_visible_in_tree() or (
-			followers.get_child_count() != 1 or not followers.get_child(0).is_visible_in_tree() or
-			followers.get_child(0).position != _exploration._tile_center(Vector2i(13, 12))):
-		_fail("Helen can still lead and other party members follow her")
+	if not GameState.active_heroes().has("kong") or not _only_leader_visible("helen"):
+		_fail("Only Helen should appear on the map when leading Kong")
 		return
 	GameState.set_party_leader("kong")
 	if not GameState.save_game() or not GameState.load_game():
@@ -42,7 +51,7 @@ func _ready() -> void:
 		return
 	_exploration._try_step("up")
 	await get_tree().create_timer(0.22).timeout
-	if _exploration._leader_id != "kong" or not GameState.active_heroes().has("helen") or followers.get_child_count() != 0:
+	if not GameState.active_heroes().has("helen") or not _only_leader_visible("kong"):
 		_fail("Switching back and reloading must not restore Helen's trail")
 		return
 	_exploration.refresh_room()

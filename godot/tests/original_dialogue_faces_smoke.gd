@@ -78,9 +78,68 @@ func _ready() -> void:
 	_check("铁门钥匙" in world._hud.dialogue.body.text, "genuine tower warning")
 	scene.queue_free()
 	await get_tree().process_frame
+	await _check_source_readables()
+	await _check_prayer_guide()
 	if not failed:
 		print("ORIGINAL_DIALOGUE_FACES_OK")
 	get_tree().quit(1 if failed else 0)
+
+
+func _check_source_readables() -> void:
+	for row in [
+		["gallery-portrait-hall", 25, Vector2i(4, 28), "", "四把钥匙"],
+		["gallery-portrait-hall", 25, Vector2i(12, 17), "二层", "藏书馆密室"],
+		["gallery-portrait-hall", 25, Vector2i(7, 23), "", "圣之血源战士"],
+		["catacomb-cistern", 103, Vector2i(17, 9), "宝石", "黑宝石"],
+		["orig-55", 55, Vector2i(12, 9), "", "德古拉石棺"],
+		["gallery-rest", 24, Vector2i(26, 12), "", "关闭的最终之门"],
+	]:
+		var main := await _fixture(row[0], row[1], row[2])
+		var flags: Dictionary = GameState.flags.duplicate(true)
+		var gold: int = GameState.gold
+		await _tap(KEY_UP)
+		var overlay: Control = main.world._active_overlay
+		_check(is_instance_valid(overlay), "source readable bump: " + str(row))
+		if is_instance_valid(overlay):
+			_check(not overlay.dialogue.portrait.visible, "source readable stays text-only")
+			if not str(row[3]).is_empty():
+				var chosen := false
+				for control in overlay.find_children("*", "Button", true, false):
+					if control.text == row[3]:
+						control.pressed.emit()
+						chosen = true
+						break
+				_check(chosen and str(row[4]) in overlay._feedback.text, "source readable selected branch: " + str(row))
+			else:
+				if row[1] in [25, 103]:
+					await _tap(KEY_ENTER)
+				_check(str(row[4]) in overlay.dialogue.body.text, "source readable contents: " + str(row))
+		_check(GameState.flags == flags and GameState.gold == gold, "reading changed progression or gold")
+		main.queue_free()
+		await get_tree().process_frame
+
+
+func _check_prayer_guide() -> void:
+	var main := await _fixture("clock-bridge", 11, Vector2i(32, 9))
+	await _tap(KEY_UP)
+	var overlay: Control = main.world._active_overlay
+	_check(is_instance_valid(overlay), "prayer guide was not present")
+	if is_instance_valid(overlay):
+		_check("恶魔祈祷场" in overlay.dialogue.body.text, "prayer guide original greeting")
+		await _tap(KEY_ESCAPE)
+		_check(not GameState.flags.get("original-event-110", false), "cancelling the prayer guide advanced its event")
+		await _tap(KEY_UP)
+		overlay = main.world._active_overlay
+		_check(is_instance_valid(overlay), "prayer guide could not be reopened after cancelling")
+	if is_instance_valid(overlay):
+		_check(not GameState.flags.get("original-event-110", false), "guide vanished before completing dialogue")
+		await _tap(KEY_ENTER)
+		_check("大奖" in overlay.dialogue.body.text, "prayer guide original second line")
+		await _tap(KEY_ENTER)
+		_check(GameState.flags.get("original-event-110", false)
+			and not DataDB.npc_active("clock-bridge", {"id": "npc-s011-01"}), "guide did not leave after its last line")
+	main.queue_free()
+	await get_tree().process_frame
 
 
 func _fixture(room: String, source_scene: int, tile: Vector2i) -> Node:

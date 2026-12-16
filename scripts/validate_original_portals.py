@@ -9,7 +9,7 @@ from pathlib import Path
 from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any
 
-from normalize_room_portals import distance, main_floor, tile_of, trigger_tiles
+from normalize_room_portals import distance, main_floor, tile_of, trigger_tiles, reachable_tiles, TOWER_LANDINGS
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = SCENE_SNAPSHOT
@@ -77,6 +77,31 @@ PROJECTED_THRESHOLDS = {
 }
 
 
+def tower_errors(rooms):
+    # Follow stairs, not the room graph: different landings on one floor
+    # need not be connected. A stair ends a walk, so never cross its tile.
+    pending = [("orig-32", (8, 16))]
+    seen = set()
+    for key, start in pending:
+        if key not in rooms or start is None or (key, start) in seen:
+            continue
+        room = rooms[key]
+        area = reachable_tiles(room, start, trigger_tiles(room))
+        seen.update((key, tile) for tile in area)
+        for door in room["exits"]:
+            if door.get("originalTargetScene") in range(32, 38) and tile_of(door.get("spawn_tile")) in area:
+                pending.append((door.get("room"), tile_of(door.get("arrival_tile"))))
+    chests = json.loads((ROOT / "godot/data/original_chests.json").read_text())["rooms"]
+    for key, landings in TOWER_LANDINGS.items():
+        for chest in chests[key]:
+            x, y = chest["tile"]
+            if not any((key, p) in seen for p in ((x+1, y), (x-1, y), (x, y+1), (x, y-1))):
+                yield f"{key}: chest {x},{y} unreachable from the tower entrance"
+        for tile in landings:
+            if (key, tile) not in seen:
+                yield f"{key}: branch landing {tile} unreachable from the tower entrance"
+
+
 def validate_source_portals(
     rooms: dict[str, Any],
     snapshot: Path = SNAPSHOT,
@@ -95,7 +120,7 @@ def validate_source_portals(
     }
     floors = {room_id: main_floor(room) for room_id, room in rooms.items()}
     trigger_cells = {room_id: trigger_tiles(room) for room_id, room in rooms.items()}
-    problems: list[str] = []
+    problems: list[str] = list(tower_errors(rooms))
     checked: set[tuple[int, str]] = set()
     exact_tiles: dict[tuple[int, str], set[tuple[int, int]]] = {}
     for room_id, room in rooms.items():
@@ -133,10 +158,11 @@ def validate_source_portals(
                     problems.append(f"{room_id}: {source_key} door {tile} is not at original threshold {coords}")
                 arrival = tile_of(link.get("arrival_tile"))
                 exact_time_maze = 108 <= scene_id <= 115 or source_key == (42, "hotspot:9:0")
-                if exact_time_maze:
+                exact_tower = 32 <= scene_id <= 37 and 32 <= target_scene <= 37
+                if exact_time_maze or exact_tower:
                     tiles = [tile, *(tile_of(coord) for coord in doorway.get("tiles", []))]
                     exact_tiles.setdefault(source_key, set()).update(coord for coord in tiles if coord is not None)
-                if exact_time_maze or "arrivalFacing" in link:
+                if exact_time_maze or exact_tower or "arrivalFacing" in link:
                     original_facing = ("north", "east", "south", "west")[original["mode"]]
                     if arrival != (original["x"], original["y"]) or link.get("arrivalFacing") != original_facing:
                         problems.append(f"{room_id}: {source_key} exact landing/facing differs from snapshot")
@@ -154,7 +180,7 @@ def validate_source_portals(
     required.update(
         (scene_id, ref)
         for (scene_id, ref), command in refs.items()
-        if (60 <= scene_id <= 91 or (scene_id, ref) in {(40, "hotspot:2:0"), (92, "hotspot:0:0")})
+        if ((32 <= scene_id <= 37 and 32 <= command["target_scene"] <= 37) or 60 <= scene_id <= 91 or (scene_id, ref) in {(40, "hotspot:2:0"), (92, "hotspot:0:0")})
         and command["source"]["kind"] == "hotspot"
     )
     for source_key in sorted(required - checked):

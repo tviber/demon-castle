@@ -166,6 +166,14 @@ func _check_import_export_round_trip() -> void:
 	_check(GameState.has_save(), "import did not persist the formal save")
 
 
+func _press_import(menu: Node) -> void:
+	for caption in ["导入存档", "确认覆盖"]:
+		for button in menu.find_children("*", "Button", true, false):
+			if button.text == caption and button.is_visible_in_tree():
+				button.pressed.emit()
+				break
+
+
 func _check_import_enters_scene() -> void:
 	var main: Node = preload("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -195,10 +203,7 @@ func _check_import_enters_scene() -> void:
 		menu._nav_buttons["system"].pressed.emit()
 		var transfer: TextEdit = menu.find_child("SaveTransferText", true, false)
 		transfer.text = JSON.stringify(payload)
-		for button in menu.find_children("*", "Button", true, false):
-			if button.text == "导入存档":
-				button.pressed.emit()
-				break
+		_press_import(menu)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		_check(arrivals == [int(scenario[0])] and world.current_room_id == "orig-66"
@@ -235,10 +240,7 @@ func _check_import_same_room_collision(main: Node) -> void:
 	menu._nav_buttons["system"].pressed.emit()
 	var transfer: TextEdit = menu.find_child("SaveTransferText", true, false)
 	transfer.text = JSON.stringify(payload)
-	for button in menu.find_children("*", "Button", true, false):
-		if button.text == "导入存档":
-			button.pressed.emit()
-			break
+	_press_import(menu)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(GameState.current_original_scene == 67 and world.player_tile == tile and GameState.player_tile == tile

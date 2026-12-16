@@ -34,20 +34,31 @@ func original_hotspot_dialogue(scene: int, tile: Vector2i, before_step: bool) ->
 
 
 # Passive conversations have no effects, but still honor original branches.
-func passive_dialogue_pages(commands: Array, fallback_speaker: String) -> Array[Dictionary]:
+func passive_dialogue_pages(
+	commands: Array, fallback_speaker: String, read_only: bool = false, choice: int = -1
+) -> Array[Dictionary]:
 	var pages: Array[Dictionary] = []
 	for cmd in commands:
-		if not _guards(cmd.get("guards", []), {}):
+		var guards: Array = cmd.get("guards", [])
+		if not _guards(guards, {"choice": choice}):
+			continue
+		if choice >= 0 and not guards.any(func(guard): return str(guard).contains("choice=")):
 			continue
 		var op := str(cmd.get("op", ""))
 		if op == "halt":
 			break
 		var args: Array = cmd.get("args", [])
+		if read_only and op == "info" and not args.is_empty():
+			pages.append({"speaker": fallback_speaker, "text": str(args[0])})
+			continue
 		if op != "say" or args.size() < 3 or str(args[2]).is_valid_int():
 			continue
 		var actor := Portraits.original_actor(int(args[1]))
 		var speaker := fallback_speaker if actor.is_empty() else Portraits.original_speaker(actor)
-		pages.append({"speaker": speaker, "portrait": actor, "text": str(args[2]).trim_prefix("(%s：)" % speaker)})
+		var text := str(args[2]).trim_prefix("(%s：)" % speaker)
+		if read_only:
+			text = text.trim_prefix("(").trim_suffix(")").replace("|", "\n")
+		pages.append({"speaker": speaker, "portrait": actor, "text": text})
 	return pages
 
 
@@ -69,6 +80,13 @@ func service_options(npc_id: String) -> Array:
 func is_inspection(npc: Dictionary) -> bool:
 	# The two scenery sprite IDs are also used by shops and light columns.
 	return int(npc.get("art", -1)) in [30, 42] and npc.get("service") in ["task", "gift"]
+
+
+func finish_passive_npc(npc_id: String) -> Dictionary:
+	var npc := DataDB.original_npc(npc_id)
+	if not npc.get("finish_on_dialogue", false) or not DataDB.npc_active(GameState.current_room, npc):
+		return {}
+	return _resolve(int(npc["scene"]), str(npc["source_ref"]), npc["commands"], {})
 
 
 func commit_npc(npc_id: String, option_index: int) -> Dictionary:

@@ -144,11 +144,18 @@ def reachable_tiles(
     return seen
 
 
+# These isolated tower wings are entered from another floor. The source
+# validator proves every landing reachable via the actual inter-floor graph.
+TOWER_LANDINGS = {"orig-33": ((24, 3), (18, 4)), "orig-34": ((22, 4),), "orig-36": ((21, 4),)}
+
+
 def main_floor(room: dict[str, Any]) -> set[tuple[int, int]]:
     spawn = tile_of(room.get("spawn_tile"))
     if spawn is not None:
         component = walkable_component(room, spawn)
         if component:
+            for landing in TOWER_LANDINGS.get(room.get("id"), ()):
+                component.update(walkable_component(room, landing))
             return component
     best: set[tuple[int, int]] = set()
     width = int(room.get("width", 0))

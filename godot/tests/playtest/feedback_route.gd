@@ -61,6 +61,15 @@ func _story(screenshots: String) -> void:
 			red_fairy = DataDB.npc_active("catacomb-ossuary", marker)
 	if not _expect("accepted fairy no longer has a blank interaction page", not red_fairy):
 		return
+	if not await _walk("D", "catacomb-ossuary", 15, 6, 21):
+		return
+	var previous_tile: Vector2 = world.to_global(world._tile_center(Vector2i(6, 20)))
+	for sprite: Sprite2D in world.find_children("*", "Sprite2D", true, false):
+		if sprite.is_visible_in_tree() and sprite.global_position.is_equal_approx(previous_tile):
+			_expect("escort must not leave a trailing sprite", false, {"sprite": str(sprite.get_path())})
+			return
+	if not await _walk("U", "catacomb-ossuary", 15, 6, 20) or not await _bedroom():
+		return
 	if not await _walk("DDDDRRRRRURRRURRRRR", "clock-gears", 8, 1, 11):
 		return
 	if not await _walk("RRRUUUURRR", "clock-gears", 8, 7, 7):
@@ -108,7 +117,8 @@ func _story(screenshots: String) -> void:
 	if not _expect("door opens with key and does not consume it", bool(GameState.flags.get("door-wood-14", false)) and GameState.item_count("wood-key") == 1):
 		return
 	if not _expect("escort, item and lock survive a save/load", GameState.save_game() and GameState.load_game() and
-			GameState.mission_state("2") == 2 and GameState.item_count("wood-key") == 1 and bool(GameState.flags.get("door-wood-14", false))):
+			GameState.mission_state("2") == 2 and GameState.item_count("wood-key") == 1 and bool(GameState.flags.get("door-wood-14", false)) and
+			bool(GameState.flags.get("original-event-11", false))):
 		return
 
 func _boot() -> void:
@@ -1064,3 +1074,60 @@ func run_map_npcs(runner: Node, screenshots: String) -> Dictionary:
 		main.queue_free()
 		await host.get_tree().process_frame
 	return {"id": "map-npcs", "group": "feedback", "steps": rows, "passed": not failed}
+
+# Scene 15, from the librarian's bedside and back without warping or granting flags.
+func _bedroom() -> bool:
+	const ROOM := "catacomb-ossuary"
+	var life := GameState.item_count("life-fruit")
+	var courage := GameState.item_count("courage-fruit")
+	if not await _walk("DDDLLL", ROOM, 15, 4, 23):
+		return false
+	if not await _walk("URRRR", ROOM, 15, 8, 22):
+		return false
+	await _tap(KEY_UP)
+	if not _expect("bed switch offers a choice", world._overlay_open and _contains(world._active_overlay, "开关")):
+		return false
+	await _dismiss()
+	if not _expect("cancel leaves wall closed", not GameState.flags.get("original-event-11", false)):
+		return false
+	await _tap(KEY_UP)
+	if not await _choose("开启"):
+		return false
+	await _dismiss()
+	if not _expect("wall moved", GameState.flags.get("original-event-11", false) and
+			world._room_renderer._maze_tiles.get_child_count() == 3 and not world._terrain_walkable(world.room, Vector2i(3, 25))):
+		return false
+	if not await _walk("DLLLLLLL" + "U".repeat(12) + "RRRRUUUUULL", ROOM, 15, 3, 6):
+		return false
+	await _tap(KEY_UP)
+	if not _expect("life fruit", GameState.item_count("life-fruit") == life + 1):
+		return false
+	await _dismiss()
+	if not await _walk("RRDDDRRRRRRRUUUURRRRR", ROOM, 15, 17, 5):
+		return false
+	await _tap(KEY_UP)
+	if not _expect("lost orb clue", world._overlay_open and _contains(world._active_overlay, "魔法球")):
+		return false
+	await _dismiss()
+	await _tap(KEY_RIGHT)
+	if not _expect("courage fruit", GameState.item_count("courage-fruit") == courage + 1):
+		return false
+	await _dismiss()
+	return await _walk("LLLLLDDDDLLLLLLLDDLLLL" + "D".repeat(12) + "RRRRRUUU", ROOM, 15, 6, 20)
+
+func run_tower_branch(runner: Node, _screenshots: String) -> Dictionary:
+	host = runner
+	seed(20261214)
+	GameState.new_game()
+	GameState.enter_room("orig-34", Vector2i(22, 4), false, 34)
+	await _boot()
+	if await _walk("U", "orig-33", 33, 18, 4) and await _walk("L", "orig-33", 33, 17, 4):
+		await _tap(KEY_LEFT)
+		_expect("open the amber ring chest on the isolated landing", GameState.flags.get("orig-chest-33-16-4", false) and
+			GameState.owns_equipment("relic-thorn"))
+		await _dismiss()
+		await _walk("RU", "orig-34", 34, 22, 4)
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "tower-branch", "group": "feedback", "fixture": ["orig-34", 34, 22, 4],
+		"fixture_flags": [], "steps": rows, "passed": not failed}

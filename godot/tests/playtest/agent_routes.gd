@@ -25,6 +25,7 @@ func _run() -> void:
 		print("PLAYTEST_CASE " + JSON.stringify(result))
 		ok = bool(result["passed"]) and ok
 	var feedback_cases := {
+		"tower-branch": "run_tower_branch",
 		"escort-library-wood-door": "run", "hut-vendors": "run_hut", "hidden-reward": "run_hidden_reward",
 		"healing-light": "run_healing_light", "stone-merchant": "run_stone_merchant",
 		"original-table-book": "run_original_book", "original-foyer": "run_original_foyer",

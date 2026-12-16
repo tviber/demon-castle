@@ -1,5 +1,6 @@
 extends Node
 
+const SaveTransfer = preload("res://scripts/core/save_transfer.gd")
 const DisplaySettings = preload("res://scripts/core/display_settings.gd")
 const AudioSettings = preload("res://scripts/core/audio_settings.gd")
 const DoorShutter = preload("res://scripts/exploration/door_shutter.gd")
@@ -67,7 +68,10 @@ func _notification(what: int) -> void:
 
 func _handle_back_request() -> void:
 	if _modal_overlay != null:
-		_close_modal()
+		if _modal_kind == "import":
+			_show_settings()
+		else:
+			_close_modal()
 		return
 	if active_overlay != null:
 		return
@@ -222,9 +226,36 @@ func _show_settings() -> void:
 	export_button.name = "TitleSaveExport"
 	export_button.custom_minimum_size.y = 44
 	export_button.disabled = not GameState.any_slot_saved()
-	column.add_child(export_button)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	var import_button := UIStyle.make_button("导入存档", _show_title_import)
+	import_button.name = "TitleSaveImport"
+	for button: Button in [import_button, export_button]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
 	column.add_child(_modal_back_button())
 	audio.focus_music()
+	_fade_in(screen)
+
+
+func _show_title_import() -> void:
+	_close_modal()
+	_modal_kind = "import"
+	var screen := _new_modal_screen()
+	var column := UIStyle.add_centered_panel(screen, Vector2(minf(660, screen.size.x - 24), 0), 10, 0.60)
+	column.add_child(UIStyle.make_heading("导入存档", 28))
+	var transfer := SaveTransfer.new(false)
+	column.add_child(transfer)
+	var status := UIStyle.add_service_footer(column, "返回", _show_settings)
+	transfer.feedback.connect(func(message: String, ok: bool):
+		status.text = message
+		status.add_theme_color_override("font_color", UIStyle.SAGE if ok else UIStyle.BLOOD_SOFT)
+	)
+	transfer.imported.connect(func():
+		_show_title()
+		_show_toast("存档已导入。")
+	)
+	transfer.focus_paste()
 	_fade_in(screen)
 
 
@@ -1894,7 +1925,7 @@ func _fade_in(control: Control) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _modal_overlay != null:
 		if event.is_action_pressed("cancel"):
-			_close_modal()
+			_handle_back_request()
 			get_viewport().set_input_as_handled()
 		elif _modal_kind == "guide" and (event.is_action_pressed("confirm") or event.is_action_pressed("interact")):
 			_close_modal()
