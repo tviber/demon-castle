@@ -1,5 +1,6 @@
 extends Node
 
+const AudioSettings = preload("res://scripts/core/audio_settings.gd")
 const DoorShutter = preload("res://scripts/exploration/door_shutter.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
@@ -17,7 +18,7 @@ var active_overlay: Control
 var _modal_overlay: Control
 var overlay_kind := ""
 var _modal_kind := ""
-var _modal_confirm_callback: Callable
+var _modal_origin: Control
 var cutscene_lines: Array = []
 var cutscene_index := 0
 var cutscene_effects: Array = []
@@ -84,8 +85,9 @@ func _show_title() -> void:
 	overlay_kind = "title"
 	AudioManager.play_theme("title")
 	var base := _new_screen()
-	var compact := UILayout.is_compact(self)
 	var design := base.size
+	var compact := UILayout.is_compact(self) or design.y < 680
+	var short := design.y < 470
 	var background := TextureRect.new()
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -122,85 +124,100 @@ func _show_title() -> void:
 
 	var panel := PanelContainer.new()
 	panel.name = "TitleCard"
-	if compact:
-		panel.position = Vector2(10.0, 8.0)
-		panel.size = Vector2(minf(422.0, design.x - 20.0), design.y - 16.0)
-	else:
-		panel.position = Vector2(64.0, 44.0)
-		panel.size = Vector2(560.0, 610.0)
-	panel.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(
-		18,
-		Color(UIStyle.GLASS_ELEVATED, 0.84),
-		true
-	))
+	var style := UIStyle.glass_panel_style(18, Color(UIStyle.GLASS_ELEVATED, 0.84))
+	if short:
+		style.content_margin_top = 6
+		style.content_margin_bottom = 6
+	panel.add_theme_stylebox_override("panel", style)
+	panel.size = Vector2(422, 330) if compact else Vector2(560, 610)
+	panel.position.x = 10 if compact else 64
+	base.resized.connect(_fit_title.bind(base, panel))
+	panel.resized.connect(_fit_title.bind(base, panel))
 	base.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 22 if compact else 36)
 	margin.add_theme_constant_override("margin_right", 22 if compact else 36)
-	margin.add_theme_constant_override("margin_top", 14 if compact else 44)
-	margin.add_theme_constant_override("margin_bottom", 10 if compact else 28)
+	margin.add_theme_constant_override("margin_top", 0 if short else (14 if compact else 32))
+	margin.add_theme_constant_override("margin_bottom", 0 if short else (10 if compact else 22))
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 4 if compact else 10)
+	column.add_theme_constant_override("separation", 3 if compact else 10)
 	margin.add_child(column)
 
-	var title := UIStyle.make_heading("恶魔城", 38 if compact else 72, UIStyle.TEXT)
+	var heading := BoxContainer.new()
+	heading.vertical = not short
+	heading.add_theme_constant_override("separation", 12 if short else 4)
+	column.add_child(heading)
+	var title := UIStyle.make_heading("恶魔城", 32 if short else (38 if compact else 72))
 	title.add_theme_constant_override("outline_size", 0)
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	title.add_theme_constant_override("shadow_offset_x", 0)
 	title.add_theme_constant_override("shadow_offset_y", 4)
-	column.add_child(title)
-	column.add_child(UIStyle.make_heading("血之召唤", 22 if compact else 38, UIStyle.BLOOD_SOFT))
-	column.add_child(UIStyle.make_body_label(
-		"公元1779年，恶魔城复活。",
-		17 if compact else 20,
-		UIStyle.TEXT_MUTED
-	))
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 4 if compact else 26)
-	column.add_child(spacer)
+	heading.add_child(title)
+	heading.add_child(UIStyle.make_heading("血之召唤", 22 if compact else 38, UIStyle.BLOOD_SOFT))
+	if not compact:
+		var spacer := Control.new()
+		spacer.custom_minimum_size.y = 20
+		column.add_child(spacer)
 
-	var has_save := GameState.any_slot_saved()
-	var continue_button := _make_button("继续游戏", Callable(self, "_continue_game"), 20)
-	continue_button.custom_minimum_size = Vector2(0, 44 if compact else 52)
-	continue_button.disabled = not has_save
-	UIStyle.apply_button_icon(continue_button, "rotate-ccw", 20)
-	continue_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if not has_save:
-		continue_button.text = "继续游戏"
-	var new_button := _make_button("开始游戏", Callable(self, "_request_new_game"), 20)
-	new_button.custom_minimum_size = Vector2(0, 44 if compact else 52)
-	UIStyle.apply_button_icon(new_button, "play", 20)
-	new_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var guide_button := _make_button("操作说明", Callable(self, "_show_guide"), 18)
-	guide_button.custom_minimum_size = Vector2(0, 44)
-	UIStyle.apply_button_icon(guide_button, "book-open", 20)
-	guide_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var quit_button := _make_button("退出游戏", Callable(self, "_quit_game"), 18)
-	quit_button.custom_minimum_size = Vector2(0, 44)
-	UIStyle.apply_button_icon(quit_button, "close", 20)
-	quit_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	column.add_child(new_button)
-	column.add_child(continue_button)
-	column.add_child(guide_button)
-	column.add_child(quit_button)
+	var start := _title_action(column, "开始游戏", "play", _request_new_game)
+	var resume := _title_action(column, "继续游戏", "rotate-ccw", _continue_game)
+	resume.disabled = not GameState.any_slot_saved()
+	_title_action(column, "操作说明", "book-open", _show_guide)
+	_title_action(column, "系统设置", "settings", _show_settings)
+	_title_action(column, "退出游戏", "close", _quit_game)
 
-	var note_spacer := Control.new()
-	note_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(note_spacer)
-	var note := _label(
-		"原作版权归原权利人所有 · 非商业同人作品",
-		10 if compact else 12,
-		Color(UIStyle.TEXT_DIM, 0.86)
-	)
+	if not short:
+		var note_spacer := Control.new()
+		note_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(note_spacer)
+	var note := Label.new()
+	note.text = "原作版权归原权利人所有 · 非商业同人作品"
+	note.add_theme_color_override("font_color", Color(UIStyle.TEXT_DIM, 0.86))
 	note.add_theme_font_size_override("font_size", 15)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(note)
-	if has_save:
-		continue_button.grab_focus()
-	else:
-		new_button.grab_focus()
+	_fit_title(base, panel)
+	(start if resume.disabled else resume).grab_focus()
 	_fade_in(base)
+
+
+# Also fit a live desktop window resize without rebuilding the active menu.
+func _fit_title(canvas: Control, panel: PanelContainer) -> void:
+	var room := (canvas.size - Vector2(panel.position.x * 2, 16)).max(Vector2.ONE)
+	var ratio := minf(1.0, minf(room.x / panel.size.x, room.y / panel.size.y))
+	panel.scale = Vector2.ONE * ratio
+	panel.position.y = floorf((canvas.size.y - panel.size.y * ratio) * 0.5)
+
+
+func _title_action(column: VBoxContainer, caption: String, icon: String, callback: Callable) -> Button:
+	var button := UIStyle.make_button(caption, callback, UIStyle.PRIMARY_ACTION_FONT)
+	button.custom_minimum_size.y = 44 if UILayout.is_compact(self) else 52
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UIStyle.apply_button_icon(button, icon, UIStyle.PRIMARY_ACTION_FONT)
+	column.add_child(button)
+	return button
+
+
+func _modal_back_button() -> Button:
+	var close := UIStyle.make_button("返回", _close_modal)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close.custom_minimum_size = Vector2(130, 44)
+	UIStyle.apply_button_icon(close, "back", 18)
+	return close
+
+
+func _show_settings() -> void:
+	_close_modal()
+	_modal_kind = "settings"
+	var screen := _new_modal_screen()
+	var column := UIStyle.add_centered_panel(screen, Vector2(minf(660, screen.size.x - 24), 0), 10, 0.60)
+	column.add_child(UIStyle.make_heading("系统设置", 28))
+	column.add_child(UIStyle.indigo_rule())
+	var audio := AudioSettings.new()
+	column.add_child(audio)
+	column.add_child(_modal_back_button())
+	audio.focus_music()
+	_fade_in(screen)
 
 
 func _request_new_game() -> void:
@@ -208,9 +225,9 @@ func _request_new_game() -> void:
 		_begin_new_game()
 		return
 	_show_confirm(
-		"覆盖现有旅途？",
-		"开始新的血契会覆盖当前自动存档。\n已有的队伍、装备与探索进度将不会保留。",
-		"开始新旅途",
+		"覆盖现有存档？",
+		"新游戏会覆盖当前存档，已有的队伍、装备和探索进度将不会保留。",
+		"开始新游戏",
 		Callable(self, "_begin_new_game")
 	)
 
@@ -225,7 +242,7 @@ func _continue_game() -> void:
 	if GameState.load_game():
 		_start_world()
 		return
-	_show_toast("存档无法读取，原文件仍保留。" if GameState.any_slot_saved() else "没有找到可继续的旅途记录。")
+	_show_toast("存档无法读取，原文件仍保留。" if GameState.any_slot_saved() else "没有可用存档。")
 
 
 func _show_intro_slide() -> void:
@@ -293,12 +310,12 @@ func _show_intro_slide() -> void:
 	spacer_intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer_intro)
 	if intro_index < slides.size() - 1:
-		var skip_button := _make_button("跳过", Callable(self, "_skip_intro"), 17)
+		var skip_button := UIStyle.make_button("跳过", Callable(self, "_skip_intro"))
 		skip_button.custom_minimum_size = Vector2(96, 44)
 		skip_button.focus_mode = Control.FOCUS_NONE
 		footer.add_child(skip_button)
 	var next_text := "进入恶魔城" if intro_index >= slides.size() - 1 else "继续"
-	var next_button := _make_button(next_text, Callable(self, "_next_intro_slide"), 18)
+	var next_button := UIStyle.make_button(next_text, Callable(self, "_next_intro_slide"))
 	next_button.custom_minimum_size = Vector2(150, 44)
 	next_button.focus_mode = Control.FOCUS_NONE
 	footer.add_child(next_button)
@@ -684,11 +701,11 @@ func _show_game_over() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 14)
 	column.add_child(buttons)
-	var retry := _make_button("回到祈祷点", Callable(self, "_retry_from_sanctuary"), 20)
+	var retry := UIStyle.make_button("回到祈祷点", Callable(self, "_retry_from_sanctuary"), UIStyle.PRIMARY_ACTION_FONT)
 	retry.custom_minimum_size = Vector2(210, 44 if compact else 52)
 	UIStyle.apply_button_icon(retry, "rotate-ccw", 18)
 	buttons.add_child(retry)
-	var title_button := _make_button("回到标题", Callable(self, "_return_to_title"), 18)
+	var title_button := UIStyle.make_button("回到标题", Callable(self, "_return_to_title"), UIStyle.PRIMARY_ACTION_FONT)
 	title_button.custom_minimum_size = Vector2(160, 44 if compact else 52)
 	UIStyle.apply_button_icon(title_button, "back", 18)
 	buttons.add_child(title_button)
@@ -830,11 +847,11 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_story_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_story_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_story_dialogue.footer.add_child(_story_hint)
-	_story_skip = _make_button("跳过", Callable(self, "_finish_cutscene").bind(true), 16)
+	_story_skip = UIStyle.make_button("跳过", Callable(self, "_finish_cutscene").bind(true))
 	_story_skip.focus_mode = Control.FOCUS_NONE
 	UIStyle.indigo_action(_story_skip, true)
 	_story_dialogue.footer.add_child(_story_skip)
-	_story_next = _make_button("继续", Callable(self, "_advance_cutscene"), 17)
+	_story_next = UIStyle.make_button("继续", Callable(self, "_advance_cutscene"))
 	_story_next.focus_mode = Control.FOCUS_NONE
 	UIStyle.apply_button_icon(_story_next, "selection-diamond", 13)
 	_story_dialogue.footer.add_child(_story_next)
@@ -1557,7 +1574,7 @@ func _build_ending_screen() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(buttons)
-	var title_button := _make_button("回到标题", Callable(self, "_return_to_title"), 20)
+	var title_button := UIStyle.make_button("回到标题", Callable(self, "_return_to_title"), UIStyle.PRIMARY_ACTION_FONT)
 	title_button.custom_minimum_size = Vector2(170, 44 if compact else 48)
 	UIStyle.apply_button_icon(title_button, "back", 18)
 	buttons.add_child(title_button)
@@ -1646,9 +1663,7 @@ func _show_guide() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(buttons)
-	var close := _make_button("返回", Callable(self, "_close_modal"), 18)
-	close.custom_minimum_size = Vector2(130, 44)
-	UIStyle.apply_button_icon(close, "back", 18)
+	var close := _modal_back_button()
 	buttons.add_child(close)
 	close.grab_focus()
 	_fade_in(screen)
@@ -1657,7 +1672,6 @@ func _show_guide() -> void:
 func _show_confirm(title_text: String, message: String, confirm_text: String, on_confirm: Callable) -> void:
 	_close_modal()
 	_modal_kind = "confirm"
-	_modal_confirm_callback = on_confirm
 	var screen := _new_modal_screen()
 	var compact := UILayout.is_compact(self)
 	var design := screen.size
@@ -1707,11 +1721,11 @@ func _show_confirm(title_text: String, message: String, confirm_text: String, on
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
-	var cancel := _make_button("取消", Callable(self, "_close_modal"), 17)
+	var cancel := UIStyle.make_button("取消", Callable(self, "_close_modal"))
 	cancel.custom_minimum_size = Vector2(110, 44)
 	UIStyle.apply_button_icon(cancel, "close", 18)
 	buttons.add_child(cancel)
-	var confirm := _make_button(confirm_text, Callable(self, "_confirm_and_close").bind(on_confirm), 18)
+	var confirm := UIStyle.make_button(confirm_text, Callable(self, "_confirm_and_close").bind(on_confirm))
 	confirm.custom_minimum_size = Vector2(180, 44)
 	UIStyle.apply_button_icon(confirm, "check", 18)
 	buttons.add_child(confirm)
@@ -1729,12 +1743,20 @@ func _show_missing_scene(message: String) -> void:
 	_show_toast(message + "。请稍后重试。", 4.0)
 
 
-func _close_modal() -> void:
-	if _modal_overlay != null and is_instance_valid(_modal_overlay):
+func _dismiss_modal() -> void:
+	if is_instance_valid(_modal_overlay):
 		_modal_overlay.queue_free()
 	_modal_overlay = null
 	_modal_kind = ""
-	_modal_confirm_callback = Callable()
+	if is_instance_valid(active_overlay):
+		active_overlay.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	if is_instance_valid(_modal_origin) and _modal_origin.is_visible_in_tree():
+		_modal_origin.grab_focus()
+	_modal_origin = null
+
+
+func _close_modal() -> void:
+	_dismiss_modal()
 	if active_overlay == null and world != null and world.has_method("set_world_paused"):
 		world.set_world_paused(false)
 	elif active_overlay == null and world == null and battle_scene == null:
@@ -1742,11 +1764,7 @@ func _close_modal() -> void:
 
 
 func _clear_overlay() -> void:
-	if _modal_overlay != null and is_instance_valid(_modal_overlay):
-		_modal_overlay.queue_free()
-	_modal_overlay = null
-	_modal_kind = ""
-	_modal_confirm_callback = Callable()
+	_dismiss_modal()
 	if active_overlay != null and is_instance_valid(active_overlay):
 		active_overlay.queue_free()
 	active_overlay = null
@@ -1784,6 +1802,9 @@ func _make_design_screen(canvas_name: String, as_modal: bool) -> Control:
 		ui_layer.layer = 50
 	ui_layer.add_child(screen)
 	if as_modal:
+		_modal_origin = get_viewport().gui_get_focus_owner()
+		if active_overlay != null:
+			active_overlay.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 		_modal_overlay = screen
 	else:
 		active_overlay = screen
@@ -1845,10 +1866,6 @@ func _show_toast(message: String, duration: float = 2.4) -> void:
 
 func _label(text: String, font_size: int, color: Color) -> Label:
 	return UIStyle.make_label(text, font_size, color)
-
-
-func _make_button(text: String, callback: Callable, font_size: int = 18) -> Button:
-	return UIStyle.make_button(text, callback, font_size)
 
 
 func _fade_in(control: Control) -> void:

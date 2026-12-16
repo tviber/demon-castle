@@ -114,11 +114,9 @@ func _intro_guards_match(raw_guards: Array) -> bool:
 
 
 func _button(label: String, secondary: bool = false) -> Button:
-	var button := Button.new()
-	button.text = label
+	var button := UIStyle.action(label)
 	button.custom_minimum_size = Vector2(114, 44)
 	UIStyle.indigo_action(button, secondary)
-	button.add_theme_font_size_override("font_size", 18)
 	return button
 
 

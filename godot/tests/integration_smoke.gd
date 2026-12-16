@@ -28,7 +28,7 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	_check(main.active_overlay != null, "title screen did not appear")
-	_check(_has_button_text(main.active_overlay, "退出游戏"), "title screen is missing the quit button")
+	await _check_title_settings(main)
 
 	GameState.save_game()
 	main._request_new_game()
@@ -53,6 +53,7 @@ func _ready() -> void:
 	main._begin_new_game()
 	await get_tree().process_frame
 	_check(main.intro_index == 0, "new game did not begin at the first intro slide")
+	_check(is_equal_approx(AudioManager.get_music_volume(), 0.23), "new game reset the device volume")
 	for _index in range(4):
 		main._next_intro_slide()
 	await get_tree().create_timer(0.8).timeout
@@ -112,6 +113,12 @@ func _ready() -> void:
 			menu._select_layer("system")
 			await get_tree().process_frame
 			_check(_has_button_text(menu, "退出游戏"), "system menu is missing the quit button")
+			var audio := menu.find_children("*", "HSlider", true, false)
+			_check(audio.size() == 2 and audio[0].value == 23 and audio[1].value == 0,
+				"system menu and title audio controls disagree")
+			if audio.size() == 2:
+				audio[1].value = 81
+				_check(not AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "could not unmute in game")
 			world._close_overlay()
 			await get_tree().process_frame
 			_check(world._active_overlay == null, "closing the party menu left an active overlay")
@@ -773,6 +780,64 @@ func _check_exit_tiles() -> void:
 			for destination in destinations:
 				unique[destination] = true
 			_check(unique.size() <= 1, "%s has overlapping exits at %s: %s" % [room_id, key, str(destinations)])
+
+
+func _check_title_settings(main: Node) -> void:
+	var titles := ["开始游戏", "继续游戏", "操作说明", "系统设置", "退出游戏"]
+	var actions: Array = main.active_overlay.find_children("*", "Button", true, false)
+	_check(actions.size() == titles.size(), "title action count changed")
+	if actions.size() != titles.size():
+		return
+	for i in titles.size():
+		var button: Button = actions[i]
+		_check(button.text == titles[i] and button.get_theme_font_size("font_size") == 20
+			and button.size.y == actions[0].size.y, "inconsistent title action: " + button.text)
+	for label in main.active_overlay.find_children("*", "Label", true, false):
+		_check(not label.text.contains("公元1779"), "obsolete title tagline")
+
+	var path := GameState.slot_path(GameState.current_slot)
+	var save := FileAccess.get_file_as_string(path)
+	actions[3].grab_focus()
+	actions[3].pressed.emit()
+	await get_tree().process_frame
+	_check(main._modal_kind == "settings" and main.world == null, "title settings started gameplay")
+	if main._modal_overlay == null:
+		return
+	var sliders: Array = main._modal_overlay.find_children("*", "HSlider", true, false)
+	_check(sliders.size() == 2 and not _has_button_text(main._modal_overlay, "立即保存"), "unexpected title settings")
+	if sliders.size() != 2:
+		return
+	sliders[0].value = 23
+	sliders[1].value = 0
+	var preferences := ConfigFile.new()
+	_check(preferences.load(AudioManager.AUDIO_PATH) == OK
+		and is_equal_approx(preferences.get_value("volume", "music", -1.0), 0.23)
+		and is_zero_approx(preferences.get_value("volume", "sfx", -1.0)), "device preferences not persisted")
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "SFX did not mute")
+	main._handle_back_request()
+	await get_tree().process_frame
+	_check(main._modal_overlay == null and actions[3].has_focus(), "settings back lost focus")
+	_check(FileAccess.get_file_as_string(path) == save, "title settings rewrote the journey")
+	_check(GameState.load_game() and is_equal_approx(AudioManager.get_music_volume(), 0.23),
+		"continue replaced local volume with stale save data")
+	_check(GameState.import_save_json(save).ok and is_zero_approx(AudioManager.get_sfx_volume()),
+		"import replaced local mute setting")
+	_check(GameState.settings.sfx == JSON.parse_string(save).settings.sfx,
+		"local audio leaked into the imported save")
+	GameState.clear_save()
+	main._show_title()
+	await get_tree().process_frame
+	actions = main.active_overlay.find_children("*", "Button", true, false)
+	actions[3].pressed.emit()
+	await get_tree().process_frame
+	sliders = main._modal_overlay.find_children("*", "HSlider", true, false)
+	sliders[0].value = 33
+	sliders[0].value = 23
+	main._close_modal()
+	_check(actions[1].disabled and not GameState.has_save(), "settings created a playable save")
+	GameState.save_game()
+	main._show_title()
+	await get_tree().process_frame
 
 
 func _has_button_text(root: Node, needle: String) -> bool:

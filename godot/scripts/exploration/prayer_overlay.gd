@@ -63,19 +63,15 @@ func _build_interface() -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 10)
 	content.add_child(actions)
-	var rest_button := Button.new()
-	rest_button.text = "休息"
+	var rest_button := UIStyle.action("休息", UIStyle.PRIMARY_ACTION_FONT)
 	rest_button.custom_minimum_size = Vector2(112, 44)
-	rest_button.add_theme_font_size_override("font_size", 20)
 	rest_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UIStyle.apply_button_icon(rest_button, "moon", 18)
 	UIStyle.indigo_action(rest_button, true)
 	rest_button.pressed.connect(_rest_party)
 	actions.add_child(rest_button)
-	var save_button := Button.new()
-	save_button.text = "保存"
+	var save_button := UIStyle.action("保存", UIStyle.PRIMARY_ACTION_FONT)
 	save_button.custom_minimum_size = Vector2(112, 44)
-	save_button.add_theme_font_size_override("font_size", 20)
 	save_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UIStyle.apply_button_icon(save_button, "save", 18)
 	save_button.pressed.connect(_save_game)
@@ -155,10 +151,8 @@ func _refresh_prayers() -> void:
 		var description_label := UIStyle.make_label(description, 15, UIStyle.TEXT_MUTED)
 		description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text_content.add_child(description_label)
-		var action_button := Button.new()
+		var action_button := UIStyle.action(str(availability.get("button", "祈愿")), UIStyle.PRIMARY_ACTION_FONT)
 		action_button.custom_minimum_size = Vector2(112, 44)
-		action_button.add_theme_font_size_override("font_size", 19)
-		action_button.text = str(availability.get("button", "祈愿"))
 		action_button.disabled = not bool(availability.get("ok", false))
 		action_button.tooltip_text = str(availability.get("message", ""))
 		action_button.pressed.connect(_perform_prayer.bind(prayer_id))
@@ -191,14 +185,12 @@ func _refresh_teleports() -> void:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(label)
-		var button := Button.new()
 		var here := room_id == GameState.current_room
-		button.text = "当前" if here else "传送"
+		var button := UIStyle.action("当前" if here else "传送", UIStyle.PRIMARY_ACTION_FONT)
 		button.disabled = here or not unlocked
 		if not here:
 			UIStyle.apply_button_icon(button, "selection-diamond", 13)
 		button.custom_minimum_size = Vector2(92, 44)
-		button.add_theme_font_size_override("font_size", 20)
 		button.pressed.connect(_teleport.bind(room_id))
 		row.add_child(button)
 		visited_count += 1

@@ -82,7 +82,7 @@ func _build_interface() -> void:
 	var gold_row := HBoxContainer.new()
 	gold_row.add_theme_constant_override("separation", 5)
 	header.add_child(gold_row)
-	_mode_button = Button.new()
+	_mode_button = UIStyle.action("", UIStyle.PRIMARY_ACTION_FONT)
 	_mode_button.custom_minimum_size = Vector2(64, 44)
 	_mode_button.pressed.connect(func() -> void:
 		_selling = not _selling
@@ -207,11 +207,9 @@ func _add_stock_row(icon_id: String, title_value: String, description: String, p
 	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(price_label)
-	var buy_button := Button.new()
-	buy_button.text = caption
+	var buy_button := UIStyle.action(caption, UIStyle.PRIMARY_ACTION_FONT)
 	buy_button.disabled = disabled
 	buy_button.custom_minimum_size = Vector2(92, 44)
-	buy_button.add_theme_font_size_override("font_size", 20)
 	UIStyle.apply_button_icon(buy_button, "bag", 18)
 	buy_button.pressed.connect(buy_action)
 	row.add_child(buy_button)
