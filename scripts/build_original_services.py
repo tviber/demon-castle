@@ -145,6 +145,39 @@ def sprite_page(scene, sprite, service):
     return page
 
 
+def switch_event(sprite):
+    trigger, = (c for c in sprite["commands"] if c["op"] == "trigger")
+    event = int(trigger["args"][1])
+    if trigger["guards"] != [f"!event[{event}]", "choice=0"]:
+        raise ValueError("expected a one-shot switch with explicit confirmation")
+    return event
+
+
+def bedroom_switch(scene):
+    sprite, = (s for s in scene["sprites"] if s["index"] == 0)
+    event = switch_event(sprite)
+    maps = [c for c in sprite["commands"] if c["op"] == "map"]
+    replay = [c["args"] for c in scene["script"]["commands"]
+              if c["op"] == "map" and c["guards"] == [f"event[{event}]"]]
+    if not maps or [c["args"] for c in maps] != replay or any(
+        c["guards"] != [f"!event[{event}]", "choice=0"] for c in maps
+    ):
+        raise ValueError("bedroom switch and entry replay disagree")
+    # Only the conversion from source tiles to packed atlas indices is port-specific.
+    atlas = {42: 67, 63: 66, 71: 63}
+    cells, collision = [], {}
+    for command in maps:
+        layer, x, y, value = map(int, command["args"][1:])
+        if layer == 0:
+            cells.append([x, y, atlas[value]])
+        elif layer == 2 and value in (0, 8) and value not in collision:
+            collision[value] = [x, y]
+        else:
+            raise ValueError(f"unsupported switch change: {command}")
+    return {"flag": f"original-event-{event}", "opens": collision[0],
+            "closes": collision[8], "patches": cells}
+
+
 def compile_services(source, service_data):
     shops = service_data["shops"]
     prayers = service_data["prayers"]
@@ -253,7 +286,7 @@ def compile_services(source, service_data):
             if pair == (11, 0):
                 model["hide_if_event"] = 97  # the switch has only its !event[97] page
             if pair == (15, 0):
-                model["hide_if_event"] = 11
+                model["hide_if_event"] = switch_event(p)
                 model["prompt"] = "发现一个开关，是否开启？"
             if pair == (15, 4):
                 # A solid actor at (17,5) seals the only approach to chest (18,5).
@@ -302,7 +335,7 @@ def compile_services(source, service_data):
     return service_data
 
 
-def place(doc, services):
+def place(doc, services, source):
     """One placement per NPC per candidate room; runtime filters by scene."""
     scenes = defaultdict(list)
     for npc in services["npcs"].values():
@@ -347,9 +380,7 @@ def place(doc, services):
             for x, top, bottom in [(1,12,22), (5,7,10), (12,6,8)]:
                 for y in range(top,bottom+1):
                     grid[y] = grid[y][:x] + "0" + grid[y][x+1:]
-            # scene 15 sprite:0 + entry: layer 0 tile IDs 42/63/71 in atlas 3.
-            room["tile_switch"] = {"flag": "original-event-11", "opens": [3,23], "closes": [3,25],
-                                   "patches": [[3,23,67], [3,24,66], [3,25,63]]}
+            room["tile_switch"] = bedroom_switch(next(s for s in source["scenes"] if s["scene"] == 15))
         grid = room["solid"]
         starts = tuple(room["spawn_tile"])
         exits = set()
@@ -415,7 +446,8 @@ def main():
     p.add_argument("--check", action="store_true")
     args=p.parse_args()
     old=contents(SERVICES)
-    updated=compile_services(read_snapshot(),deepcopy(old))
+    source = read_snapshot()
+    updated = compile_services(source, deepcopy(old))
     if args.check:
         if updated != old:
             raise SystemExit("original_services.json is out of date")
@@ -423,7 +455,7 @@ def main():
         write(SERVICES,updated)
     if args.place:
         old_rooms = contents(ROOMS)
-        rooms=place(contents(ROOMS),updated)
+        rooms = place(contents(ROOMS), updated, source)
         if args.check:
             if rooms != old_rooms:
                 raise SystemExit("rooms_walk.json NPC placements are out of date")

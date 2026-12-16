@@ -32,6 +32,13 @@ scripts/playtest-mutation.sh
 
 `playtest-mutation.sh` 先跑干净冰牢回放，再在一次性副本里恢复旧的错误过场绑定。只有从正式输入抵达冰牢、且因实际启动过场而失败，负例才通过；启动失败或没走到不算。不会修改工作区或预期表。
 
+## 探索规则与存档兼容
+
+- 入口是 `godot/scripts/exploration/world_rules.gd`。输入只调用 `step(direction)`，按原顺序检查剧情、交互、地形、出口和门锁。撞上柜子也能领奖；首开门只解锁。只有 `move` 预约一步，动画结束用 `finish(ticket)` 落格、计步、检查落点事件。切图、读档或中断取消预约，旧回调无效。
+- `travel` 给出目标房间、原场景、坐标、朝向。过场遮住画面后 `enter` 调用现有存档模型切图，入场脚本运行后 `bind_room` 重新绑定当前场景。剧情分支仍由 MissionDirector 解析，`apply_script` 提交事件、物品和金币。战斗、队员和任务进度沿用各自系统。
+- 机关不要再写渲染器特判。`scripts/build_original_services.py` 从原始 sprite 命令提取触发条件、贴图与碰撞，并校验入场重放一致。碰撞和渲染都读取 `projection(room, flags)`，不保存贴图、格子副本或动画。修改后运行 `python3 scripts/build_original_services.py --place --check`。
+- `bash scripts/playtest-suite.sh` 中的 issue_2_regression 会先跑不依赖场景的 `world_rules_probe.gd`。另跑 `bash scripts/playtest-agent.sh --case escort-library-wood-door` 验收实际按键、机关取物、读档和门锁。不要用纯规则测试替代按键回放。
+
 ## 每个 PR 与发版分别跑什么
 
 | 时机 | 命令 | 可以证明什么 |

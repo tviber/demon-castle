@@ -19,6 +19,7 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	get_tree().create_timer(25.0).timeout.connect(_watchdog)
+	preload("res://tests/world_rules_probe.gd").new().run(_check)
 	_slot_isolation()
 	GameState.new_game()
 	_main = MAIN.instantiate()

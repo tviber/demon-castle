@@ -19,7 +19,7 @@ func _collect_reachable_tiles(origin: Vector2i, blocked: Dictionary) -> Array[Ve
 	# Only interaction sites can change terrain passability. Resolve their
 	# live state once per spawn, not once per edge of the flood fill.
 	for tile in blocked:
-		if not exp._interaction_resolver._interaction_at(exp.room, tile).is_empty():
+		if not exp._interaction_at(tile).is_empty():
 			visited[tile] = true
 	result.append(origin)
 	visited[origin] = true
@@ -104,21 +104,21 @@ func _spawn_roam_monsters() -> void:
 	var blocked: Dictionary = {}
 	for ex in exp.room.get("exits", []):
 		if ex is Dictionary:
-			blocked[exp._tile_from_array(ex.get("tile", []), Vector2i(-1, -1))] = true
+			blocked[exp._rules.tile_from_array(ex.get("tile", []), Vector2i(-1, -1))] = true
 			var tiles_val: Variant = ex.get("tiles", [])
 			if tiles_val is Array:
 				for rt in (tiles_val as Array):
-					blocked[exp._tile_from_array(rt, Vector2i(-1, -1))] = true
+					blocked[exp._rules.tile_from_array(rt, Vector2i(-1, -1))] = true
 	for it in exp.room.get("interactables", []):
 		if it is Dictionary:
-			var it_tile = exp._tile_from_array(it.get("tile", []), Vector2i(-1, -1))
+			var it_tile = exp._rules.tile_from_array(it.get("tile", []), Vector2i(-1, -1))
 			blocked[it_tile] = true
-	if exp._boss_event_active():
-		for coords in exp._boss_event_tiles():
-			blocked[exp._tile_from_array(coords, Vector2i(-1, -1))] = true
+	if exp._rules.boss_event_active():
+		for coords in exp._rules.boss_event_tiles():
+			blocked[exp._rules.tile_from_array(coords, Vector2i(-1, -1))] = true
 	var reachable = _collect_reachable_tiles(exp.player_tile, blocked)
 	if reachable.size() < 8:
-		var fallback_origin = exp._default_spawn_for_room(exp.room)
+		var fallback_origin = exp._rules.default_spawn_for_room(exp.room)
 		if fallback_origin != exp.player_tile:
 			reachable = _collect_reachable_tiles(fallback_origin, blocked)
 	var candidates: Array[Vector2i] = []

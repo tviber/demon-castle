@@ -20,6 +20,7 @@ const FAIRY_PALETTES := {
 const FAIRY_FRAMES := [Rect2(0, 60, 18, 30), Rect2(18, 60, 18, 30)]
 var _fairy_textures: Dictionary = {}
 var _maze_tiles: Node2D
+var _drawn_cells: Array = []
 
 var exp
 
@@ -139,17 +140,7 @@ func _build_world() -> void:
 	exp._hud.virtual_stick_cancelled.connect(exp._cancel_virtual_stick)
 
 
-func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, preserve_roamers: bool = false) -> void:
-	var room_data: Dictionary = DataDB.room(room_id)
-	if room_data.is_empty():
-		return
-	exp.room = room_data
-	exp.current_room_id = room_id
-	exp.tile_size = maxi(int(exp.room.get("tile_size", 64)), 1)
-	if not room_data.has("tile_switch"):
-		_rebuild_tile_patches()
-	exp.player_tile = exp._resolve_arrival_tile(room_data, target_tile, "")
-	exp.player_direction = exp._normalize_direction(direction)
+func _rebuild_room(preserve_roamers: bool = false) -> void:
 	var map_width = maxi(int(exp.room.get("width", 1)), 1) * exp.tile_size
 	var map_height = maxi(int(exp.room.get("height", 1)), 1) * exp.tile_size
 	var map_size := Vector2(float(map_width), float(map_height))
@@ -179,14 +170,14 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 
 
 func _rebuild_tile_patches() -> void:
+	var cells: Array = exp._rules.patches()
+	if cells == _drawn_cells and (cells.is_empty() or is_instance_valid(_maze_tiles)):
+		return
+	_drawn_cells = cells
 	if is_instance_valid(_maze_tiles):
 		_maze_tiles.get_parent().remove_child(_maze_tiles)
 		_maze_tiles.queue_free()
 		_maze_tiles = null
-	var cells := DataDB.final_maze_patches(DataDB.active_scene_for_room(exp.current_room_id))
-	var gate: Dictionary = exp.room.get("tile_switch", {})
-	if not gate.is_empty() and GameState.flags.get(gate["flag"], false):
-		cells.append_array(gate["patches"])
 	if cells.is_empty():
 		return
 	_maze_tiles = Node2D.new()
@@ -271,8 +262,7 @@ func _make_diamond(radius: float, fill: Color) -> Polygon2D:
 
 
 func _rebuild_markers() -> void:
-	if exp.room.has("tile_switch"):
-		_rebuild_tile_patches()
+	_rebuild_tile_patches()
 	exp._animated_props.clear()
 	for child in exp._marker_layer.get_children():
 		if child == exp._boss_marker:
@@ -299,7 +289,7 @@ func _rebuild_markers() -> void:
 				if active and npc.has("rescue"):
 					var captive: Dictionary = npc["rescue"]
 					_add_door(interactable, captive)
-					_add_actor(exp._tile_from_array(captive["tile"], Vector2i.ZERO), captive["hero"])
+					_add_actor(exp._rules.tile_from_array(captive["tile"], Vector2i.ZERO), captive["hero"])
 					continue
 				if active and interactable.has("book_tile"):
 					type_value = "book"
@@ -310,11 +300,11 @@ func _rebuild_markers() -> void:
 			if type_value == "chest" and interactable.get("chest", {}).get("hidden", false):
 				continue
 			if type_value == "battle":
-				if interactable.get("hotspot", false) or not exp._interaction_resolver.encounter_active(interactable):
+				if interactable.get("hotspot", false) or not exp._rules.encounter_active(interactable):
 					continue
 			if type_value == "dialogue":
 				continue
-			var marker_tile = exp._tile_from_array(interactable.get("tile", []), Vector2i(-1, -1))
+			var marker_tile = exp._rules.tile_from_array(interactable.get("tile", []), Vector2i(-1, -1))
 			if marker_tile.x < 0:
 				continue
 			_add_world_prop(marker_tile, type_value, interactable, float(idx) * 1.1)
@@ -335,9 +325,9 @@ func _rebuild_lock_markers() -> void:
 
 
 func _add_door(location: Dictionary, lock: Dictionary) -> void:
-	if not lock.has("doorFrames") or exp._door_is_open(lock):
+	if not lock.has("doorFrames") or exp._rules.door_is_open(lock):
 		return
-	var tile: Vector2i = exp._tile_from_array(location["tile"], Vector2i.ZERO)
+	var tile: Vector2i = exp._rules.tile_from_array(location["tile"], Vector2i.ZERO)
 	var door := LockedDoor.new()
 	door.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	door.name = lock.get("flag", "SealedDoor")
@@ -354,7 +344,7 @@ func open_door(flag: String) -> void:
 	if flag.begins_with("door-cross-"):
 		# A seal, not a gate drawn across the cemetery path.
 		door = LockedDoor.new()
-		door.position = exp._tile_center(exp.player_tile + exp._direction_vector(exp.player_direction))
+		door.position = exp._tile_center(exp.player_tile + exp._rules.direction_vector(exp.player_direction))
 		door.scale = Vector2.ONE * exp.tile_size
 		exp._marker_layer.add_child(door)
 	if door == null:
@@ -479,7 +469,7 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 	if type_value == "npc" and art in [30, 42]:
 		return # Invisible scenery hotspots have no world sprite.
 	var prop_root := Node2D.new()
-	prop_root.position = exp._tile_center(exp._tile_from_array(data.get("visual_tile", []), tile))
+	prop_root.position = exp._tile_center(exp._rules.tile_from_array(data.get("visual_tile", []), tile))
 	exp._marker_layer.add_child(prop_root)
 	match type_value:
 		"book":

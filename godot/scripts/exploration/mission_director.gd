@@ -1,5 +1,7 @@
 extends Node
 
+const Rules = preload("res://scripts/exploration/world_rules.gd")
+
 const Portraits = preload("res://scripts/exploration/dialogue_portraits.gd")
 
 const HEROES := {1: "kong", 2: "helen", 3: "william", 4: "simpe", 5: "barbara", 6: "asura"}
@@ -364,9 +366,7 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 			if not inspection_hint.is_empty():
 				return _failure(inspection_hint)
 		return _failure(dialogue[-1] if not dialogue.is_empty() else "没有可以进行的操作。")
-	for item in items:
-		_apply_item(item)
-	GameState.gold += currency
+	Rules.apply_script(GameState, triggers, str(context.get("once", "")), items, currency)
 	if not recruit.is_empty():
 		var hire_without_gear := recruit == "asura" and scene == 104 and source_ref == "sprite:3"
 		GameState.recruit_hero(recruit, -1, not hire_without_gear)
@@ -378,15 +378,10 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 		GameState.rest_party()
 	for change in mission_changes:
 		_apply_mission(change)
-	for trigger in triggers:
-		GameState.flags["original-event-%d" % trigger] = true
 	if scene == 46 and source_ref == "sprite:2":
 		GameState.flags["finalSwordSynth" if int(context.get("choice", -1)) == 0 else "finalStaffSynth"] = true
 		if _has_event(98):
 			GameState.flags["finalWeaponSynth"] = true
-	var once := str(context.get("once", ""))
-	if not once.is_empty():
-		GameState.flags[once] = true
 	GameState.state_changed.emit()
 	# A rescue transfers the party after the last line. Persist only on arrival
 	# so closing the game mid-conversation cannot strand a committed rescue.
@@ -420,39 +415,6 @@ func _owned(target: Dictionary) -> int:
 			if str(wearing) == id:
 				count += 1
 	return count
-
-
-func _apply_item(item: Dictionary) -> void:
-	var target: Dictionary = item["target"]
-	var id := str(target["target_id"])
-	var count := int(item["count"])
-	if str(target["kind"]) != "equipment":
-		if count > 0:
-			GameState.apply_loot({"items": {id: count}})
-		else:
-			GameState.inventory[id] = GameState.item_count(id) + count
-		return
-	if count >= 0:
-		GameState.equipment_bag[id] = int(GameState.equipment_bag.get(id, 0)) + count
-		return
-	for ignored in range(-count):
-		if int(GameState.equipment_bag.get(id, 0)) > 0:
-			GameState.equipment_bag[id] = int(GameState.equipment_bag[id]) - 1
-			continue
-		var removed := false
-		for hero_id in GameState.party:
-			var hero: Dictionary = GameState.party[hero_id]
-			var equipment: Dictionary = hero.get("equipment", {})
-			for slot in equipment:
-				if equipment[slot] == id:
-					equipment[slot] = ""
-					var stats := GameState.effective_hero_stats(str(hero_id))
-					hero["hp"] = mini(int(hero.get("hp", 1)), int(stats.get("hp", 1)))
-					hero["mp"] = mini(int(hero.get("mp", 0)), int(stats.get("mp", 0)))
-					removed = true
-					break
-			if removed:
-				break
 
 
 func _failure(message: String) -> Dictionary:

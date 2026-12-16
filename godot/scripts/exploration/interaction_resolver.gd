@@ -21,8 +21,6 @@ func _execute_interaction(interaction: Dictionary) -> void:
 		"prison-rescue-hint":
 			exp._hud.show_dialogue([{"speaker": "箜", "portrait": "kong", "text": "我们应该把芭芭拉救出去。"}])
 			exp._refresh_control_state()
-		"chest":
-			_interact_chest(interaction)
 		"dialogue":
 			exp._hud.show_dialogue(interaction["data"]["pages"])
 			exp._refresh_control_state()
@@ -110,75 +108,13 @@ func _on_npc_service(result: Dictionary) -> void:
 		host.call_deferred("_teleport_original_service", result)
 
 
-static func encounter_active(data: Dictionary) -> bool:
-	var flag := str(data.get("flag", ""))
-	var original_event := int(data.get("originalDoneEvent", -1))
-	var visit_group := str(data.get("visit_group", ""))
-	return (
-		not bool(GameState.flags.get(flag, false))
-		and (original_event < 0 or not bool(GameState.flags.get("original-event-%d" % original_event, false)))
-		and not bool(GameState.visit_flags.get(visit_group, false))
-	)
-
-
-func _interaction_at(room_data: Dictionary, tile: Vector2i, stepped: bool = false) -> Dictionary:
-	if exp._boss_event_active(room_data):
-		var event: Dictionary = room_data["event"]
-		if bool(event.get("hotspot", false)) == stepped:
-			for coords in exp._boss_event_tiles(room_data):
-				if tile == exp._tile_from_array(coords, Vector2i(-1, -1)):
-					return {"type": "boss", "event": event, "tile": tile}
-	# Original scene 31 hotspot:2 warns when leaving the defeated Ice Apostle
-	# without freeing Barbara, not immediately after the battle.
-	if not stepped and tile in [Vector2i(13, 27), Vector2i(13, 28)] and DataDB.active_scene_for_room(str(room_data.get("id", ""))) == 31:
-		if GameState.flags.get("original-event-36", false) and not GameState.flags.get("original-event-37", false):
-			return {"type": "prison-rescue-hint", "tile": tile}
-	for candidate in room_data.get("interactables", []):
-		if not candidate is Dictionary:
-			continue
-		if bool(candidate.get("hotspot", false)) != stepped or not exp._exit_matches_tile(candidate, tile):
-			continue
-		var type_value := str(candidate.get("type", ""))
-		match type_value:
-			"npc":
-				if not DataDB.npc_active(str(room_data.get("id", "")), candidate):
-					continue
-			"chest":
-				if not candidate.get("chest") is Dictionary or DataDB.chest_opened(candidate):
-					continue
-			"battle":
-				if not encounter_active(candidate):
-					continue
-		return {"type": type_value, "data": candidate, "tile": tile}
-	return {}
-
-
-func _interact_chest(interaction: Dictionary) -> void:
-	var interactable = exp._dictionary_value(interaction.get("data", {}))
-	var chest_data = exp._dictionary_value(interactable.get("chest", {}))
-	if chest_data.is_empty():
-		exp._hud.show_toast("这里已经没有宝箱了。", "sky", 1.6)
-		return
-	var chest_id := str(chest_data.get("id", ""))
-	var flag := str(chest_data.get("flag", ""))
-	if flag.is_empty():
-		flag = chest_id
-	if not flag.is_empty() and bool(GameState.flags.get(flag, false)):
-		exp._hud.show_toast("这个宝箱已经打开了。", "sky", 1.6)
-		return
-	var required_flag := str(chest_data.get("requiresFlag", ""))
-	if not required_flag.is_empty() and not bool(GameState.flags.get(required_flag, false)):
-		exp._hud.show_toast(str(chest_data.get("lockedMessage", "这个宝箱暂时无法开启。")), "rose", 2.4)
-		return
-	var loot = exp._dictionary_value(chest_data.get("loot", {}))
-	var rewards: Array = GameState.apply_loot(loot)
-	GameState.flags[flag] = true
+func show_reward(action: Dictionary) -> void:
 	GameState.state_changed.emit()
 	GameState.save_game()
 	exp._room_renderer._rebuild_markers()
 	exp._hud.refresh_world_hud(exp.room)
 	AudioManager.play_sfx("confirm")
-	_show_find(chest_data, "\n".join(rewards))
+	_show_find(action.chest, action.message)
 
 
 func _show_find(chest: Dictionary, message: String) -> void:

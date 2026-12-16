@@ -25,7 +25,7 @@ var enemy_animations: Dictionary = {}
 const ART_BUDGET := 88 * 1024 * 1024
 var _recent_art: Dictionary[String, Texture2D] = {}
 var _art_bytes := 0
-var _final_maze_collision: Dictionary = {}
+var _final_maze_geometry_cache: Dictionary = {}
 var _final_maze_geometry: Dictionary = {}
 
 
@@ -126,13 +126,14 @@ func room(room_id: String) -> Dictionary:
 	# Arrival validation may run before the room has been drawn. Derive
 	# collisions from the same source variant as the visual maze tiles.
 	if active_scene >= 60 and active_scene < 91:
-		if not _final_maze_collision.has(active_scene):
+		if not _final_maze_geometry_cache.has(active_scene):
 			var blocked := {}
-			for cell in final_maze_patches(active_scene):
+			var patches := final_maze_patches(active_scene)
+			for cell in patches:
 				if bool(cell[3]):
 					blocked[Vector2i(int(cell[0]), int(cell[1]))] = true
-			_final_maze_collision[active_scene] = blocked
-		room_data["scene_blocked"] = _final_maze_collision[active_scene]
+			_final_maze_geometry_cache[active_scene] = {"blocked": blocked, "patches": patches}
+		room_data["geometry"] = _final_maze_geometry_cache[active_scene]
 	var interactables: Array = []
 	for value in room_data.get("interactables", []):
 		if not (value is Dictionary):
