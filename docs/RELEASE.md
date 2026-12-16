@@ -2,6 +2,10 @@
 
 [下载 GitHub Release](https://github.com/tviber/demon-castle/releases)。新版桌面包采用 `.tar.xz`，在空目录中执行 `tar -xf 文件名.tar.xz`（旧版 Windows 可用 7-Zip 依次解开 xz 和 tar 两层）。Windows x86_64 版请完整解压，保持同名 EXE 和 PCK 在一起。macOS 通用版仅有临时签名，未经开发者 ID 签名及公证，Gatekeeper 可能阻止启动。Android 仅提供 arm64 Release APK，CI 每次生成临时签名，不能覆盖旧签名版本；卸载会清除应用数据。
 
+## 本地导出精简 macOS ZIP
+
+如果在 Godot 编辑器直接导出的 ZIP 约 80 MB，用[本地精简 macOS 导出脚本](BUILD_MACOS_SLIM.md)构建当前代码，默认支持 Intel 与 Apple Silicon，可显式选择更小的 Apple Silicon 单架构版。此流程不修改全局模板，也不发版。
+
 ## 发版
 
 1. 在 `godot/project.godot` 设置 `config/version="X.Y.Z"`。导出预设留空的版本字符串会继承它。Android 另有递增的整数 `version/code`，新版本也要递增。添加 `docs/releases/vX.Y.Z.md` 作为发布说明。不要为改版本而改应用名、包名或存档目录。
