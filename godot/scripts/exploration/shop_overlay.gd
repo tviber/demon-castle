@@ -5,15 +5,7 @@ signal purchase_made(message: String)
 
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
-const STAT_NAMES := {
-	"hp": "生命",
-	"mp": "魔力",
-	"atk": "攻击",
-	"def": "防御",
-	"mag": "魔法",
-	"spd": "速度",
-	"luck": "幸运",
-}
+const EquipmentText := preload("res://scripts/exploration/equipment_text.gd")
 
 var _gold_label: Label
 var _title_label: Label
@@ -162,13 +154,10 @@ func _add_equipment_row(equipment_id: String) -> void:
 		return
 	var entry := _entry("equipment", equipment_id)
 	var price := int(entry.get("price", 0))
-	var eq_desc := _bonus_text(equipment_def.get("bonus", {}), str(equipment_def.get("slot", "")))
-	if eq_desc.is_empty():
-		eq_desc = str(equipment_def.get("description", ""))
 	_add_stock_row(
 		equipment_id,
 		str(equipment_def.get("name", equipment_id)),
-		eq_desc,
+		EquipmentText.describe(equipment_def),
 		price,
 		Callable(self, "_buy_equipment").bind(equipment_id), _stock_button(entry), _sold_out(entry)
 	)
@@ -200,7 +189,6 @@ func _add_stock_row(icon_id: String, title_value: String, description: String, p
 	text_content.add_child(title_label)
 	var description_label := UIStyle.make_label(description, 15, UIStyle.TEXT_MUTED)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description_label.max_lines_visible = 2
 	text_content.add_child(description_label)
 	var price_label := UIStyle.make_label("%d G" % maxi(price, 0), 18, UIStyle.GOLD)
 	price_label.custom_minimum_size = Vector2(76, 0)
@@ -329,28 +317,3 @@ func _set_feedback(message: String, success: bool) -> void:
 
 func _shop_stock() -> Dictionary:
 	return DataDB.shop_stock_for_room(_room_id, _scene_id, _shop_ref)
-
-
-func _bonus_text(bonus_value: Variant, slot: String = "") -> String:
-	if not (bonus_value is Dictionary):
-		return ""
-	var bonus: Dictionary = bonus_value
-	var pct_names := {
-		"hp_pct": "生命上限",
-		"mp_pct": "魔力上限",
-		"atk_pct": "攻击",
-		"mag_pct": "魔攻",
-		"spd_pct": "速度",
-		"crit": "暴击率",
-		"dodge": "闪避率",
-		"flee": "逃跑率",
-	}
-	var parts: Array[String] = []
-	for key in ["hp", "mp", "atk", "def", "mag", "mdef", "spd", "luck"]:
-		if bonus.has(key):
-			var label := "魔防" if (key == "mag" and slot == "armor") else str(STAT_NAMES.get(key, key))
-			parts.append("%s+%d" % [label, int(bonus[key])])
-	for pkey in ["hp_pct", "mp_pct", "atk_pct", "mag_pct", "spd_pct", "crit", "dodge", "flee"]:
-		if bonus.has(pkey):
-			parts.append("%s+%d%%" % [str(pct_names[pkey]), int(bonus[pkey])])
-	return "  ".join(parts)

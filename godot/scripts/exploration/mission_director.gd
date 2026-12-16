@@ -142,6 +142,9 @@ func resolve_victory(room_id: String, interaction: Dictionary) -> Dictionary:
 		var item_id := "cross" if source_scene == 4 else "candle-flame" if source_scene == 38 else ""
 		if not item_id.is_empty() and not GameState.has_item(item_id):
 			GameState.apply_loot({"items": {item_id: 1}})
+		if interaction.has("npc_id"):
+			var npc := DataDB.original_npc(interaction["npc_id"])
+			result["arrival_dialogue"] = [{"speaker": npc["label"], "text": npc["lines"][1]}]
 		if source_scene == 55:
 			result.merge(_destination(107, []), true)
 	return result
@@ -347,7 +350,8 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 		_apply_item(item)
 	GameState.gold += currency
 	if not recruit.is_empty():
-		GameState.recruit_hero(recruit)
+		var hire_without_gear := recruit == "asura" and scene == 104 and source_ref == "sprite:3"
+		GameState.recruit_hero(recruit, -1, not hire_without_gear)
 	for skill in learned:
 		GameState.grant_service_skill(str(skill["hero"]), str(skill["skill"]))
 		if DataDB.skills.has(str(skill["skill"])):

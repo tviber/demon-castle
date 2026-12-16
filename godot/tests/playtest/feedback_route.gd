@@ -722,22 +722,88 @@ func run_scenery_portraits(runner: Node, screenshots: String) -> Dictionary:
 				and not GameState.flags.get("original-event-99", false) and not GameState.flags.get("original-event-100", false))
 		main.queue_free()
 		await host.get_tree().process_frame
-	# Just like the gate guide, these have one option with choice=-1 but are real services.
-	for service in [["orig-51", 51, 17, 12, KEY_RIGHT, "传送", 113], ["orig-50", 105, 4, 8, KEY_LEFT, "学习", 57]]:
-		GameState.new_game()
-		GameState.flags["original-event-56"] = true
-		GameState.enter_room(service[0], Vector2i(service[2], service[3]), false, service[1])
-		await _boot()
-		if _expect("service fixture: " + service[5], await _ready() and _where(service[0], service[1], service[2], service[3])):
-			await _tap(service[4])
-			_expect("actor action still needs confirmation", world._overlay_open and _find_button(world._active_overlay, service[5]) != null)
-			await _dismiss()
-			_expect("cancel leaves the event untouched", await _ready() and GameState.current_room == service[0] and
-				not GameState.flags.get("original-event-%d" % service[6], false))
-		main.queue_free()
-		await host.get_tree().process_frame
+	GameState.new_game()
+	GameState.flags["original-event-56"] = true
+	GameState.enter_room("orig-50", Vector2i(4, 8), false, 105)
+	await _boot()
+	if _expect("learning fixture", await _ready() and _where("orig-50", 105, 4, 8)):
+		await _tap(KEY_LEFT)
+		_expect("learning still needs confirmation", world._overlay_open and _find_button(world._active_overlay, "学习") != null)
+		await _dismiss()
+		_expect("cancel leaves the event untouched", await _ready() and GameState.current_room == "orig-50"
+			and not GameState.flags.get("original-event-57", false))
+	main.queue_free()
+	await host.get_tree().process_frame
+	await _prayer_guard()
 	return {"id": "scenery-portraits", "group": "feedback", "fixture": ["throne-hall", "orig-74", "orig-51", "orig-50"],
 		"fixture_items": {"cross": [0, 1]}, "steps": rows, "passed": not failed}
+
+
+# Directional walk and real fight startup; inject only the three outcomes.
+func _prayer_guard() -> void:
+	GameState.new_game()
+	GameState.enter_room("orig-51", Vector2i(5, 13), false, 51)
+	await _boot()
+	await _guard_route()
+	main.queue_free()
+	await host.get_tree().process_frame
+
+
+func _guard_route() -> void:
+	if not await _walk("URRR", "orig-51", 51, 8, 12):
+		return
+	await _tap(KEY_RIGHT)
+	if not _expect("advanced prayer requires confirmation", world._overlay_open):
+		return
+	await _click(_find_button(world._active_overlay, "开启高级祈祷场"))
+	if not _expect("advanced counter unlocked", await _ready() and GameState.flags.get("original-event-114", false)):
+		return
+	if not await _walk("RRRRRRRRR", "orig-51", 51, 17, 12):
+		return
+	for outcome in ["fled", "defeat", "victory"]:
+		await _tap(KEY_RIGHT)
+		if not _expect("angel guards passage: " + outcome, world._hud.is_message_open()
+			and world._hud.dialogue.body.text.contains("黑暗公爵") and _where("orig-51", 51, 17, 12)):
+			return
+		await _tap(KEY_ENTER)
+		var deadline := Time.get_ticks_msec() + 2500
+		while main.battle_scene == null and Time.get_ticks_msec() < deadline:
+			await host.get_tree().process_frame
+		await host.get_tree().process_frame
+		if not _expect("scene 126 starts fighter 70 on map 105 before 113", main.battle_scene != null
+			and main.battle_scene.encounter_id == "event-demon-angel"
+			and main.battle_scene._backdrop.stage_texture == DataDB.scene_art(DataDB.battle_map_background(105))
+			and not GameState.flags.get("original-event-113", false)):
+			return
+		main._on_battle_finished({outcome: true, "encounter_id": "event-demon-angel"})
+		await host.get_tree().process_frame
+		if outcome == "defeat":
+			_expect("defeat does not grant passage", main.overlay_kind == "game_over" and not GameState.flags.get("original-event-113", false))
+			main.queue_free()
+			await host.get_tree().process_frame
+			if not _expect("prebattle save stays in hut", GameState.load_game()):
+				return
+			await _boot()
+		if outcome != "victory" and not _expect("guard stays after " + outcome, await _ready()
+			and not GameState.flags.get("original-event-113", false) and _where("orig-51", 51, 17, 12)):
+			return
+	if not _expect("victory line and room checkpoint", world._hud.is_message_open()
+		and world._hud.dialogue.body.text.contains("走着瞧") and GameState.load_game()
+		and GameState.current_original_scene == 51 and GameState.player_tile == Vector2i(17, 12)
+		and GameState.player_direction == "right" and GameState.flags.get("original-event-113", false)):
+		return
+	await _tap(KEY_ENTER)
+	world.refresh_room()
+	if not await _walk("RRRRR", "orig-51", 51, 22, 12):
+		return
+	await _tap(KEY_RIGHT)
+	if not _expect("ultimate prayer requires confirmation", world._overlay_open):
+		return
+	await _click(_find_button(world._active_overlay, "开启终极祈祷场"))
+	_expect("ultimate counter unlocked", await _ready() and GameState.flags.get("original-event-115", false))
+	await _walk("RRRRUUUU", "orig-51", 51, 26, 8)
+	await _tap(KEY_UP)
+	_expect("ultimate counter reachable", world._overlay_open and world._active_overlay._prayer_refs == ["scene-51-lottery-10000"])
 
 
 func run_indigo_actions(runner: Node, screenshots: String) -> Dictionary:

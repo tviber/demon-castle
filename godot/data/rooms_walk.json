@@ -1440,12 +1440,6 @@
         "id": "demonCross",
         "flag": "demonCrossDefeated",
         "encounter": "event-demon-cross",
-        "reward": {
-          "gold": 400,
-          "items": {
-            "hi-potion": 1
-          }
-        },
         "originalSourceScene": 4,
         "source_ref": "hotspot:1",
         "hotspot": true,
@@ -8499,12 +8493,6 @@
         "flag": "aliceDefeated",
         "encounter": "event-maid-alice",
         "pre": "event-maid-alice-pre",
-        "reward": {
-          "gold": 300,
-          "items": {
-            "hi-ether": 1
-          }
-        },
         "originalSourceScene": 16,
         "source_ref": "sprite:0",
         "originalDoneEvent": 111,
@@ -13500,12 +13488,6 @@
         "flag": "iceDemonsDefeated",
         "encounter": "event-ice-demons",
         "pre": "event-ice-demons-pre",
-        "reward": {
-          "gold": 350,
-          "items": {
-            "hi-potion": 1
-          }
-        },
         "originalSourceScene": 29,
         "source_ref": "hotspot:1",
         "hotspot": true,
@@ -14311,13 +14293,6 @@
         "flag": "iceApostleDefeated",
         "encounter": "boss-ice-apostle",
         "pre": "ice-apostle-pre",
-        "reward": {
-          "items": {
-            "hi-potion": 2,
-            "hi-ether": 1
-          },
-          "gold": 380
-        },
         "originalSourceScene": 31,
         "source_ref": "hotspot:1",
         "hotspot": true,
@@ -18281,13 +18256,6 @@
         "encounter": "boss-fire-apostle",
         "pre": "fire-apostle-pre",
         "post": "fire-apostle-post",
-        "reward": {
-          "items": {
-            "hi-potion": 3,
-            "revive-candle": 1
-          },
-          "gold": 520
-        },
         "originalSourceScene": 38,
         "source_ref": "hotspot:1",
         "hotspot": true,
@@ -19214,12 +19182,6 @@
         "id": "fireSpirits",
         "flag": "fireSpiritsDefeated",
         "encounter": "event-fire-spirits",
-        "reward": {
-          "gold": 380,
-          "items": {
-            "hi-ether": 1
-          }
-        },
         "originalSourceScene": 40,
         "source_ref": "hotspot:3",
         "hotspot": true,
@@ -24319,36 +24281,6 @@
       "shop": true,
       "exits": [
         {
-          "room": "orig-63",
-          "label": "前往最终迷宫",
-          "direction": "south",
-          "tile": [
-            16,
-            12
-          ],
-          "spawn_tile": [
-            16,
-            11
-          ],
-          "arrival_tile": [
-            6,
-            14
-          ],
-          "target_tile": [
-            12,
-            13
-          ],
-          "target_scene": 126,
-          "door_group_id": "orig-51:door:17,14",
-          "requires": {
-            "flags": [
-              "sigilIce",
-              "sigilFire"
-            ]
-          },
-          "lockedMessage": "霜与火的圣印尚未共鸣，门后的回廊仍沉在血月之下。"
-        },
-        {
           "room": "clock-bridge",
           "label": "前往中庭长廊右",
           "direction": "south",
@@ -24686,7 +24618,7 @@
         {
           "type": "npc",
           "id": "npc-s051-13",
-          "label": "调查",
+          "label": "小精灵",
           "tile": [
             9,
             12
@@ -24741,13 +24673,13 @@
           "scene": 51,
           "source_ref": "sprite:16",
           "art": 16,
-          "service": "teleport",
+          "service": "battle",
           "source": "original_services"
         },
         {
           "type": "npc",
           "id": "npc-s051-17",
-          "label": "调查",
+          "label": "小精灵",
           "tile": [
             23,
             12
@@ -24761,7 +24693,7 @@
         {
           "type": "npc",
           "id": "npc-s051-18",
-          "label": "调查",
+          "label": "小精灵",
           "tile": [
             16,
             8
@@ -26232,16 +26164,6 @@
         "encounter": "boss-william",
         "pre": "gallery-oath-pre",
         "post": "william-post",
-        "reward": {
-          "equipment": [
-            "weapon-kong-moon"
-          ],
-          "items": {
-            "hi-potion": 3,
-            "revive-candle": 1
-          },
-          "gold": 760
-        },
         "originalSourceScene": 55,
         "source_ref": "hotspot:1",
         "hotspot": true,
@@ -31801,8 +31723,8 @@
             14
           ],
           "arrival_tile": [
-            16,
-            11
+            17,
+            12
           ],
           "target_tile": [
             17,
@@ -31812,7 +31734,8 @@
           "door_group_id": "orig-63:door:11,16",
           "sceneSpecific": true,
           "originalSourceScene": 126,
-          "one_way": false
+          "one_way": true,
+          "arrivalFacing": "east"
         },
         {
           "room": "orig-61",
@@ -32199,11 +32122,6 @@
           }
         ]
       },
-      "onEnter": "event-demon-angel-entry",
-      "onEnterFlag": "demonAngelEntry",
-      "onEnterFrom": [
-        "orig-51"
-      ],
       "display_floor": 6,
       "display_region": "maze"
     },

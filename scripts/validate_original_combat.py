@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Check combat tables and scripted fights against the bundled original snapshot."""
+import json
+from pathlib import Path
+
+from scene_snapshot import read_snapshot
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read_data(filename):
+    return json.loads((ROOT / "godot/data" / filename).read_text(encoding="utf-8"))
+
+
+def main():
+    source = read_snapshot()
+    fighters = source["tables"]["fighters"]
+    fights = {row["scene"]: row["fights"] for row in source["scenes"]}
+    game = read_data("game_data.json")
+    rooms = read_data("rooms_walk.json")["rooms"]
+    catalog = game["items"] | game["equipment"]
+    enemies = game["enemies"]
+    cutscenes = game["story"]["cutscenes"]
+    checked = 0
+
+    for enemy_id, enemy in enemies.items():
+        if "originalFighterId" not in enemy:
+            continue
+        fighter = fighters[str(enemy["originalFighterId"])]
+        values = fighter["values"]
+        assert (enemy["hp"], enemy["xp"], enemy["gold"]) == (values[4], values[3], values[20]), enemy_id
+        assert enemy["originalAi"] == fighter["arrays"][1], enemy_id
+        loot = fighter["arrays"][2]
+        expected = sorted((num, chance / 100, 1) for num, chance in zip(loot[::2], loot[1::2], strict=True))
+        observed = sorted(
+            (catalog[drop["item"]]["originalItemId"], drop["chance"], drop["amount"])
+            for drop in enemy.get("drops", [])
+        )
+        assert observed == expected, (enemy_id, observed, expected)
+        checked += 1
+
+    def check_fight(encounter, scene, source_ref=None, guards=None, command_ref=None):
+        observed = [enemies[key]["originalFighterId"] for key in game["encounters"][encounter]["enemies"]]
+        expected = [
+            [enemy["id"] for enemy in fight["enemies"]]
+            for fight in fights[scene]
+            if (source_ref is None or fight["command_ref"].rsplit(":", 1)[0] == source_ref)
+            and (guards is None or guards == fight["guards"])
+            and (command_ref is None or command_ref == fight["command_ref"])
+        ]
+        assert observed in expected, (encounter, scene, observed, expected)
+
+    for room in rooms.values():
+        for event in [room.get("event", {})] + room.get("interactables", []):
+            scene = event.get("originalSourceScene")
+            encounter = event.get("encounter")
+            if scene not in fights or not encounter:
+                continue
+            if scene == 92:
+                check_fight(encounter, scene, guards=["!event[101]"])
+                variants = event["encounter_variants"]
+                assert len(variants) == 1 and variants[0]["requires"] == {"flags": ["original-event-101"]}
+                check_fight(variants[0]["encounter"], scene, guards=["event[101]"])
+            else:
+                check_fight(encounter, scene, source_ref=event.get("source_ref"))
+            if scene in (4, 16, 29, 31, 38, 40, 55):
+                assert not event.get("reward"), (scene, "redundant event reward")
+                aftermath = cutscenes.get(event.get("post"), {}).get("effects", [])
+                assert not any(effect["type"] in ("gold", "equipment", "item") for effect in aftermath), scene
+
+    for cutscene_id, scene, command_ref, defeat in (
+        ("intro-gate", 122, "entry:20", False),
+        ("intro-asura-guide", 124, "entry:21", False),
+        ("intro-dracula-split", 124, "entry:53", True),
+    ):
+        battle = cutscenes[cutscene_id]["next_battle"]
+        assert battle["apply_rewards"] is False and battle["scripted_defeat"] == defeat, cutscene_id
+        check_fight(battle["encounter"], scene, command_ref=command_ref)
+    scenes = {data["scene"]: data for data in source["scenes"]}
+    gateway = next(row for row in scenes[51]["transitions"] if row["command_ref"] == "sprite:16:2")
+    services = read_data("original_services.json")
+    angel = services["npcs"]["npc-s051-16"]
+    assert angel["service"] == "battle" and angel["source_ref"] == "sprite:16"
+    assert angel["source_tile"] == [gateway["source"]["x"], gateway["source"]["y"]]
+    assert gateway["guards"] == [f'!event[{angel["hide_if_event"]}]']
+    check_fight(angel["battle"]["encounter"], gateway["target_scene"], command_ref="entry:1")
+    return_command = next(command["raw"] for command in scenes[126]["entry_commands"] if command["op"] == "scene")
+    victory_trigger = next(command["raw"] for command in scenes[51]["sprites"][16]["commands"] if command["op"] == "trigger")
+    assert [command["raw"] for command in services["victory_scripts"]["51:sprite:16"]] == [
+        return_command, victory_trigger,
+    ], "angel victory must preserve the source return and event trigger"
+
+    print(f"ORIGINAL_COMBAT_OK fighters={checked}")
+
+
+if __name__ == "__main__":
+    main()

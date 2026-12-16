@@ -17,7 +17,7 @@ func _ready() -> void:
 	_check(await _wait_battle() and _main.pending_boss_event.get("id") == "demonCross"
 		and GameState.player_tile == Vector2i(19, 32), "stepping onto cemetery (19,32) starts the battle with no invented prelude")
 	if _main.battle_scene:
-		_finish_test_battle()
+		await _finish_test_battle(350, 900, {"cross": 1})
 		_check(_main.overlay_kind != "cutscene" and GameState.flags.get("original-event-65", false),
 			"cemetery victory records the source guard with no invented dialogue")
 		await _settle()
@@ -41,6 +41,9 @@ func _ready() -> void:
 		await _press(KEY_ENTER)
 		if await _wait_battle():
 			var gold: int = GameState.gold
+			var enemy: Dictionary = _main.battle_scene.enemies[0]
+			_check(enemy["definition"]["originalFighterId"] == 69
+				and not enemy["ai"]["sequence"].has("逃跑"), "Alice's fixed scene uses the non-fleeing original fighter")
 			GameState.party["kong"]["hp"] = 0
 			GameState.party["kong"]["mp"] = 0
 			_main._on_battle_finished({"defeat": true, "encounter_id": "event-maid-alice"})
@@ -59,7 +62,7 @@ func _ready() -> void:
 			else:
 				await _press(KEY_ENTER)
 				_check(await _wait_battle(), "Alice retry opens the fight")
-			_finish_test_battle()
+			await _finish_test_battle(999, 2500)
 			_check(GameState.flags.get("original-event-111", false) and _main.overlay_kind != "cutscene",
 				"Alice victory stores original guard and does not show invented dialogue")
 		else:
@@ -85,19 +88,22 @@ func _ready() -> void:
 		await _press(KEY_ENTER)
 		await _press(KEY_ENTER)
 		if await _wait_battle():
-			_finish_test_battle()
+			await _finish_test_battle(160, 800, {"bone-key": 1, "golden-potion": 1})
 			_check(_main.overlay_kind != "cutscene" and GameState.flags.get("sigilIce", false),
 				"prison victory applies progression with no premature rescue reminder")
 		else:
 			_check(false, "ice apostle dialogue advances to fight")
 
 	await _fixture("library-seal", Vector2i(6, 26), 31, {"iceApostleDefeated": true, "original-event-36": true})
-	_check(GameState.flags.get("sigilIce", false) and GameState.equipment_bag.get("armor-helen-aurora", 0) == 1,
-		"a legacy ice victory without its sigil completes the aftermath")
+	_check(GameState.flags.get("sigilIce", false) and GameState.equipment_bag.get("armor-helen-aurora", 0) == 0,
+		"a legacy ice victory without its sigil completes progression without bonus armor")
+	var ice_saved_gold: int = GameState.gold
+	var ice_saved_inventory := GameState.inventory.duplicate()
 	_main._continue_game()
 	_check(await _until(func(): return _main.world._can_accept_world_input())
-		and GameState.equipment_bag.get("armor-helen-aurora", 0) == 1,
-		"another Continue does not duplicate the recovered ice reward")
+		and GameState.flags.get("sigilIce", false) and GameState.gold == ice_saved_gold
+		and GameState.inventory == ice_saved_inventory and GameState.equipment_bag.get("armor-helen-aurora", 0) == 0,
+		"another Continue does not recreate any ice reward")
 
 	await _fixture("library-seal", Vector2i(12, 27), 31, {"original-event-36": true})
 	await _press(KEY_RIGHT)
@@ -121,6 +127,7 @@ func _ready() -> void:
 
 	await _fixture("orig-38", Vector2i(10, 5), 38)
 	await _press(KEY_UP)
+	var original_gold: int = GameState.gold
 	var fire_ready := await _wait_story()
 	_check(fire_ready and _main.cutscene_lines.map(func(line): return line.text) == FIRE_INTRO,
 		"tower east flank uses four original lines, no early Simpe or Barbara")
@@ -130,7 +137,7 @@ func _ready() -> void:
 		for i in range(FIRE_INTRO.size()):
 			await _press(KEY_ENTER)
 		if await _wait_battle() and await _retry_interrupted_fire_victory():
-			_finish_test_battle()
+			await _finish_test_battle(400, 2000, {"candle-flame": 1, "golden-potion": 1})
 			_check(_main.overlay_kind == "cutscene" and _main.cutscene_lines.size() == 7
 				and _main.cutscene_lines[4].speaker == "辛普" and _main.cutscene_lines[4].text == "．．．",
 				"victory restores Simpe's second pause before agreeing to leave")
@@ -153,6 +160,10 @@ func _ready() -> void:
 				"finish rescue before moving to the original restored-hut scene")
 			_check(GameState.load_game() and GameState.current_original_scene == 105 and GameState.flags.get("sigilFire", false),
 				"arrival persists the aftermath and its sigil together")
+			_check(GameState.gold == original_gold + 2000
+				and GameState.item_count("candle-flame") == 1 and GameState.item_count("golden-potion") == 1
+				and GameState.equipment_bag.get("weapon-simpe-lion", 0) == 0,
+				"fire retry and saved aftermath together apply only one original victory reward")
 		else:
 			_check(false, "fire apostle dialogue advances to fight")
 
@@ -191,7 +202,9 @@ func _fixture(room: String, tile: Vector2i, scene: int, flags: Dictionary = {}) 
 
 
 func _retry_interrupted_fire_victory() -> bool:
-	_finish_test_battle()
+	var gold_before: int = GameState.gold
+	var inventory_before := GameState.inventory.duplicate()
+	await _finish_test_battle(400, 2000, {"candle-flame": 1, "golden-potion": 1})
 	_check(_main.overlay_kind == "cutscene" and GameState.flags.get("fireApostleDefeated", false),
 		"first fire victory begins its aftermath")
 	_main.queue_free()
@@ -201,8 +214,9 @@ func _retry_interrupted_fire_victory() -> bool:
 	await get_tree().process_frame
 	_main._continue_game()
 	_check(await _until(func(): return _main.world != null and _main.world._can_accept_world_input())
-		and not GameState.flags.get("fireApostleDefeated", false) and not GameState.flags.get("sigilFire", false),
-		"closing mid-aftermath reloads the pre-fight checkpoint without a consumed encounter")
+		and not GameState.flags.get("fireApostleDefeated", false) and not GameState.flags.get("sigilFire", false)
+		and GameState.gold == gold_before and GameState.inventory == inventory_before,
+		"closing mid-aftermath reloads the pre-fight checkpoint without a consumed encounter or extra loot")
 	await _press(KEY_DOWN)
 	await _settle()
 	await _press(KEY_UP)
@@ -213,9 +227,39 @@ func _retry_interrupted_fire_victory() -> bool:
 	return await _wait_battle()
 
 
-func _finish_test_battle() -> void:
-	# Fixture validates the post-fight route, not combat difficulty.
-	_main._on_battle_finished({"victory": true})
+func _finish_test_battle(xp: int, gold: int, guaranteed_items: Dictionary = {}) -> void:
+	if not is_instance_valid(_main.battle_scene):
+		_check(false, "reward fixture failed to open battle")
+		return
+	var battle: Node = _main.battle_scene
+	var gold_before: int = GameState.gold
+	var xp_before := _total_kong_xp()
+	var inventory_before := GameState.inventory.duplicate()
+	var encounter_id: String = battle.encounter_id
+	for enemy in battle.enemies:
+		enemy["hp"] = 0
+	# Skip the fight itself, not the real completion, result and aftermath.
+	battle._complete_victory()
+	if not await _until(func(): return battle._result_waiting):
+		_check(false, "expected victory screen: " + encounter_id)
+		return
+	var rewards: Dictionary = battle.result_data["rewards"]
+	_check(rewards["xp"] == xp and rewards["gold"] == gold, "exact battle reward: " + encounter_id)
+	for item in guaranteed_items:
+		_check(rewards["items"].get(item, 0) == guaranteed_items[item], "guaranteed drop: " + item)
+	for item in rewards["items"]:
+		inventory_before[item] = inventory_before.get(item, 0) + rewards["items"][item]
+	battle._dismiss_result()
+	_check(GameState.gold == gold_before + gold and _total_kong_xp() == xp_before + xp
+		and GameState.inventory == inventory_before, "only the displayed victory reward applied: " + encounter_id)
+
+
+func _total_kong_xp() -> int:
+	var hero: Dictionary = GameState.party["kong"]
+	var total := int(hero["xp"])
+	for level in range(1, int(hero["level"])):
+		total += GameState.xp_for_next_level(level, "kong")
+	return total
 
 
 func _press(code: Key) -> void:

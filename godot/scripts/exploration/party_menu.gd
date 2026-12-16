@@ -24,27 +24,8 @@ const SLOT_NAMES := {
 	"relic": "饰品",
 }
 
-const STAT_LABELS := {
-	"hp": "生命",
-	"mp": "魔力",
-	"atk": "攻击",
-	"def": "防御",
-	"mag": "魔攻",
-	"mdef": "魔防",
-	"spd": "速度",
-	"luck": "幸运",
-}
-
-const PCT_STAT_LABELS := {
-	"hp_pct": "生命上限",
-	"mp_pct": "魔力上限",
-	"atk_pct": "攻击",
-	"mag_pct": "魔攻",
-	"spd_pct": "速度",
-	"crit": "暴击率",
-	"dodge": "闪避率",
-	"flee": "逃跑率",
-}
+const EquipmentText := preload("res://scripts/exploration/equipment_text.gd")
+const STAT_LABELS := EquipmentText.STAT_LABELS
 
 var _selected_id := ""
 var _layer := LAYER_MAIN
@@ -533,28 +514,8 @@ func _stat_changes(hero_id: String, equipment_id: String, current_stats: Diction
 	return parts
 
 
-func _bonus_summary(bonus: Dictionary, slot: String = "") -> String:
-	var parts: Array[String] = []
-	for key in bonus.keys():
-		var k := str(key)
-		var val := int(bonus[key])
-		if val == 0:
-			continue
-		if PCT_STAT_LABELS.has(k):
-			parts.append("%s %+d%%" % [str(PCT_STAT_LABELS[k]), val])
-		elif k == "mag" and slot == "armor":
-			parts.append("魔防 %+d" % val)
-		elif STAT_LABELS.has(k):
-			parts.append("%s %+d" % [str(STAT_LABELS[k]), val])
-	return "  ".join(parts)
-
-
 func _equipment_detail_text(piece: Dictionary) -> String:
-	var bonus_txt := _bonus_summary(piece.get("bonus", {}), str(piece.get("slot", "")))
-	var desc := str(piece.get("description", "")).strip_edges()
-	if not bonus_txt.is_empty():
-		return bonus_txt
-	return desc
+	return EquipmentText.describe(piece)
 
 
 func _toggle_member(hero_id: String) -> void:

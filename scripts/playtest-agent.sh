@@ -36,8 +36,14 @@ project="$root/godot"
 source "$root/scripts/playtest-common.sh"
 playtest_init
 playtest_import >&2
+# The complete replay includes the late-game routes and timed credits.
+# Keep the existing ceiling for individually selected routes.
+timeout_seconds=90
+if [[ -z "$case_id" ]]; then
+  timeout_seconds=150
+fi
 if [[ "$gui" == 1 ]]; then
-  playtest_run 90 --path "$test_project" res://tests/playtest/agent_routes.tscn
+  playtest_run "$timeout_seconds" --path "$test_project" res://tests/playtest/agent_routes.tscn
 else
-  playtest_run 90 --headless --path "$test_project" res://tests/playtest/agent_routes.tscn
+  playtest_run "$timeout_seconds" --headless --path "$test_project" res://tests/playtest/agent_routes.tscn
 fi

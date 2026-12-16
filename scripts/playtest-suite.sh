@@ -9,6 +9,7 @@ if [[ $# -ne 0 ]]; then
 fi
 cd "$root"
 python3 scripts/validate_game_content.py --strict
+python3 scripts/validate_original_combat.py
 python3 scripts/normalize_room_portals.py --check
 python3 scripts/build_missions.py --check
 python3 scripts/build_original_chests.py --check
@@ -51,6 +52,7 @@ tests/story_source_smoke STORY_SOURCE_OK
 tests/save_robustness_probe SAVE_ROBUSTNESS_OK
 scenes/exploration/smoke_test SMOKE_OK
 tests/original_items_smoke ORIGINAL_ITEMS_OK
+tests/original_skills_smoke ORIGINAL_SKILLS_OK
 tests/item_icon_views_smoke ITEM_ICON_VIEWS_OK
 tests/original_dialogue_faces_smoke ORIGINAL_DIALOGUE_FACES_OK
 tests/issue_2_regression ISSUE_2_REGRESSION_OK

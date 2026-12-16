@@ -1144,6 +1144,9 @@ func _teleport_original_service(result: Dictionary) -> void:
 		room_id, target, str(result.get("destination_direction", "down")),
 		true, true, false, false, int(result.get("destination_scene", -1))
 	)
+	if result.has("arrival_dialogue"):
+		_hud.show_dialogue(result["arrival_dialogue"])
+		_refresh_control_state()
 
 
 func _on_prayer_teleport(room_id: String) -> void:

@@ -124,7 +124,7 @@ func new_game() -> void:
 	state_changed.emit()
 
 
-func new_hero_state(character_id: String, level_override: int = -1) -> Dictionary:
+func new_hero_state(character_id: String, level_override: int = -1, with_starting_equipment: bool = true) -> Dictionary:
 	var def: Dictionary = DataDB.characters.get(character_id, {})
 	var level: int = int(def.get("startLevel", 1))
 	if level_override > 0:
@@ -134,7 +134,7 @@ func new_hero_state(character_id: String, level_override: int = -1) -> Dictionar
 		"xp": 0,
 		"hp": 1,
 		"mp": 1,
-		"equipment": def.get("startingEquipment", {}).duplicate(true)
+		"equipment": def.get("startingEquipment", {}).duplicate(true) if with_starting_equipment else {}
 	}
 	var stats := effective_hero_stats_for(character_id, hero)
 	hero["hp"] = int(stats.get("hp", 1))
@@ -218,7 +218,7 @@ func party_heroes() -> Array:
 	return result
 
 
-func recruit_hero(character_id: String, forced_level: int = -1) -> Dictionary:
+func recruit_hero(character_id: String, forced_level: int = -1, with_starting_equipment: bool = true) -> Dictionary:
 	if party.has(character_id):
 		return party[character_id]
 	var recruited := party_heroes()
@@ -232,7 +232,7 @@ func recruit_hero(character_id: String, forced_level: int = -1) -> Dictionary:
 	var level := clampi(max(start_level, roundi(average_level)), 1, MAX_LEVEL)
 	if forced_level > 0:
 		level = clampi(forced_level, 1, MAX_LEVEL)
-	var hero := new_hero_state(character_id, level)
+	var hero := new_hero_state(character_id, level, with_starting_equipment)
 	party[character_id] = hero
 	# The original battle engine fields the whole party (l.java fight adds every
 	# member of this.h), so a recruit fights immediately instead of waiting for

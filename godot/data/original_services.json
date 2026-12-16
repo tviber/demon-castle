@@ -70,39 +70,39 @@
       "stock": [
         {
           "original_item_id": 41,
-          "price": 9800
+          "price": 411600
         },
         {
           "original_item_id": 52,
-          "price": 8500
+          "price": 357000
         },
         {
           "original_item_id": 84,
-          "price": 13500
+          "price": 567000
         },
         {
           "original_item_id": 80,
-          "price": 10000
+          "price": 420000
         },
         {
           "original_item_id": 81,
-          "price": 11000
+          "price": 462000
         },
         {
           "original_item_id": 89,
-          "price": 8000
+          "price": 336000
         },
         {
           "original_item_id": 88,
-          "price": 12500
+          "price": 525000
         },
         {
           "original_item_id": 14,
-          "price": 5500
+          "price": 231000
         },
         {
           "original_item_id": 15,
-          "price": 5500
+          "price": 231000
         }
       ]
     },
@@ -378,35 +378,35 @@
       "stock": [
         {
           "original_item_id": 151,
-          "price": 25000
+          "price": 750000
         },
         {
           "original_item_id": 152,
-          "price": 24000
+          "price": 720000
         },
         {
           "original_item_id": 83,
-          "price": 28000
+          "price": 840000
         },
         {
           "original_item_id": 153,
-          "price": 17500
+          "price": 525000
         },
         {
           "original_item_id": 154,
-          "price": 17000
+          "price": 510000
         },
         {
           "original_item_id": 82,
-          "price": 16800
+          "price": 504000
         },
         {
           "original_item_id": 150,
-          "price": 30000
+          "price": 900000
         },
         {
           "original_item_id": 17,
-          "price": 18000
+          "price": 540000
         }
       ]
     }
@@ -510,8 +510,8 @@
     "scene-51-blessing-102": {
       "source_scene": 51,
       "source_ref": "sprite:6:10",
-      "label": "第一次祝福",
-      "description": "支付 100 G，获得 200 G 的祝福。",
+      "label": "普通祈祷",
+      "description": "每次消耗 100 金币。",
       "kind": "one_shot",
       "enabled": true,
       "cost": 100,
@@ -526,8 +526,8 @@
     "scene-51-blessing-103": {
       "source_scene": 51,
       "source_ref": "sprite:6:29",
-      "label": "第二次祝福",
-      "description": "支付 100 G，返还 100 G。",
+      "label": "普通祈祷",
+      "description": "每次消耗 100 金币。",
       "kind": "one_shot",
       "enabled": true,
       "cost": 100,
@@ -545,8 +545,8 @@
     "scene-51-blessing-104": {
       "source_scene": 51,
       "source_ref": "sprite:6:48",
-      "label": "第三次祝福",
-      "description": "支付 100 G，获得 1500 G 与两件珍藏。",
+      "label": "普通祈祷",
+      "description": "每次消耗 100 金币。",
       "kind": "one_shot",
       "enabled": true,
       "cost": 100,
@@ -732,7 +732,10 @@
             ]
           }
         ]
-      }
+      },
+      "prerequisite_flags": [
+        "original-prayer-51-blessing-104"
+      ]
     },
     "scene-51-lottery-1000": {
       "source_scene": 51,
@@ -957,7 +960,10 @@
             ]
           }
         ]
-      }
+      },
+      "prerequisite_flags": [
+        "original-event-114"
+      ]
     },
     "scene-51-lottery-10000": {
       "source_scene": 51,
@@ -1118,7 +1124,11 @@
             ]
           }
         ]
-      }
+      },
+      "prerequisite_flags": [
+        "original-event-113",
+        "original-event-115"
+      ]
     }
   },
   "rooms": {
@@ -11251,7 +11261,7 @@
         12
       ],
       "art": 17,
-      "label": "调查",
+      "label": "小精灵",
       "lines": [],
       "service": "gift",
       "cost": 0,
@@ -11259,7 +11269,7 @@
       "prayer_refs": [],
       "options": [
         {
-          "label": "确定",
+          "label": "开启高级祈祷场",
           "action": "script",
           "choice": 0
         }
@@ -12428,8 +12438,7 @@
         26,
         5
       ],
-      "visual_art": 19,
-      "requires_event": 114
+      "visual_art": 19
     },
     "npc-s051-15": {
       "id": "npc-s051-15",
@@ -12509,68 +12518,19 @@
         "黑暗公爵大人正在终极祈祷场祈祷，那里有机会得到恶魔城中最极品的宝物，任何人都不允许打扰他。",
         "得罪了公爵大人会遭到惩罚的，走着瞧吧。"
       ],
-      "service": "teleport",
+      "service": "battle",
       "cost": 0,
       "shop_ref": "",
       "prayer_refs": [],
-      "options": [
-        {
-          "label": "传送",
-          "action": "script",
-          "choice": -1
-        }
-      ],
-      "commands": [
-        {
-          "op": "say",
-          "args": [
-            "17",
-            "0",
-            "黑暗公爵大人正在终极祈祷场祈祷，那里有机会得到恶魔城中最极品的宝物，任何人都不允许打扰他。"
-          ],
-          "guards": [
-            "!event[113]"
-          ],
-          "raw": "say 17 0 黑暗公爵大人正在终极祈祷场祈祷，那里有机会得到恶魔城中最极品的宝物，任何人都不允许打扰他。"
-        },
-        {
-          "op": "scene",
-          "args": [
-            "126",
-            "12",
-            "13",
-            "1"
-          ],
-          "guards": [
-            "!event[113]"
-          ],
-          "raw": "scene 126 12 13 1"
-        },
-        {
-          "op": "say",
-          "args": [
-            "17",
-            "0",
-            "得罪了公爵大人会遭到惩罚的，走着瞧吧。"
-          ],
-          "guards": [
-            "!event[113]"
-          ],
-          "raw": "say 17 0 得罪了公爵大人会遭到惩罚的，走着瞧吧。"
-        },
-        {
-          "op": "trigger",
-          "args": [
-            "113"
-          ],
-          "guards": [
-            "!event[113]"
-          ],
-          "raw": "trigger 113"
-        }
-      ],
+      "options": [],
+      "commands": [],
       "hide_if_event": 113,
-      "once": true
+      "battle": {
+        "id": "demonAngel",
+        "source_ref": "sprite:16",
+        "encounter": "event-demon-angel",
+        "npc_id": "npc-s051-16"
+      }
     },
     "npc-s051-17": {
       "id": "npc-s051-17",
@@ -12583,7 +12543,7 @@
         12
       ],
       "art": 17,
-      "label": "调查",
+      "label": "小精灵",
       "lines": [],
       "service": "gift",
       "cost": 0,
@@ -12591,7 +12551,7 @@
       "prayer_refs": [],
       "options": [
         {
-          "label": "确定",
+          "label": "开启终极祈祷场",
           "action": "script",
           "choice": 0
         }
@@ -12660,6 +12620,7 @@
       ],
       "hide_if_event": 115,
       "once": true,
+      "requires_event": 113,
       "free_payment": true
     },
     "npc-s051-18": {
@@ -12673,7 +12634,7 @@
         8
       ],
       "art": 17,
-      "label": "调查",
+      "label": "小精灵",
       "lines": [],
       "service": "gift",
       "cost": 0,
@@ -12681,7 +12642,7 @@
       "prayer_refs": [],
       "options": [
         {
-          "label": "确定",
+          "label": "领取十万金币",
           "action": "script",
           "choice": 0
         }
@@ -17223,6 +17184,29 @@
           "!event[42]"
         ],
         "raw": "trigger 42"
+      }
+    ],
+    "51:sprite:16": [
+      {
+        "op": "scene",
+        "args": [
+          "51",
+          "17",
+          "12",
+          "1"
+        ],
+        "guards": [],
+        "raw": "scene 51 17 12 1"
+      },
+      {
+        "op": "trigger",
+        "args": [
+          "113"
+        ],
+        "guards": [
+          "!event[113]"
+        ],
+        "raw": "trigger 113"
       }
     ],
     "55:hotspot:1": [

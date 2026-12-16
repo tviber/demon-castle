@@ -205,24 +205,6 @@ func _prayer_availability(prayer: Dictionary) -> Dictionary:
 			"button": "不可用",
 			"message": str(prayer.get("unavailable_reason", "祭坛没有回应。")),
 		}
-	var once_flag := str(prayer.get("once_flag", ""))
-	if not once_flag.is_empty() and bool(GameState.flags.get(once_flag, false)):
-		return {
-			"ok": false,
-			"button": "已领取",
-			"message": "这份祝福已经领取。",
-		}
-	var prerequisites_value: Variant = prayer.get("prerequisite_flags", [])
-	if prerequisites_value is Array:
-		var prerequisites: Array = prerequisites_value
-		for raw_flag in prerequisites:
-			var flag := str(raw_flag)
-			if not bool(GameState.flags.get(flag, false)):
-				return {
-					"ok": false,
-					"button": "未解锁",
-					"message": "需要先完成前一项祝福。",
-				}
 	var requirements_value: Variant = prayer.get("requires_original_items", [])
 	if requirements_value is Array:
 		var requirements: Array = requirements_value
@@ -311,9 +293,23 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 
 
 func _available_prayers() -> Array:
-	if _prayer_refs.is_empty():
-		return DataDB.prayers_for_room(_current_room_id)
-	return DataDB.prayers_for_room(_current_room_id).filter(func(p): return _prayer_refs.has(str(p.get("id", ""))))
+	var result: Array = []
+	for prayer in DataDB.prayers_for_room(_current_room_id):
+		if not _prayer_refs.is_empty() and not _prayer_refs.has(prayer["id"]):
+			continue
+		# The counter offers one prayer at a time. Do not reveal later
+		# payouts or let a stale action skip the three introductory turns.
+		if not _prerequisites_met(prayer) or GameState.flags.get(prayer.get("once_flag", ""), false):
+			continue
+		result.append(prayer)
+	return result
+
+
+func _prerequisites_met(prayer: Dictionary) -> bool:
+	for flag in prayer.get("prerequisite_flags", []):
+		if not GameState.flags.get(flag, false):
+			return false
+	return true
 
 
 func _find_prayer(prayer_id: String) -> Dictionary:
