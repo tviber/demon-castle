@@ -4912,7 +4912,7 @@
           "cost": 50
         },
         {
-          "label": "传送",
+          "label": "返回忆之小屋",
           "action": "teleport",
           "scene": 8,
           "cost": 0
@@ -5049,7 +5049,7 @@
           "cost": 150
         },
         {
-          "label": "传送",
+          "label": "返回忆之小屋",
           "action": "teleport",
           "scene": 104,
           "cost": 0
@@ -12876,7 +12876,7 @@
           "cost": 300
         },
         {
-          "label": "传送",
+          "label": "返回忆之小屋",
           "action": "teleport",
           "scene": 106,
           "cost": 0

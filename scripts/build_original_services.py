@@ -71,7 +71,7 @@ def get_options(scene, p, service):
         ]
         if scene != 2:
             target = {31: 8, 32: 104, 53: 106}[scene]
-            ops.append({"label": "传送", "action": "teleport", "scene": target, "cost": 0})
+            ops.append({"label": "返回忆之小屋", "action": "teleport", "scene": target, "cost": 0})
         return ops
     if service in ("shop", "prayer", "dialogue"):
         return []

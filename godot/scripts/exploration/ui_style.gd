@@ -2,6 +2,10 @@ extends RefCounted
 
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 
+const PRIMARY_ACTION_FONT := 20
+const ACTION_FONT := 18
+const DENSE_ACTION_FONT := 16
+
 const UI_FONT := preload("res://assets/ui/fonts/NotoSansSC-Game.otf")
 const ICON_DIR := "res://assets/ui/icons"
 const ITEM_ICON_ATLAS := preload("res://assets/ui/items/original.png")
@@ -428,8 +432,7 @@ static func add_service_footer(content: VBoxContainer, caption: String, close: C
 	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	feedback.max_lines_visible = 2
 	footer.add_child(feedback)
-	var button := Button.new()
-	button.text = caption
+	var button := action(caption, PRIMARY_ACTION_FONT)
 	button.custom_minimum_size = Vector2(150, 44)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	apply_button_icon(button, "back", 18)
@@ -516,14 +519,18 @@ static func make_body_label(
 	return label
 
 
-static func make_button(
-	text_value: String,
-	callback: Callable,
-	font_size: int = 18
-) -> Button:
+# Components own their signals and sounds. Only standard confirm actions
+# opt into make_button's click sound.
+static func action(caption: String, font_size: int = ACTION_FONT) -> Button:
 	var button := Button.new()
-	button.text = text_value
-	button.add_theme_font_size_override("font_size", maxi(UILayout.MIN_TITLE_FONT, font_size))
+	button.text = caption
+	button.add_theme_font_override("font", get_heading_font())
+	button.add_theme_font_size_override("font_size", font_size)
+	return button
+
+
+static func make_button(caption: String, callback: Callable, font_size: int = ACTION_FONT) -> Button:
+	var button := action(caption, font_size)
 	button.add_theme_color_override("font_color", TEXT)
 	button.add_theme_color_override("font_hover_color", GOLD_BRIGHT)
 	button.add_theme_color_override("font_pressed_color", GOLD)

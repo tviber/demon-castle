@@ -108,6 +108,11 @@ func present(name_text: String, text: String, actor: String = "", right: bool = 
 		_tween.tween_property(portrait, "modulate:a", 1.0, 0.18)
 
 
+static func use_continue(button: Button) -> void:
+	button.text = "继续"
+	UIStyle.apply_button_icon(button, "arrow", 16)
+
+
 func show_intro() -> void:
 	_scroll.scroll_vertical = 0
 

@@ -1,5 +1,6 @@
 extends Node
 
+const AUDIO_PATH := "user://audio.cfg"
 const MUSIC_BUS := "Music"
 const SFX_BUS := "SFX"
 const MUSIC_DIR := "res://assets/audio/music/"
@@ -79,6 +80,7 @@ var _current_track_loop := true
 var _fade_tween: Tween
 var _next_sfx_player := 0
 var _initialized := false
+var _device_audio := ConfigFile.new()
 
 
 func _ready() -> void:
@@ -90,6 +92,8 @@ func _initialize() -> void:
 	if _initialized:
 		return
 	_initialized = true
+	if FileAccess.file_exists(AUDIO_PATH) and _device_audio.load(AUDIO_PATH) != OK:
+		_device_audio.clear()
 	_ensure_buses()
 	_create_players()
 	_cache_sfx()
@@ -146,61 +150,52 @@ func _cache_sfx() -> void:
 				_sfx_cache[sfx_name] = stream
 
 
+func _saved_settings() -> Dictionary:
+	var state := get_node_or_null("/root/GameState")
+	return state.settings if state != null else {}
+
+
 func refresh_settings() -> void:
 	_initialize()
-	var state := get_node_or_null("/root/GameState")
-	var settings: Dictionary = {}
-	if state != null and state.get("settings") is Dictionary:
-		settings = state.settings
-	var master_volume := clampf(float(settings.get("master_volume", DEFAULT_MASTER_VOLUME)), 0.0, 1.0)
-	var music_volume := clampf(float(settings.get("music_volume", DEFAULT_MUSIC_VOLUME)), 0.0, 1.0)
-	var sfx_volume := clampf(float(settings.get("sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
-	settings["master_volume"] = master_volume
-	settings["music_volume"] = music_volume
-	settings["sfx_volume"] = sfx_volume
-	var effective_music := music_volume if bool(settings.get("music", true)) else 0.0
-	var effective_sfx := sfx_volume if bool(settings.get("sfx", true)) else 0.0
-	_set_bus_volume("Master", master_volume)
-	_set_bus_volume(MUSIC_BUS, effective_music)
-	_set_bus_volume(SFX_BUS, effective_sfx)
+	var master: Variant = _saved_settings().get("master_volume", DEFAULT_MASTER_VOLUME)
+	_set_bus_volume("Master", float(master))
+	_set_bus_volume(MUSIC_BUS, get_music_volume())
+	_set_bus_volume(SFX_BUS, get_sfx_volume())
+
+
+# Local preferences affect playback, not the contents of a transferred save.
+func _volume(channel: String, fallback: float) -> float:
+	var local: Variant = _device_audio.get_value("volume", channel, -1.0)
+	if (local is float or local is int) and local >= 0 and local <= 1:
+		return float(local)
+	var saved := _saved_settings()
+	if not bool(saved.get(channel, true)):
+		return 0.0
+	return clampf(float(saved.get(channel + "_volume", fallback)), 0.0, 1.0)
 
 
 func get_music_volume() -> float:
-	var state := get_node_or_null("/root/GameState")
-	if state != null and state.get("settings") is Dictionary:
-		if not bool(state.settings.get("music", true)):
-			return 0.0
-		return clampf(float(state.settings.get("music_volume", DEFAULT_MUSIC_VOLUME)), 0.0, 1.0)
-	return DEFAULT_MUSIC_VOLUME
+	return _volume("music", DEFAULT_MUSIC_VOLUME)
 
 
 func get_sfx_volume() -> float:
-	var state := get_node_or_null("/root/GameState")
-	if state != null and state.get("settings") is Dictionary:
-		if not bool(state.settings.get("sfx", true)):
-			return 0.0
-		return clampf(float(state.settings.get("sfx_volume", DEFAULT_SFX_VOLUME)), 0.0, 1.0)
-	return DEFAULT_SFX_VOLUME
+	return _volume("sfx", DEFAULT_SFX_VOLUME)
+
+
+func _set_volume(channel: String, value: float) -> void:
+	_initialize()
+	_device_audio.set_value("volume", channel, clampf(value, 0.0, 1.0))
+	refresh_settings()
+	if _device_audio.save(AUDIO_PATH) != OK:
+		push_warning("音量设置未保存。")
 
 
 func set_music_volume(linear_volume: float) -> void:
-	_initialize()
-	var clamped := clampf(linear_volume, 0.0, 1.0)
-	var state := get_node_or_null("/root/GameState")
-	if state != null and state.get("settings") is Dictionary:
-		state.settings["music_volume"] = clamped
-		state.settings["music"] = clamped > 0.001
-	_set_bus_volume(MUSIC_BUS, clamped)
+	_set_volume("music", linear_volume)
 
 
 func set_sfx_volume(linear_volume: float) -> void:
-	_initialize()
-	var clamped := clampf(linear_volume, 0.0, 1.0)
-	var state := get_node_or_null("/root/GameState")
-	if state != null and state.get("settings") is Dictionary:
-		state.settings["sfx_volume"] = clamped
-		state.settings["sfx"] = clamped > 0.001
-	_set_bus_volume(SFX_BUS, clamped)
+	_set_volume("sfx", linear_volume)
 
 
 func play_theme(theme: String, area_id: String = "", force_restart: bool = false) -> bool:

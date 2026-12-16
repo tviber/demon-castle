@@ -60,7 +60,35 @@ func _ready() -> void:
 	if str(GameState.party["kong"]["equipment"].get("armor", "")) != "armor-simpe-plate":
 		_fail("Equipping from the party menu failed")
 		return
-	_exploration._close_overlay()
+	var menu_return_tile: Vector2i = _exploration.player_tile
+	var menu_return_room: String = _exploration.current_room_id
+	for layer in ["main", "items", "equipment", "status", "formation", "missions", "system"]:
+		menu._nav_buttons[layer].pressed.emit()
+		if menu._back_button.text != "退出":
+			_fail("Party menu must show Exit from " + layer)
+			return
+		menu._back_button.pressed.emit()
+		if (
+			_exploration._overlay_open or _exploration._active_overlay != null
+			or not _exploration._can_accept_world_input()
+			or _exploration.player_tile != menu_return_tile
+			or _exploration.current_room_id != menu_return_room
+		):
+			_fail("Exit must close the menu and resume the same room from " + layer)
+			return
+		await get_tree().process_frame
+		_exploration._open_menu()
+		menu = _exploration._active_overlay
+	menu._nav_buttons["items"].pressed.emit()
+	menu._begin_item_target("potion")
+	if menu._back_button.text != "返回道具栏":
+		_fail("Item target selection must keep its own Back button")
+		return
+	menu._back_button.pressed.emit()
+	if not _exploration._overlay_open or menu._layer != "items" or menu._back_button.text != "退出":
+		_fail("Cancelling item target selection must return to the item list")
+		return
+	menu._back_button.pressed.emit()
 	await get_tree().process_frame
 	var shop_room := "orig-50"
 	var shop_tile := Vector2i(14, 7)

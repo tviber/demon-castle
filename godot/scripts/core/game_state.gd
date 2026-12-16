@@ -51,7 +51,7 @@ var missions: Dictionary = {}
 var current_slot := 0
 var steps_taken := 0
 var play_seconds := 0.0
-var settings := {"auto_battle": false, "music": true, "sfx": true, "music_volume": 0.72, "sfx_volume": 0.82}
+var settings := DEFAULT_SETTINGS.duplicate()
 var created_at := 0
 var updated_at := 0
 var save_exists := false
@@ -64,7 +64,21 @@ func _ready() -> void:
 		if saved_selection.is_valid_int() and _valid_slot(int(saved_selection)):
 			current_slot = int(saved_selection)
 	save_exists = _has_slot_files(current_slot)
+	# Use the old save's audio defaults on the title without loading the journey.
+	if save_exists:
+		var legacy := _read_save_data(slot_path(current_slot))
+		if legacy.is_empty():
+			legacy = _read_save_data(_slot_bak_path(current_slot))
+		_apply_saved_audio(legacy.get("settings", {}))
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _apply_saved_audio(source: Dictionary) -> void:
+	for channel in ["music", "sfx"]:
+		var key: String = channel + "_volume"
+		var saved: Variant = source.get(key)
+		settings[key] = clampf(saved, 0.0, 1.0) if saved is float or saved is int else DEFAULT_SETTINGS[key]
+		settings[channel] = bool(source.get(channel, true))
 
 
 func _process(delta: float) -> void:
@@ -97,13 +111,9 @@ func new_game() -> void:
 	steps_taken = 0
 	play_seconds = 0.0
 	_clock_accumulator = 0.0
-	settings = {
-		"auto_battle": false,
-		"music": bool(settings.get("music", true)),
-		"sfx": bool(settings.get("sfx", true)),
-		"music_volume": float(settings.get("music_volume", 0.72)),
-		"sfx_volume": float(settings.get("sfx_volume", 0.82)),
-	}
+	var previous := settings
+	settings = DEFAULT_SETTINGS.duplicate()
+	_apply_saved_audio(previous)
 	created_at = Time.get_unix_time_from_system()
 	updated_at = created_at
 	_apply_default_spawn()
@@ -823,10 +833,7 @@ func _apply_save_payload(parsed: Dictionary) -> bool:
 	var loaded_settings: Variant = migrated.get("settings", {})
 	settings = loaded_settings.duplicate(true) if loaded_settings is Dictionary else {}
 	settings["auto_battle"] = bool(settings.get("auto_battle", false))
-	settings["music"] = bool(settings.get("music", true))
-	settings["sfx"] = bool(settings.get("sfx", true))
-	settings["music_volume"] = clampf(float(settings.get("music_volume", 0.72)), 0.0, 1.0)
-	settings["sfx_volume"] = clampf(float(settings.get("sfx_volume", 0.82)), 0.0, 1.0)
+	_apply_saved_audio(settings)
 	created_at = int(migrated.get("created_at", 0))
 	updated_at = int(migrated.get("updated_at", 0))
 	save_exists = true

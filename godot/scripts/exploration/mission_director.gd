@@ -90,23 +90,22 @@ func commit_npc(npc_id: String, option_index: int) -> Dictionary:
 	var cost := int(option.get("cost", 0))
 	if GameState.gold < cost:
 		return _failure("金币不足，需要 %d G。" % cost)
-	if str(npc.get("service", "")) == "save":
-		var saved := GameState.save_game()
-		return {"ok": saved, "message": "进度已保存。" if saved else "保存失败，请重试。"}
-	if action == "save":
-		return {"ok": GameState.save_game(), "message": "存档。"}
+	if str(npc.get("service", "")) == "save" or action == "save":
+		if not GameState.save_game():
+			return _failure("保存失败，请重试。")
+		return {"ok": true, "completed_service": "save"}
 	if action == "heal":
 		GameState.gold -= cost
 		GameState.rest_party()
 		GameState.save_game()
-		return {"ok": true, "message": "全队 HP/MP 已恢复。", "rested": true}
+		return {"ok": true, "completed_service": "heal", "rested": true}
 	if action == "teleport":
 		var destination := _destination(int(option.get("scene", 0)), [])
 		if destination.is_empty():
 			return _failure("传送地点不可用。")
 		GameState.gold -= cost
 		GameState.state_changed.emit()
-		return destination.merged({"ok": true, "message": "传送。"})
+		return destination.merged({"ok": true})
 	var context := {
 		"choice": int(option.get("choice", -1)),
 		"inspection": is_inspection(npc) and int(option.get("choice", -1)) < 0,
@@ -333,7 +332,7 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 		var npc := DataDB.original_npc(str(context.get("npc_id", "")))
 		if str(npc.get("service", "")) in ["magic", "enhance", "synthesis", "exchange"]:
 			if items.is_empty() and learned.is_empty():
-				return _failure(dialogue[-1] if not dialogue.is_empty() else "所需材料不足或条件不符。")
+				return _failure(dialogue[-1] if not dialogue.is_empty() else "所需材料不足。")
 	if not recruit.is_empty() and GameState.party.has(recruit):
 		return _failure("这位同伴已经在队伍中。")
 	var commit := not items.is_empty() or not learned.is_empty() or not triggers.is_empty() 			or heal or currency != 0 or not recruit.is_empty() or not destination.is_empty()
@@ -343,7 +342,7 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 				return {"ok": false, "message": "\n".join(dialogue), "pages": pages}
 			if not inspection_hint.is_empty():
 				return _failure(inspection_hint)
-		return _failure(dialogue[-1] if not dialogue.is_empty() else "条件不符。")
+		return _failure(dialogue[-1] if not dialogue.is_empty() else "没有可以进行的操作。")
 	for item in items:
 		_apply_item(item)
 	GameState.gold += currency

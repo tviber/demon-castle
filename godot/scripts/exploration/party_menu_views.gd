@@ -5,6 +5,7 @@ extends RefCounted
 # stays on the party menu host; this module reads/writes it through the host
 # reference and calls back into the host's handlers.
 
+const AudioSettings = preload("res://scripts/core/audio_settings.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const SLOT_ICONS := {"weapon": "sword", "armor": "shield", "relic": "sparkles"}
@@ -81,11 +82,9 @@ func _build_items_view() -> void:
 			var desc := UIStyle.make_label(str(item.get("description", "")), 14, UIStyle.TEXT_MUTED)
 			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			info.add_child(desc)
-			var use_btn := Button.new()
-			use_btn.text = "使用"
+			var use_btn := UIStyle.action("使用")
 			use_btn.custom_minimum_size = Vector2(96, 42)
 			use_btn.focus_mode = Control.FOCUS_NONE
-			use_btn.add_theme_font_size_override("font_size", 17)
 			use_btn.pressed.connect(exp._begin_item_target.bind(item_id))
 			row.add_child(use_btn)
 
@@ -264,12 +263,10 @@ func _equipment_option(eq_id: String, piece: Dictionary, count: int, stats: Dict
 		var ink := UIStyle.SAGE_SOFT if value > 0 else Color("f2a1a9")
 		comparison.add_child(UIStyle.make_heading("%s %+d%s" % [change["label"], value, change.get("suffix", "")], 17, ink))
 
-	var equip_btn := Button.new()
-	equip_btn.text = "装备"
+	var equip_btn := UIStyle.action("装备")
 	equip_btn.custom_minimum_size = Vector2(88, 42)
 	equip_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	equip_btn.focus_mode = Control.FOCUS_NONE
-	equip_btn.add_theme_font_size_override("font_size", 18)
 	equip_btn.pressed.connect(exp._equip.bind(eq_id))
 	row.add_child(equip_btn)
 	return panel
@@ -292,7 +289,7 @@ func _build_status_view() -> void:
 	stat_panel.add_theme_stylebox_override("panel", UIStyle.row_style(false, UIStyle.ROW_SOFT, 14))
 	exp._content_box.add_child(stat_panel)
 	var stat_grid := GridContainer.new()
-	stat_grid.columns = 4
+	stat_grid.columns = 2 if exp._narrow else 4
 	stat_grid.add_theme_constant_override("h_separation", 18)
 	stat_grid.add_theme_constant_override("v_separation", 8)
 	stat_panel.add_child(stat_grid)
@@ -373,7 +370,9 @@ func _build_status_view() -> void:
 
 
 func _build_formation_view() -> void:
-	exp._content_box.add_child(UIStyle.make_label("调整出战成员（最多 6 人，全队一同参战）与探索领队", 15, UIStyle.GOLD))
+	var intro := UIStyle.make_label("调整出战成员（最多 6 人，全队一同参战）与探索领队", 15, UIStyle.GOLD)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	exp._content_box.add_child(intro)
 	var heroes := GameState.party_heroes()
 	for raw_id in heroes:
 		var hero_id := str(raw_id)
@@ -382,7 +381,8 @@ func _build_formation_view() -> void:
 		var row_panel := PanelContainer.new()
 		row_panel.add_theme_stylebox_override("panel", UIStyle.row_style(is_leader, UIStyle.ROW_SOFT, 14))
 		exp._content_box.add_child(row_panel)
-		var row := HBoxContainer.new()
+		var row := BoxContainer.new()
+		row.vertical = exp._narrow
 		row.add_theme_constant_override("separation", 10)
 		row_panel.add_child(row)
 		var def: Dictionary = DataDB.characters.get(hero_id, {})
@@ -409,41 +409,35 @@ func _build_formation_view() -> void:
 			14,
 			UIStyle.TEXT_MUTED
 		))
+		var actions := HBoxContainer.new()
+		row.add_child(actions)
 		if not is_leader:
-			var leader_btn := Button.new()
-			leader_btn.text = "设为领队"
+			var leader_btn := UIStyle.action("设为领队", UIStyle.DENSE_ACTION_FONT)
 			leader_btn.custom_minimum_size = Vector2(104, 42)
 			leader_btn.focus_mode = Control.FOCUS_NONE
-			leader_btn.add_theme_font_size_override("font_size", 16)
 			leader_btn.pressed.connect(exp._set_leader.bind(hero_id))
-			row.add_child(leader_btn)
-		var toggle_btn := Button.new()
-		toggle_btn.text = "设为待命" if is_active else "加入出战"
+			actions.add_child(leader_btn)
+		var toggle_btn := UIStyle.action("设为待命" if is_active else "加入出战", UIStyle.DENSE_ACTION_FONT)
 		toggle_btn.custom_minimum_size = Vector2(104, 42)
 		toggle_btn.focus_mode = Control.FOCUS_NONE
-		toggle_btn.add_theme_font_size_override("font_size", 16)
 		toggle_btn.pressed.connect(exp._toggle_member.bind(hero_id))
-		row.add_child(toggle_btn)
+		actions.add_child(toggle_btn)
 
 
 func _build_system_view() -> void:
 	exp._content_box.add_child(UIStyle.make_label("存档与音频设置", 15, UIStyle.GOLD))
-	var save_btn := Button.new()
-	save_btn.text = "立即保存进度"
+	var save_btn := UIStyle.action("立即保存进度")
 	save_btn.custom_minimum_size = Vector2(0, 48)
 	save_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	save_btn.focus_mode = Control.FOCUS_NONE
-	save_btn.add_theme_font_size_override("font_size", 18)
 	UIStyle.apply_button_icon(save_btn, "save", 18)
 	save_btn.pressed.connect(exp._save_game)
 	exp._content_box.add_child(save_btn)
 
-	var return_title_btn := Button.new()
-	return_title_btn.text = "返回标题画面"
+	var return_title_btn := UIStyle.action("返回标题画面")
 	return_title_btn.custom_minimum_size = Vector2(0, 48)
 	return_title_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return_title_btn.focus_mode = Control.FOCUS_NONE
-	return_title_btn.add_theme_font_size_override("font_size", 18)
 	UIStyle.apply_button_icon(return_title_btn, "door-open", 18)
 	var return_title_confirm := [false]
 	return_title_btn.pressed.connect(func() -> void:
@@ -458,12 +452,10 @@ func _build_system_view() -> void:
 	)
 	exp._content_box.add_child(return_title_btn)
 
-	var quit_btn := Button.new()
-	quit_btn.text = "退出游戏"
+	var quit_btn := UIStyle.action("退出游戏")
 	quit_btn.custom_minimum_size = Vector2(0, 48)
 	quit_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	quit_btn.focus_mode = Control.FOCUS_NONE
-	quit_btn.add_theme_font_size_override("font_size", 18)
 	UIStyle.apply_button_icon(quit_btn, "close", 18)
 	var quit_confirm := [false]
 	quit_btn.pressed.connect(func() -> void:
@@ -479,27 +471,7 @@ func _build_system_view() -> void:
 	)
 	exp._content_box.add_child(quit_btn)
 
-	exp._content_box.add_child(exp._make_volume_control_row(
-		"背景音乐（BGM）",
-		AudioManager.get_music_volume(),
-		func(vol: float) -> void:
-			AudioManager.set_music_volume(vol)
-			GameState.save_game()
-			var pct := roundi(vol * 100.0)
-			exp._set_feedback("背景音乐音量：%s" % ("静音" if pct <= 0 else "%d%%" % pct), true)
-	))
-
-	exp._content_box.add_child(exp._make_volume_control_row(
-		"音效（SFX）",
-		AudioManager.get_sfx_volume(),
-		func(vol: float) -> void:
-			AudioManager.set_sfx_volume(vol)
-			GameState.save_game()
-			if vol > 0.001:
-				AudioManager.play_sfx("cursor")
-			var pct := roundi(vol * 100.0)
-			exp._set_feedback("音效音量：%s" % ("静音" if pct <= 0 else "%d%%" % pct), true)
-	))
+	exp._content_box.add_child(AudioSettings.new())
 
 	exp._content_box.add_child(UIStyle.make_label("存档导入 / 导出（JSON 文本）", 15, UIStyle.GOLD))
 	var transfer_card := PanelContainer.new()
@@ -517,15 +489,14 @@ func _build_system_view() -> void:
 	transfer_text.add_theme_font_size_override("font_size", 14)
 	transfer_col.add_child(transfer_text)
 
-	var transfer_btns := HBoxContainer.new()
-	transfer_btns.add_theme_constant_override("separation", 10)
+	var transfer_btns := HFlowContainer.new()
+	transfer_btns.add_theme_constant_override("h_separation", 10)
+	transfer_btns.add_theme_constant_override("v_separation", 10)
 	transfer_col.add_child(transfer_btns)
 
-	var export_btn := Button.new()
-	export_btn.text = "导出存档（并复制）"
+	var export_btn := UIStyle.action("导出存档（并复制）", UIStyle.DENSE_ACTION_FONT)
 	export_btn.custom_minimum_size = Vector2(180, 42)
 	export_btn.focus_mode = Control.FOCUS_NONE
-	export_btn.add_theme_font_size_override("font_size", 16)
 	export_btn.pressed.connect(func() -> void:
 		var exported := GameState.export_save_json()
 		transfer_text.text = exported
@@ -535,11 +506,9 @@ func _build_system_view() -> void:
 	)
 	transfer_btns.add_child(export_btn)
 
-	var paste_btn := Button.new()
-	paste_btn.text = "粘贴剪贴板"
+	var paste_btn := UIStyle.action("粘贴剪贴板", UIStyle.DENSE_ACTION_FONT)
 	paste_btn.custom_minimum_size = Vector2(126, 42)
 	paste_btn.focus_mode = Control.FOCUS_NONE
-	paste_btn.add_theme_font_size_override("font_size", 16)
 	paste_btn.pressed.connect(func() -> void:
 		var clip := DisplayServer.clipboard_get()
 		transfer_text.text = clip
@@ -548,11 +517,9 @@ func _build_system_view() -> void:
 	)
 	transfer_btns.add_child(paste_btn)
 
-	var import_btn := Button.new()
-	import_btn.text = "导入存档"
+	var import_btn := UIStyle.action("导入存档", UIStyle.DENSE_ACTION_FONT)
 	import_btn.custom_minimum_size = Vector2(126, 42)
 	import_btn.focus_mode = Control.FOCUS_NONE
-	import_btn.add_theme_font_size_override("font_size", 16)
 	import_btn.pressed.connect(func() -> void:
 		var res := GameState.import_save_json(transfer_text.text)
 		var ok := bool(res.get("ok", false))

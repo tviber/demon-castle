@@ -67,7 +67,22 @@ func _check_choices(screenshots: String) -> void:
 	var back_before := back.get_global_rect()
 	await _shot(screenshots, "npc-choices")
 
-	_expect("first option gets keyboard focus", buttons[0].has_focus())
+	_expect("the potentially paid action is never preselected", back.has_focus() and not buttons[0].has_focus())
+	await _tap(KEY_ENTER)
+	if not _expect("Enter without choosing does not consume the book", await _ready()
+		and GameState.item_count(FIRE_BOOK) == 1 and not GameState.flags.get("original-event-23", false)):
+		return
+	await _tap(KEY_UP)
+	back = _find_button(world._active_overlay, "返回")
+	card = world._active_overlay.dialogue
+	overlay = world._active_overlay
+	buttons = []
+	for text in CHOICES:
+		buttons.append(_find_button(overlay, text))
+	scroll = _nearest_scroll(buttons[0])
+	back_before = back.get_global_rect()
+	await _tap(KEY_DOWN)
+	_expect("Down navigates from the safe footer to the first choice", buttons[0].has_focus())
 	await _tap(KEY_TAB)
 	await host.get_tree().process_frame
 	_expect("Tab reaches the ice option", buttons[1].has_focus() and _vertically_visible(scroll, buttons[1]))

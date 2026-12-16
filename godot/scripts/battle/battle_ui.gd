@@ -69,17 +69,14 @@ func _make_label(text: String, font_size: int, color: Color) -> Label:
 	return label
 
 
-func _make_button(text: String) -> Button:
-	var button := Button.new()
-	button.text = text
+func _make_button(text: String, desktop: int = UILayout.MIN_BODY_FONT, compact: int = UILayout.MIN_BODY_FONT) -> Button:
+	var button := UIStyle.action(text, font_size(desktop, compact))
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size", font_size(20, 20))
 	button.add_theme_color_override("font_color", INK)
 	button.add_theme_color_override("font_hover_color", UIStyle.GOLD_BRIGHT)
 	button.add_theme_color_override("font_pressed_color", UIStyle.GOLD)
 	button.add_theme_color_override("font_disabled_color", UIStyle.TEXT_DIM)
-	button.add_theme_font_override("font", UIStyle.get_heading_font())
 	UIStyle.indigo_action(button)
 	return button
 
@@ -376,7 +373,7 @@ func apply_responsive_fonts() -> void:
 	b._result_subtitle.add_theme_font_size_override("font_size", font_size(17, 18))
 	b._result_body.add_theme_font_size_override("normal_font_size", font_size(18, 19))
 	b._result_body.add_theme_font_size_override("bold_font_size", font_size(18, 19))
-	b._result_continue.add_theme_font_size_override("font_size", font_size(20, 19))
+	b._result_continue.add_theme_font_size_override("font_size", font_size(UIStyle.PRIMARY_ACTION_FONT, 19))
 	b._result_continue.custom_minimum_size = Vector2(px(112.0, 136.0), px(40.0, 48.0))
 	b._update_auto_button()
 
@@ -580,10 +577,9 @@ func build_root_menu() -> void:
 
 func make_command_button(text: String, icon_name: String, disabled: bool) -> Button:
 	var b = battle
-	var button := _make_button(text)
+	var button := _make_button(text, 19, 17)
 	button.disabled = disabled
 	button.custom_minimum_size = Vector2(0.0, px(44.0, 48.0))
-	button.add_theme_font_size_override("font_size", font_size(19, 17))
 	button.add_theme_constant_override("h_separation", 5 if b._compact else 7)
 	UIStyle.apply_button_icon(button, icon_name, 16 if b._compact else 18)
 	button.pressed.connect(UIStyle.haptic_tap)
@@ -601,7 +597,6 @@ func _menu_scroll(summary: Control, on_back: Callable) -> ScrollContainer:
 	header.add_child(summary)
 	var back := _make_button("返回")
 	back.custom_minimum_size = Vector2(px(96.0, 108.0), px(38.0, 40.0))
-	back.add_theme_font_size_override("font_size", font_size(17, 16))
 	UIStyle.apply_button_icon(back, "back", 16)
 	back.pressed.connect(on_back)
 	header.add_child(back)
@@ -667,7 +662,6 @@ func build_skill_menu() -> void:
 		var cast_btn := _make_button("施放")
 		cast_btn.disabled = not can_cast
 		cast_btn.custom_minimum_size = Vector2(px(72.0, 82.0), px(40.0, 42.0))
-		cast_btn.add_theme_font_size_override("font_size", font_size(16, 15))
 		cast_btn.pressed.connect(b._choose_skill.bind(skill_id))
 		cast_btn.pressed.connect(UIStyle.haptic_tap)
 		card_row.add_child(cast_btn)
@@ -708,7 +702,6 @@ func build_item_menu() -> void:
 		info.add_child(desc)
 		var use_btn := _make_button("使用")
 		use_btn.custom_minimum_size = Vector2(px(78.0, 88.0), px(40.0, 42.0))
-		use_btn.add_theme_font_size_override("font_size", font_size(16, 15))
 		use_btn.pressed.connect(b._choose_item.bind(item_id))
 		use_btn.pressed.connect(UIStyle.haptic_tap)
 		item_row.add_child(use_btn)
@@ -767,7 +760,6 @@ func build_item_target_menu() -> void:
 		var apply_btn := _make_button("使用")
 		apply_btn.disabled = not can_target
 		apply_btn.custom_minimum_size = Vector2(px(78.0, 88.0), px(40.0, 42.0))
-		apply_btn.add_theme_font_size_override("font_size", font_size(16, 15))
 		apply_btn.pressed.connect(func() -> void:
 			b._submit_command({"type": "item", "item_id": item_id, "target_uid": uid})
 		)
