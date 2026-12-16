@@ -10,7 +10,7 @@ from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any
 
 from normalize_room_portals import has_exact_source_arrival, is_original_time_threshold_return
-from normalize_room_portals import portal_destinations
+from normalize_room_portals import portal_destinations, main_floor, TOWER_LANDINGS
 from validate_original_portals import validate_source_portals
 
 SPECIAL_ENEMY_HP = 9999
@@ -146,14 +146,6 @@ def exit_step_direction(exit_data: dict[str, Any]) -> str:
     return normalize_direction(exit_data.get("direction"))
 
 
-def main_floor(room: dict[str, Any]) -> set[tuple[int, int]]:
-    """Walkable tiles connected to the room spawn (doors must live here)."""
-    spawn = tile_pair(room.get("spawn_tile"))
-    if spawn is not None and is_walkable(room, spawn):
-        return reachable_tiles(room, spawn)
-    return largest_walkable_component(room)
-
-
 def largest_walkable_component(room: dict[str, Any]) -> set[tuple[int, int]]:
     width = int(room.get("width", 0))
     height = int(room.get("height", 0))
@@ -220,7 +212,7 @@ def validate_room_shape(
         elif set(row) - {"0", "1"}:
             report.error(f"{room_id}: solid row {y} contains invalid characters")
 
-    component = largest_walkable_component(room)
+    component = main_floor(room) if room_id in TOWER_LANDINGS else largest_walkable_component(room)
     if not component:
         report.error(f"{room_id}: has no walkable component")
         return component
@@ -430,7 +422,8 @@ def exit_geometry_usable(room: dict[str, Any], exit_data: dict[str, Any]) -> boo
     if spawn is None or not is_walkable(room, spawn):
         return False
     blocked = room_trigger_tiles(room) - own
-    return bool(reachable_tiles(room, spawn, blocked) & own)
+    return any(reachable_tiles(room, start, blocked) & own
+               for start in (spawn, *TOWER_LANDINGS.get(room.get("id"), ())))
 
 
 def arrival_area_usable(
@@ -454,6 +447,14 @@ def arrival_area_usable(
         anchor = tile_pair(room.get(key))
         if anchor is not None:
             anchors.add(anchor)
+    # Two single-door side rooms end at treasure. Verify that the actual
+    # chest can be approached, rather than accepting any empty dead end.
+    if room.get("id") in TOWER_LANDINGS:
+        chests = json.loads((ROOT / "godot/data/original_chests.json").read_text())["rooms"]
+        for chest in chests.get(room["id"], []):
+            cx, cy = chest["tile"]
+            if any(abs(cx - x) + abs(cy - y) == 1 for x, y in area):
+                return True
     if area & anchors:
         return True
     for raw_exit in room.get("exits", []) or []:
@@ -505,7 +506,7 @@ def validate_navigation(
             "stepping off and back teleports the player"
         )
 
-    component = largest_walkable_component(room)
+    component = main_floor(room) if room_id in TOWER_LANDINGS else largest_walkable_component(room)
     if not component:
         return
 
@@ -554,6 +555,8 @@ def validate_navigation(
         if spawn is not None and spawn in component:
             blocked = set(trigger_users) - set(own)
             reachable = reachable_tiles(room, spawn, blocked)
+            for landing in TOWER_LANDINGS.get(room_id, ()):
+                reachable.update(reachable_tiles(room, landing, blocked))
             if not (reachable & set(own)):
                 # Distinguish "a wall blocks the tile" from "another door's
                 # trigger tile lies on the only walkable route".

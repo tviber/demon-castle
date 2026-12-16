@@ -7674,6 +7674,20 @@
         },
         {
           "type": "npc",
+          "id": "npc-s103-01",
+          "label": "书架",
+          "tile": [
+            17,
+            8
+          ],
+          "scene": 103,
+          "source_ref": "sprite:1",
+          "art": 30,
+          "service": "read",
+          "source": "original_services"
+        },
+        {
+          "type": "npc",
           "id": "npc-s103-02",
           "label": "小精灵",
           "tile": [
@@ -7911,31 +7925,45 @@
         "11111111111111111111",
         "11111111111111111111",
         "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111111111111",
-        "11111111111000000111",
-        "11111111111000000011",
-        "11111111111011110011",
-        "11111111111001111011",
-        "11111001111011110011",
-        "11111001111001110011",
-        "11100000011000000000",
-        "11110000011000000000",
+        "10010011111100000011",
+        "10000001111101111111",
+        "11111011111101111111",
+        "11111011111101111111",
+        "11111000000001111111",
+        "11111011111111111111",
+        "10000011111111111111",
+        "10111111111111111111",
+        "10111111111111111111",
+        "10111111111111111111",
+        "10111111111111111111",
+        "10111111111000000111",
+        "10111111111000000011",
+        "10111111111011110011",
+        "10111111111001111011",
+        "10111001111011110011",
+        "10111001111001110011",
+        "10100000011000000000",
+        "10000000011000000000",
         "11110000000000111111",
         "11100000000000111111",
         "11111111111111111111",
         "11111111111111111111"
       ],
       "interactables": [
+        {
+          "type": "npc",
+          "id": "npc-s015-00",
+          "label": "调查",
+          "tile": [
+            8,
+            21
+          ],
+          "scene": 15,
+          "source_ref": "sprite:0",
+          "art": 30,
+          "service": "task",
+          "source": "original_services"
+        },
         {
           "type": "npc",
           "id": "npc-s015-01",
@@ -7969,8 +7997,8 @@
           "id": "npc-s015-04",
           "label": "小精灵",
           "tile": [
-            16,
-            16
+            17,
+            4
           ],
           "scene": 15,
           "source_ref": "sprite:4",
@@ -7981,7 +8009,35 @@
       ],
       "event_tile": null,
       "display_floor": 1,
-      "display_region": "castle"
+      "display_region": "castle",
+      "tile_switch": {
+        "flag": "original-event-11",
+        "opens": [
+          3,
+          23
+        ],
+        "closes": [
+          3,
+          25
+        ],
+        "patches": [
+          [
+            3,
+            23,
+            67
+          ],
+          [
+            3,
+            24,
+            66
+          ],
+          [
+            3,
+            25,
+            63
+          ]
+        ]
+      }
     },
     "catacomb-vault": {
       "id": "catacomb-vault",
@@ -11449,7 +11505,22 @@
         "1111111111111110001111111111111",
         "1111111111111110001111111111111"
       ],
-      "interactables": [],
+      "interactables": [
+        {
+          "type": "npc",
+          "id": "npc-s024-00",
+          "label": "门",
+          "tile": [
+            26,
+            11
+          ],
+          "scene": 24,
+          "source_ref": "sprite:0",
+          "art": 30,
+          "service": "read",
+          "source": "original_services"
+        }
+      ],
       "event_tile": null,
       "randomEncounter": {
         "records": [
@@ -11887,6 +11958,20 @@
         },
         {
           "type": "npc",
+          "id": "npc-s025-01",
+          "label": "书架",
+          "tile": [
+            4,
+            27
+          ],
+          "scene": 25,
+          "source_ref": "sprite:1",
+          "art": 30,
+          "service": "read",
+          "source": "original_services"
+        },
+        {
+          "type": "npc",
           "id": "npc-s025-02",
           "label": "小精灵",
           "tile": [
@@ -11897,6 +11982,20 @@
           "source_ref": "sprite:2",
           "art": 17,
           "service": "dialogue",
+          "source": "original_services"
+        },
+        {
+          "type": "npc",
+          "id": "npc-s025-03",
+          "label": "书架",
+          "tile": [
+            12,
+            16
+          ],
+          "scene": 25,
+          "source_ref": "sprite:3",
+          "art": 30,
+          "service": "read",
           "source": "original_services"
         },
         {
@@ -11913,6 +12012,20 @@
           "service": "gift",
           "source": "original_services",
           "book_tile": 109
+        },
+        {
+          "type": "npc",
+          "id": "npc-s025-05",
+          "label": "书架",
+          "tile": [
+            7,
+            22
+          ],
+          "scene": 25,
+          "source_ref": "sprite:5",
+          "art": 30,
+          "service": "read",
+          "source": "original_services"
         },
         {
           "type": "npc",
@@ -14467,49 +14580,6 @@
       "shop": false,
       "exits": [
         {
-          "room": "orig-33",
-          "label": "前往塔楼二层",
-          "tile": [
-            3,
-            4
-          ],
-          "spawn_tile": [
-            3,
-            5
-          ],
-          "direction": "north",
-          "arrival_tile": [
-            11,
-            4
-          ],
-          "originalSourceScene": 32,
-          "originalTargetScene": 33,
-          "originalCommand": "hotspot:1:0"
-        },
-        {
-          "room": "orig-33",
-          "label": "前往塔楼二层",
-          "direction": "north",
-          "tile": [
-            13,
-            4
-          ],
-          "spawn_tile": [
-            13,
-            5
-          ],
-          "arrival_tile": [
-            11,
-            4
-          ],
-          "target_tile": [
-            11,
-            4
-          ],
-          "target_scene": 33,
-          "door_group_id": "orig-32:door:3,2"
-        },
-        {
           "room": "orig-6",
           "label": "前往塔楼过道",
           "direction": "south",
@@ -14547,6 +14617,48 @@
           "originalSourceScene": 32,
           "originalTargetScene": 6,
           "originalCommand": "hotspot:0:0"
+        },
+        {
+          "room": "orig-33",
+          "label": "前往塔楼二层",
+          "tile": [
+            3,
+            4
+          ],
+          "spawn_tile": [
+            3,
+            5
+          ],
+          "direction": "north",
+          "arrival_tile": [
+            5,
+            7
+          ],
+          "arrivalFacing": "east",
+          "originalSourceScene": 32,
+          "originalTargetScene": 33,
+          "originalCommand": "hotspot:1:0"
+        },
+        {
+          "room": "orig-33",
+          "label": "前往塔楼二层",
+          "tile": [
+            13,
+            4
+          ],
+          "spawn_tile": [
+            13,
+            5
+          ],
+          "direction": "north",
+          "arrival_tile": [
+            24,
+            3
+          ],
+          "arrivalFacing": "south",
+          "originalSourceScene": 32,
+          "originalTargetScene": 33,
+          "originalCommand": "hotspot:2:0"
         }
       ],
       "transitions": [
@@ -15125,73 +15237,119 @@
       "shop": false,
       "exits": [
         {
-          "room": "orig-34",
-          "label": "前往塔楼三层",
-          "direction": "north",
+          "room": "orig-32",
+          "label": "前往塔楼底层",
           "tile": [
-            10,
-            3
+            4,
+            7
           ],
           "spawn_tile": [
-            10,
-            4
+            5,
+            7
           ],
+          "direction": "west",
           "arrival_tile": [
-            15,
-            4
+            3,
+            5
           ],
-          "target_tile": [
-            15,
-            4
-          ],
-          "target_scene": 34,
-          "door_group_id": "orig-33:door:10,1"
+          "arrivalFacing": "south",
+          "originalSourceScene": 33,
+          "originalTargetScene": 32,
+          "originalCommand": "hotspot:0:0",
+          "tiles": [
+            [
+              3,
+              7
+            ],
+            [
+              4,
+              7
+            ]
+          ]
         },
         {
           "room": "orig-32",
           "label": "前往塔楼底层",
+          "tile": [
+            24,
+            2
+          ],
+          "spawn_tile": [
+            24,
+            3
+          ],
           "direction": "north",
+          "arrival_tile": [
+            13,
+            5
+          ],
+          "arrivalFacing": "south",
+          "originalSourceScene": 33,
+          "originalTargetScene": 32,
+          "originalCommand": "hotspot:1:0"
+        },
+        {
+          "room": "orig-34",
+          "label": "前往塔楼三层",
           "tile": [
             11,
             3
           ],
           "spawn_tile": [
-            11,
+            10,
+            3
+          ],
+          "direction": "east",
+          "arrival_tile": [
+            16,
             4
           ],
-          "arrival_tile": [
-            13,
-            5
-          ],
-          "target_tile": [
-            3,
-            5
-          ],
-          "target_scene": 32,
-          "door_group_id": "orig-33:door:24,0"
+          "arrivalFacing": "west",
+          "originalSourceScene": 33,
+          "originalTargetScene": 34,
+          "originalCommand": "hotspot:2:0"
         },
         {
           "room": "orig-35",
           "label": "前往塔楼三层",
-          "direction": "north",
           "tile": [
-            18,
-            10
+            25,
+            17
           ],
           "spawn_tile": [
-            18,
-            11
+            24,
+            17
           ],
+          "direction": "east",
           "arrival_tile": [
-            10,
-            18
-          ],
-          "target_tile": [
             5,
             18
           ],
-          "target_scene": 35,
-          "door_group_id": "orig-33:door:24,15"
+          "arrivalFacing": "east",
+          "originalSourceScene": 33,
+          "originalTargetScene": 35,
+          "originalCommand": "hotspot:3:0"
+        },
+        {
+          "room": "orig-34",
+          "label": "前往塔楼三层",
+          "tile": [
+            18,
+            3
+          ],
+          "spawn_tile": [
+            18,
+            4
+          ],
+          "direction": "north",
+          "arrival_tile": [
+            22,
+            4
+          ],
+          "arrivalFacing": "south",
+          "originalSourceScene": 33,
+          "originalTargetScene": 34,
+          "originalCommand": "hotspot:4:0"
         }
       ],
       "transitions": [
@@ -15736,23 +15894,23 @@
       "solid": [
         "111111111111111111111111111111",
         "111111111111111111111111111111",
-        "111111111111111111111111111111",
-        "111100000000111111111111111111",
-        "111110000000001111111111111111",
-        "111100000000001111111111111111",
-        "111000000000111111111111111111",
-        "111000000000111111111111111111",
-        "111000000011111111111111111111",
-        "111111110111111111111111111111",
-        "111111110111111100011111111111",
-        "111111110001111111011111111111",
-        "111111111101111111011111111111",
-        "111111111100000000011111111111",
-        "111111111111011111111111111111",
-        "110101111111011111111111111111",
-        "110001111000011111111111111111",
-        "111011111011111111111111111111",
-        "111000000011111111111111111111",
+        "111111111111111111111111011111",
+        "111100000000111111011110001111",
+        "111110000000001110001110001111",
+        "111100000000001100111111011111",
+        "111000000000111111111111011111",
+        "111000000000111111110000011111",
+        "111000000011100000000111111111",
+        "111111110111101111110111111111",
+        "111111110111101100010000001111",
+        "111111110001100011011011100011",
+        "111111111101111111011001111111",
+        "111111111100000000011101111111",
+        "111111111111011111111101111111",
+        "110101111111011011100001111111",
+        "110001111000010000101101111111",
+        "111011111011111110101100001111",
+        "111000000011111110001111000111",
         "111111111111111111111111111111",
         "111111111111111111111111111111",
         "111111111111111111111111111111"
@@ -15849,81 +16007,117 @@
         {
           "room": "orig-33",
           "label": "前往塔楼二层",
-          "direction": "north",
           "tile": [
-            15,
-            3
+            16,
+            5
           ],
           "spawn_tile": [
-            15,
+            16,
             4
           ],
+          "direction": "south",
           "arrival_tile": [
-            10,
-            4
-          ],
-          "target_tile": [
             10,
             3
           ],
-          "target_scene": 33,
-          "door_group_id": "orig-34:door:22,1",
+          "arrivalFacing": "west",
+          "originalSourceScene": 34,
+          "originalTargetScene": 33,
+          "originalCommand": "hotspot:0:0",
           "tiles": [
             [
               15,
-              3
+              5
             ],
             [
               16,
-              3
+              5
             ]
           ]
         },
         {
-          "room": "orig-37",
-          "label": "前往塔楼四层",
-          "direction": "south",
+          "room": "orig-33",
+          "label": "前往塔楼二层",
           "tile": [
-            2,
-            12
+            22,
+            3
           ],
           "spawn_tile": [
-            2,
-            11
+            22,
+            4
           ],
+          "direction": "north",
           "arrival_tile": [
-            13,
-            7
+            18,
+            4
           ],
-          "target_tile": [
-            4,
-            7
-          ],
-          "target_scene": 37,
-          "door_group_id": "orig-34:door:3,17"
+          "arrivalFacing": "south",
+          "originalSourceScene": 34,
+          "originalTargetScene": 33,
+          "originalCommand": "hotspot:1:0"
         },
         {
           "room": "orig-36",
           "label": "前往塔楼四层",
-          "direction": "east",
           "tile": [
-            28,
-            20
+            26,
+            18
           ],
           "spawn_tile": [
-            27,
-            20
+            25,
+            18
           ],
+          "direction": "east",
           "arrival_tile": [
-            7,
-            20
+            6,
+            21
           ],
-          "target_tile": [
+          "arrivalFacing": "east",
+          "originalSourceScene": 34,
+          "originalTargetScene": 36,
+          "originalCommand": "hotspot:2:0"
+        },
+        {
+          "room": "orig-36",
+          "label": "前往塔楼四层",
+          "tile": [
+            26,
+            7
+          ],
+          "spawn_tile": [
+            26,
+            8
+          ],
+          "direction": "north",
+          "arrival_tile": [
             3,
             15
           ],
-          "target_scene": 36,
-          "door_group_id": "orig-34:door:26,5"
+          "arrivalFacing": "south",
+          "originalSourceScene": 34,
+          "originalTargetScene": 36,
+          "originalCommand": "hotspot:3:0"
+        },
+        {
+          "room": "orig-37",
+          "label": "前往塔楼四层",
+          "tile": [
+            3,
+            19
+          ],
+          "spawn_tile": [
+            3,
+            20
+          ],
+          "direction": "north",
+          "arrival_tile": [
+            4,
+            7
+          ],
+          "arrivalFacing": "east",
+          "originalSourceScene": 34,
+          "originalTargetScene": 37,
+          "originalCommand": "hotspot:4:0"
         }
       ],
       "transitions": [
@@ -16449,16 +16643,16 @@
         "1111111111111111111111111111111",
         "1111111111111111111111111111111",
         "1111111111111111111111111111111",
-        "1111111100000000011111111111111",
-        "1111111000000000011111111111111",
-        "1111111000100000011111111111111",
-        "1100011001110001111111111111111",
-        "1101011011111111111111111111111",
-        "1101011011111111111111111111111",
-        "1101011000011111111111111111111",
-        "1101011011011111111111111111111",
-        "1101000011000111111111111111111",
-        "1101111111110111111111111111111",
+        "1111111100000000011111011111111",
+        "1111111000000000011110000111111",
+        "1111111000100000011111110111111",
+        "1100011001110001111000010111111",
+        "1101011011111111111011010101111",
+        "1101011011110101111011010000111",
+        "1101011000010001111011011110111",
+        "1101011011011100000011000110111",
+        "1101000011000111111111110110011",
+        "1101111111110111111111110000111",
         "1101111100010000000000001111111",
         "1100000001011111111101111111111",
         "1111111011011111111101111111111",
@@ -16565,48 +16759,75 @@
         {
           "room": "orig-36",
           "label": "前往塔楼四层",
-          "direction": "north",
           "tile": [
-            12,
-            3
-          ],
-          "spawn_tile": [
-            12,
+            3,
             4
           ],
-          "arrival_tile": [
-            14,
-            5
+          "spawn_tile": [
+            2,
+            4
           ],
-          "target_tile": [
+          "direction": "east",
+          "arrival_tile": [
             10,
             5
           ],
-          "target_scene": 36,
-          "door_group_id": "orig-35:door:17,1"
+          "arrivalFacing": "east",
+          "originalSourceScene": 35,
+          "originalTargetScene": 36,
+          "originalCommand": "hotspot:0:0"
+        },
+        {
+          "room": "orig-36",
+          "label": "前往塔楼四层",
+          "tile": [
+            18,
+            3
+          ],
+          "spawn_tile": [
+            17,
+            3
+          ],
+          "direction": "east",
+          "arrival_tile": [
+            21,
+            4
+          ],
+          "arrivalFacing": "east",
+          "originalSourceScene": 35,
+          "originalTargetScene": 36,
+          "originalCommand": "hotspot:1:0"
         },
         {
           "room": "orig-33",
           "label": "前往塔楼二层",
-          "direction": "east",
           "tile": [
-            11,
+            4,
             18
           ],
           "spawn_tile": [
-            10,
+            5,
             18
           ],
+          "direction": "west",
           "arrival_tile": [
-            18,
-            11
+            24,
+            17
           ],
-          "target_tile": [
-            17,
-            10
-          ],
-          "target_scene": 33,
-          "door_group_id": "orig-35:door:5,20"
+          "arrivalFacing": "west",
+          "originalSourceScene": 35,
+          "originalTargetScene": 33,
+          "originalCommand": "hotspot:2:0",
+          "tiles": [
+            [
+              3,
+              18
+            ],
+            [
+              4,
+              18
+            ]
+          ]
         }
       ],
       "transitions": [
@@ -17054,50 +17275,118 @@
       "shop": false,
       "exits": [
         {
-          "room": "orig-35",
+          "room": "orig-34",
           "label": "前往塔楼三层",
-          "direction": "north",
           "tile": [
-            14,
-            4
+            5,
+            21
           ],
           "spawn_tile": [
-            14,
-            5
+            6,
+            21
           ],
+          "direction": "west",
           "arrival_tile": [
-            12,
-            4
+            25,
+            18
           ],
-          "target_tile": [
-            2,
-            4
-          ],
-          "target_scene": 35,
-          "door_group_id": "orig-36:door:21,1"
+          "arrivalFacing": "west",
+          "originalSourceScene": 36,
+          "originalTargetScene": 34,
+          "originalCommand": "hotspot:0:0",
+          "tiles": [
+            [
+              4,
+              21
+            ],
+            [
+              5,
+              21
+            ]
+          ]
         },
         {
           "room": "orig-34",
           "label": "前往塔楼三层",
-          "direction": "south",
           "tile": [
-            7,
-            21
+            3,
+            14
           ],
           "spawn_tile": [
-            7,
-            20
+            3,
+            15
           ],
+          "direction": "north",
           "arrival_tile": [
-            27,
-            20
+            26,
+            8
           ],
-          "target_tile": [
-            27,
-            20
+          "arrivalFacing": "south",
+          "originalSourceScene": 36,
+          "originalTargetScene": 34,
+          "originalCommand": "hotspot:1:0"
+        },
+        {
+          "room": "orig-35",
+          "label": "前往塔楼三层",
+          "tile": [
+            9,
+            5
           ],
-          "target_scene": 34,
-          "door_group_id": "orig-36:door:6,23"
+          "spawn_tile": [
+            10,
+            5
+          ],
+          "direction": "west",
+          "arrival_tile": [
+            2,
+            4
+          ],
+          "arrivalFacing": "west",
+          "originalSourceScene": 36,
+          "originalTargetScene": 35,
+          "originalCommand": "hotspot:2:0",
+          "tiles": [
+            [
+              8,
+              5
+            ],
+            [
+              9,
+              5
+            ]
+          ]
+        },
+        {
+          "room": "orig-35",
+          "label": "前往塔楼三层",
+          "tile": [
+            20,
+            4
+          ],
+          "spawn_tile": [
+            21,
+            4
+          ],
+          "direction": "west",
+          "arrival_tile": [
+            17,
+            3
+          ],
+          "arrivalFacing": "west",
+          "originalSourceScene": 36,
+          "originalTargetScene": 35,
+          "originalCommand": "hotspot:3:0",
+          "tiles": [
+            [
+              19,
+              4
+            ],
+            [
+              20,
+              4
+            ]
+          ]
         }
       ],
       "transitions": [
@@ -17539,25 +17828,25 @@
         "11111111111111111111111111",
         "11111111111111111111111111",
         "11111111111111111111111111",
-        "11111111111111111111111111",
-        "11111111000111010111111111",
-        "11111111000011000111111111",
-        "11111111110001101111111111",
-        "11111111111101001111111111",
-        "11111011111001011111111111",
-        "11111001111011011111111111",
-        "11111100000011000001111111",
-        "11111111010111111101111111",
-        "11111111010111111101111111",
-        "11111111010000001101111111",
-        "11101100011111101101111111",
-        "11000101111100000001111111",
-        "11000001111101111111111111",
-        "11111111100001111111111111",
-        "11111111101111111111111111",
-        "11110001101111111111111111",
-        "11110000001111111111111111",
-        "11110000111111111111111111",
+        "11111111111111111110000111",
+        "11111111000111010110000011",
+        "11111111000011000111100011",
+        "11111111110001101111100011",
+        "11111111111101001111110111",
+        "11111011111001011111110111",
+        "11111001111011011111110111",
+        "11111100000011000001110111",
+        "11111111010111111101000111",
+        "11111111010111111101011111",
+        "11111111010000001101011111",
+        "11101100011111101101011111",
+        "11000101111100000001011111",
+        "11000001111101111111011111",
+        "11111111100001111111000011",
+        "11111111101111000001110011",
+        "11110001101111011101110111",
+        "11110000001110001101110111",
+        "11110000111110101100000111",
         "11111111111111111111111111",
         "11111111111111111111111111",
         "11111111111111111111111111"
@@ -17652,29 +17941,6 @@
       "shop": false,
       "exits": [
         {
-          "room": "orig-34",
-          "label": "前往塔楼三层",
-          "direction": "south",
-          "tile": [
-            13,
-            8
-          ],
-          "spawn_tile": [
-            13,
-            7
-          ],
-          "arrival_tile": [
-            2,
-            11
-          ],
-          "target_tile": [
-            3,
-            20
-          ],
-          "target_scene": 34,
-          "door_group_id": "orig-37:door:4,10"
-        },
-        {
           "room": "orig-38",
           "label": "前往塔楼五层",
           "direction": "east",
@@ -17696,6 +17962,37 @@
           ],
           "target_scene": 38,
           "door_group_id": "orig-37:door:19,2"
+        },
+        {
+          "room": "orig-34",
+          "label": "前往塔楼三层",
+          "tile": [
+            3,
+            7
+          ],
+          "spawn_tile": [
+            4,
+            7
+          ],
+          "direction": "west",
+          "arrival_tile": [
+            3,
+            20
+          ],
+          "arrivalFacing": "south",
+          "originalSourceScene": 37,
+          "originalTargetScene": 34,
+          "originalCommand": "hotspot:0:0",
+          "tiles": [
+            [
+              2,
+              7
+            ],
+            [
+              3,
+              7
+            ]
+          ]
         }
       ],
       "transitions": [
@@ -26226,7 +26523,22 @@
         "1111111111100011111111111",
         "1111111111100011111111111"
       ],
-      "interactables": [],
+      "interactables": [
+        {
+          "type": "npc",
+          "id": "npc-s055-04",
+          "label": "石棺",
+          "tile": [
+            12,
+            8
+          ],
+          "scene": 55,
+          "source_ref": "sprite:4",
+          "art": 30,
+          "service": "read",
+          "source": "original_services"
+        }
+      ],
       "event_tile": [
         12,
         16

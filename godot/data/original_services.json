@@ -1914,7 +1914,8 @@
           "raw": "trigger 110"
         }
       ],
-      "hide_if_event": 110
+      "hide_if_event": 110,
+      "finish_on_dialogue": true
     },
     "npc-s012-00": {
       "id": "npc-s012-00",
@@ -2047,6 +2048,67 @@
           "raw": "say 1 0 恶魔城里地形复杂，菜单中(任务)指引会依次开启新的任务提示，好好使用。"
         }
       ]
+    },
+    "npc-s015-00": {
+      "id": "npc-s015-00",
+      "source": "reference/scene-events.json",
+      "scene": 15,
+      "sprite_index": 0,
+      "source_ref": "sprite:0",
+      "source_tile": [
+        8,
+        21
+      ],
+      "art": 30,
+      "label": "调查",
+      "lines": [],
+      "service": "task",
+      "cost": 0,
+      "shop_ref": "",
+      "prayer_refs": [],
+      "options": [
+        {
+          "label": "开启",
+          "action": "script",
+          "choice": 0
+        }
+      ],
+      "commands": [
+        {
+          "op": "info",
+          "args": [
+            "发现一个开关"
+          ],
+          "guards": [
+            "!event[11]"
+          ],
+          "raw": "info 发现一个开关"
+        },
+        {
+          "op": "info",
+          "args": [
+            "轰．．轰．．．"
+          ],
+          "guards": [
+            "!event[11]",
+            "choice=0"
+          ],
+          "raw": "info 轰．．轰．．．"
+        },
+        {
+          "op": "trigger",
+          "args": [
+            "11"
+          ],
+          "guards": [
+            "!event[11]",
+            "choice=0"
+          ],
+          "raw": "trigger 11"
+        }
+      ],
+      "hide_if_event": 11,
+      "prompt": "发现一个开关，是否开启？"
     },
     "npc-s015-01": {
       "id": "npc-s015-01",
@@ -2195,6 +2257,10 @@
           "guards": [],
           "raw": "say 3 0 我把魔法婆婆最喜欢的魔法球弄丢了，她如果知道了肯定会把我变成石头，我现在只好躲起来。"
         }
+      ],
+      "position": [
+        17,
+        4
       ]
     },
     "npc-s017-02": {
@@ -4246,6 +4312,35 @@
         }
       ]
     },
+    "npc-s024-00": {
+      "id": "npc-s024-00",
+      "source": "reference/scene-events.json",
+      "scene": 24,
+      "sprite_index": 0,
+      "source_ref": "sprite:0",
+      "source_tile": [
+        26,
+        11
+      ],
+      "art": 30,
+      "label": "门",
+      "lines": [],
+      "service": "read",
+      "cost": 0,
+      "shop_ref": "",
+      "prayer_refs": [],
+      "options": [],
+      "commands": [
+        {
+          "op": "info",
+          "args": [
+            "关闭的最终之门"
+          ],
+          "guards": [],
+          "raw": "info 关闭的最终之门"
+        }
+      ]
+    },
     "npc-s025-00": {
       "id": "npc-s025-00",
       "source": "reference/scene-events.json",
@@ -4282,6 +4377,50 @@
       "position": [
         5,
         9
+      ]
+    },
+    "npc-s025-01": {
+      "id": "npc-s025-01",
+      "source": "reference/scene-events.json",
+      "scene": 25,
+      "sprite_index": 1,
+      "source_ref": "sprite:1",
+      "source_tile": [
+        4,
+        27
+      ],
+      "art": 30,
+      "label": "书架",
+      "lines": [
+        "打开书架上的一本书，上面写着：",
+        "(城堡中有四把钥匙，木门钥匙、铁门钥匙、魔法门钥匙、最终之门钥匙。开启越后面的门，将放出越厉害的恶魔。)"
+      ],
+      "service": "read",
+      "cost": 0,
+      "shop_ref": "",
+      "prayer_refs": [],
+      "options": [],
+      "commands": [
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "打开书架上的一本书，上面写着："
+          ],
+          "guards": [],
+          "raw": "say -1 0 打开书架上的一本书，上面写着："
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(城堡中有四把钥匙，木门钥匙、铁门钥匙、魔法门钥匙、最终之门钥匙。开启越后面的门，将放出越厉害的恶魔。)"
+          ],
+          "guards": [],
+          "raw": "say -1 0 (城堡中有四把钥匙，木门钥匙、铁门钥匙、魔法门钥匙、最终之门钥匙。开启越后面的门，将放出越厉害的恶魔。)"
+        }
       ]
     },
     "npc-s025-02": {
@@ -4335,6 +4474,123 @@
           ],
           "guards": [],
           "raw": "say 3 0 我的同伴不见了，他和我一起管理着藏书馆的图书。"
+        }
+      ]
+    },
+    "npc-s025-03": {
+      "id": "npc-s025-03",
+      "source": "reference/scene-events.json",
+      "scene": 25,
+      "sprite_index": 3,
+      "source_ref": "sprite:3",
+      "source_tile": [
+        12,
+        16
+      ],
+      "art": 30,
+      "label": "书架",
+      "lines": [
+        "打开书架上的一本书，上面写着：",
+        "(恶魔城堡房间位置分布说明：",
+        "(前厅，长廊，卧室，议会室，宴会厅，斗技室，炼金室，杂物室，材料室，祈祷室，教堂，忆之小屋",
+        "(大厅，藏书馆，长廊，魔法室，实验室，卧室，藏书馆密室，休息室，最终之室，忆之小屋",
+        "(扭曲的恶魔时空．．．",
+        "(前门长廊，地下室水牢，星空塔楼，后庭墓地"
+      ],
+      "service": "read",
+      "cost": 0,
+      "shop_ref": "",
+      "prayer_refs": [],
+      "options": [
+        {
+          "label": "一层",
+          "action": "script",
+          "choice": 0
+        },
+        {
+          "label": "二层",
+          "action": "script",
+          "choice": 1
+        },
+        {
+          "label": "三层",
+          "action": "script",
+          "choice": 2
+        },
+        {
+          "label": "其它",
+          "action": "script",
+          "choice": 3
+        }
+      ],
+      "commands": [
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "打开书架上的一本书，上面写着："
+          ],
+          "guards": [],
+          "raw": "say -1 0 打开书架上的一本书，上面写着："
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(恶魔城堡房间位置分布说明："
+          ],
+          "guards": [],
+          "raw": "say -1 0 (恶魔城堡房间位置分布说明："
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(前厅，长廊，卧室，议会室，宴会厅，斗技室，炼金室，杂物室，材料室，祈祷室，教堂，忆之小屋"
+          ],
+          "guards": [
+            "choice=0"
+          ],
+          "raw": "say -1 0 (前厅，长廊，卧室，议会室，宴会厅，斗技室，炼金室，杂物室，材料室，祈祷室，教堂，忆之小屋"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(大厅，藏书馆，长廊，魔法室，实验室，卧室，藏书馆密室，休息室，最终之室，忆之小屋"
+          ],
+          "guards": [
+            "choice=1"
+          ],
+          "raw": "say -1 0 (大厅，藏书馆，长廊，魔法室，实验室，卧室，藏书馆密室，休息室，最终之室，忆之小屋"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(扭曲的恶魔时空．．．"
+          ],
+          "guards": [
+            "choice=2"
+          ],
+          "raw": "say -1 0 (扭曲的恶魔时空．．．"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(前门长廊，地下室水牢，星空塔楼，后庭墓地"
+          ],
+          "guards": [
+            "choice=3"
+          ],
+          "raw": "say -1 0 (前门长廊，地下室水牢，星空塔楼，后庭墓地"
         }
       ]
     },
@@ -4407,6 +4663,50 @@
       ],
       "hide_if_event": 22,
       "book_tile": 109
+    },
+    "npc-s025-05": {
+      "id": "npc-s025-05",
+      "source": "reference/scene-events.json",
+      "scene": 25,
+      "sprite_index": 5,
+      "source_ref": "sprite:5",
+      "source_tile": [
+        7,
+        22
+      ],
+      "art": 30,
+      "label": "书架",
+      "lines": [
+        "打开书架上的一本书，上面写着：",
+        "圣之血源战士：|亚洲大陆-(箜)|欧洲大陆-(威廉)|美洲大陆-(芭芭拉)|非洲大陆-(辛普)|南极大陆-(海伦)|新大陆-？？？"
+      ],
+      "service": "read",
+      "cost": 0,
+      "shop_ref": "",
+      "prayer_refs": [],
+      "options": [],
+      "commands": [
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "打开书架上的一本书，上面写着："
+          ],
+          "guards": [],
+          "raw": "say -1 0 打开书架上的一本书，上面写着："
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "圣之血源战士：|亚洲大陆-(箜)|欧洲大陆-(威廉)|美洲大陆-(芭芭拉)|非洲大陆-(辛普)|南极大陆-(海伦)|新大陆-？？？"
+          ],
+          "guards": [],
+          "raw": "say -1 0 圣之血源战士：|亚洲大陆-(箜)|欧洲大陆-(威廉)|美洲大陆-(芭芭拉)|非洲大陆-(辛普)|南极大陆-(海伦)|新大陆-？？？"
+        }
+      ]
     },
     "npc-s025-06": {
       "id": "npc-s025-06",
@@ -12971,6 +13271,35 @@
         }
       ]
     },
+    "npc-s055-04": {
+      "id": "npc-s055-04",
+      "source": "reference/scene-events.json",
+      "scene": 55,
+      "sprite_index": 4,
+      "source_ref": "sprite:4",
+      "source_tile": [
+        12,
+        8
+      ],
+      "art": 30,
+      "label": "石棺",
+      "lines": [],
+      "service": "read",
+      "cost": 0,
+      "shop_ref": "",
+      "prayer_refs": [],
+      "options": [],
+      "commands": [
+        {
+          "op": "info",
+          "args": [
+            "德古拉石棺"
+          ],
+          "guards": [],
+          "raw": "info 德古拉石棺"
+        }
+      ]
+    },
     "npc-s103-00": {
       "id": "npc-s103-00",
       "source": "reference/scene-events.json",
@@ -13262,6 +13591,105 @@
             "choice=2"
           ],
           "raw": "halt"
+        }
+      ]
+    },
+    "npc-s103-01": {
+      "id": "npc-s103-01",
+      "source": "reference/scene-events.json",
+      "scene": 103,
+      "sprite_index": 1,
+      "source_ref": "sprite:1",
+      "source_tile": [
+        17,
+        8
+      ],
+      "art": 30,
+      "label": "书架",
+      "lines": [
+        "打开书架上的一本书，上面写着：",
+        "(收集类物品资料大全：)",
+        "(炎之水晶石|冰之水晶石|雷之水晶石|光之水晶石",
+        "(炎之魔法书|冰之魔法书|雷之魔法书|光之魔法书",
+        "(红宝石|黄宝石|蓝宝石|绿宝石|紫宝石|黑宝石"
+      ],
+      "service": "read",
+      "cost": 0,
+      "shop_ref": "",
+      "prayer_refs": [],
+      "options": [
+        {
+          "label": "水晶石",
+          "action": "script",
+          "choice": 0
+        },
+        {
+          "label": "魔法书",
+          "action": "script",
+          "choice": 1
+        },
+        {
+          "label": "宝石",
+          "action": "script",
+          "choice": 2
+        }
+      ],
+      "commands": [
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "打开书架上的一本书，上面写着："
+          ],
+          "guards": [],
+          "raw": "say -1 0 打开书架上的一本书，上面写着："
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(收集类物品资料大全：)"
+          ],
+          "guards": [],
+          "raw": "say -1 0 (收集类物品资料大全：)"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(炎之水晶石|冰之水晶石|雷之水晶石|光之水晶石"
+          ],
+          "guards": [
+            "choice=0"
+          ],
+          "raw": "say -1 0 (炎之水晶石|冰之水晶石|雷之水晶石|光之水晶石"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(炎之魔法书|冰之魔法书|雷之魔法书|光之魔法书"
+          ],
+          "guards": [
+            "choice=1"
+          ],
+          "raw": "say -1 0 (炎之魔法书|冰之魔法书|雷之魔法书|光之魔法书"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-1",
+            "0",
+            "(红宝石|黄宝石|蓝宝石|绿宝石|紫宝石|黑宝石"
+          ],
+          "guards": [
+            "choice=2"
+          ],
+          "raw": "say -1 0 (红宝石|黄宝石|蓝宝石|绿宝石|紫宝石|黑宝石"
         }
       ]
     },

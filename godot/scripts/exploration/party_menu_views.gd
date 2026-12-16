@@ -5,6 +5,7 @@ extends RefCounted
 # stays on the party menu host; this module reads/writes it through the host
 # reference and calls back into the host's handlers.
 
+const SaveTransfer = preload("res://scripts/core/save_transfer.gd")
 const DisplaySettings = preload("res://scripts/core/display_settings.gd")
 const AudioSettings = preload("res://scripts/core/audio_settings.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
@@ -479,58 +480,10 @@ func _build_system_view() -> void:
 	var transfer_card := PanelContainer.new()
 	transfer_card.add_theme_stylebox_override("panel", UIStyle.row_style(false, UIStyle.ROW_SOFT, 14))
 	exp._content_box.add_child(transfer_card)
-	var transfer_col := VBoxContainer.new()
-	transfer_col.add_theme_constant_override("separation", 8)
-	transfer_card.add_child(transfer_col)
-
-	var transfer_text := TextEdit.new()
-	transfer_text.name = "SaveTransferText"
-	transfer_text.placeholder_text = "点击「导出存档」生成 JSON 并复制到剪贴板，或在此粘贴存档 JSON 后点击「导入存档」…"
-	transfer_text.custom_minimum_size = Vector2(0, 96)
-	transfer_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	transfer_text.add_theme_font_size_override("font_size", 14)
-	transfer_col.add_child(transfer_text)
-
-	var transfer_btns := HFlowContainer.new()
-	transfer_btns.add_theme_constant_override("h_separation", 10)
-	transfer_btns.add_theme_constant_override("v_separation", 10)
-	transfer_col.add_child(transfer_btns)
-
-	var export_btn := UIStyle.action("导出存档（并复制）", UIStyle.DENSE_ACTION_FONT)
-	export_btn.custom_minimum_size = Vector2(180, 42)
-	export_btn.focus_mode = Control.FOCUS_NONE
-	export_btn.pressed.connect(func() -> void:
-		var exported := GameState.export_save_json()
-		transfer_text.text = exported
-		DisplayServer.clipboard_set(exported)
-		AudioManager.play_sfx("confirm")
-		exp._set_feedback("已导出存档并复制到剪贴板（%d 字符）。" % exported.length(), true)
-	)
-	transfer_btns.add_child(export_btn)
-
-	var paste_btn := UIStyle.action("粘贴剪贴板", UIStyle.DENSE_ACTION_FONT)
-	paste_btn.custom_minimum_size = Vector2(126, 42)
-	paste_btn.focus_mode = Control.FOCUS_NONE
-	paste_btn.pressed.connect(func() -> void:
-		var clip := DisplayServer.clipboard_get()
-		transfer_text.text = clip
-		AudioManager.play_sfx("cursor")
-		exp._set_feedback("已从剪贴板粘贴内容。" if not clip.is_empty() else "剪贴板为空。", not clip.is_empty())
-	)
-	transfer_btns.add_child(paste_btn)
-
-	var import_btn := UIStyle.action("导入存档", UIStyle.DENSE_ACTION_FONT)
-	import_btn.custom_minimum_size = Vector2(126, 42)
-	import_btn.focus_mode = Control.FOCUS_NONE
-	import_btn.pressed.connect(func() -> void:
-		var res := GameState.import_save_json(transfer_text.text)
-		var ok := bool(res.get("ok", false))
-		AudioManager.play_sfx("confirm" if ok else "cancel")
-		exp._set_feedback(str(res.get("message", "")), ok)
-		if ok:
-			exp.save_imported.emit()
-	)
-	transfer_btns.add_child(import_btn)
+	var transfer := SaveTransfer.new(true)
+	transfer.feedback.connect(exp._set_feedback)
+	transfer.imported.connect(exp.save_imported.emit)
+	transfer_card.add_child(transfer)
 
 	var tips := UIStyle.make_label(
 		"操作提示：方向键 / WASD 或触屏滑动移动 · 朝人物或物件移动即可交谈或调查 · M / Esc 打开或逐层返回菜单 · 升级自动恢复全部 HP/MP。",

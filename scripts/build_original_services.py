@@ -17,15 +17,17 @@ SERVICES = DATA / "original_services.json"
 ROOMS = DATA / "rooms_walk.json"
 
 SPECIAL = {
-    (4, 0): "task", (4, 1): "task", (11, 0): "task", (15, 1): "task",
+    (4, 0): "task", (4, 1): "task", (11, 0): "task", (15, 0): "task", (15, 1): "task",
     (22, 0): "magic", (23, 0): "enhance", (23, 1): "enhance",
-    (25, 4): "gift", (25, 6): "task", (29, 0): "teleport", (29, 1): "gift",
+    (24, 0): "read", (25, 1): "read", (25, 3): "read", (25, 4): "gift", (25, 5): "read",
+    (25, 6): "task", (29, 0): "teleport", (29, 1): "gift",
     (31, 2): "task", (39, 1): "gift", (39, 2): "prayer",
     (44, 0): "gift", (45, 0): "magic", (45, 4): "gift",
     (46, 0): "gift", (46, 2): "synthesis", (46, 3): "exchange",
     (49, 0): "gift", (51, 6): "prayer", (51, 11): "prayer", (51, 13): "gift",
     (51, 14): "prayer", (51, 16): "battle", (51, 17): "gift", (51, 18): "gift",
-    (40, 4): "gift", (53, 0): "gift", (103, 0): "magic", (104, 3): "gift", (105, 1): "magic",
+    (40, 4): "gift", (53, 0): "gift", (55, 4): "read",
+    (103, 0): "magic", (103, 1): "read", (104, 3): "gift", (105, 1): "magic",
     (113, 0): "task", (113, 1): "task",
 }
 COSTS = {2: 0, 31: 50, 32: 150, 53: 300}
@@ -91,7 +93,7 @@ def get_options(scene, p, service):
             labels = choices
         return [free_start(p, label, i) for i, label in enumerate(labels)
                 if label and label not in ("取消", "离开")]
-    return [free_start(p, BUTTONS.get(service, "确认"))]
+    return [] if service == "read" else [free_start(p, BUTTONS.get(service, "确认"))]
 
 
 def sprite_page(scene, sprite, service):
@@ -228,6 +230,7 @@ def compile_services(source, service_data):
                 "shop": "商店精灵", "prayer": "祈祷祭坛", "magic": "魔法精灵",
                 "synthesis": "精灵王", "exchange": "宝石精灵", "enhance": "炼金精灵",
                 "teleport": "传送装置", "task": "调查", "gift": "调查",
+                "read": {(24, 0): "门", (55, 4): "石棺"}.get(pair, "书架"),
             }.get(svc, "小精灵")
             model = {
                 "id": npc_id, "source": "reference/scene-events.json",
@@ -242,11 +245,20 @@ def compile_services(source, service_data):
                 "options": get_options(scene,p,svc), "commands": commands(raw),
             }
             model.update(sprite_page(s, p, svc))
+            if svc == "dialogue" and "trigger" in ops:
+                model["finish_on_dialogue"] = True
             if pair in ((2, 0), (25, 6)):
                 # The remaining page has dialogue but no further item transfer.
                 model["dialogue_after_event"] = 112 if scene == 2 else 80
             if pair == (11, 0):
                 model["hide_if_event"] = 97  # the switch has only its !event[97] page
+            if pair == (15, 0):
+                model["hide_if_event"] = 11
+                model["prompt"] = "发现一个开关，是否开启？"
+            if pair == (15, 4):
+                # A solid actor at (17,5) seals the only approach to chest (18,5).
+                # Keep the original source_tile; seat the fairy on the bed above.
+                model["position"] = [17, 4]
             if pair == (15, 1):
                 model["options"][1]["action"] = "decline"
             if pair == (39, 1):
@@ -325,6 +337,19 @@ def place(doc, services):
                 event["source_ref"] = "hotspot:1"
         if not assigned:
             continue
+        if room["primary_scene"] == 15:
+            # Map 15's other walkable component was pruned at import. Keep the
+            # union for placement; event 11 swaps the two collision cells.
+            grid = room["solid"]
+            for y, left, right in [(5,1,2), (5,4,5), (5,12,17), (6,1,6), (9,5,12),
+                                   (11,1,5), (23,1,3)]:
+                grid[y] = grid[y][:left] + "0" * (right-left+1) + grid[y][right+1:]
+            for x, top, bottom in [(1,12,22), (5,7,10), (12,6,8)]:
+                for y in range(top,bottom+1):
+                    grid[y] = grid[y][:x] + "0" + grid[y][x+1:]
+            # scene 15 sprite:0 + entry: layer 0 tile IDs 42/63/71 in atlas 3.
+            room["tile_switch"] = {"flag": "original-event-11", "opens": [3,23], "closes": [3,25],
+                                   "patches": [[3,23,67], [3,24,66], [3,25,63]]}
         grid = room["solid"]
         starts = tuple(room["spawn_tile"])
         exits = set()

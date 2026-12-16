@@ -918,9 +918,54 @@ func _check_title_settings(main: Node) -> void:
 	sliders[0].value = 23
 	main._close_modal()
 	_check(actions[1].disabled and not GameState.has_save(), "settings created a playable save")
+	main._show_settings()
+	_open_title_import(main)
+	var editor := main._modal_overlay.find_child("SaveTransferText", true, false) as TextEdit
+	editor.text = "{}"
+	_press_transfer(main, "导入存档")
+	_check(not GameState.has_save() and main._modal_kind == "import", "invalid title import saved")
+	editor.text = save
+	_press_transfer(main, "导入存档")
+	await get_tree().process_frame
+	actions = main.active_overlay.find_children("*", "Button", true, false)
+	_check(main.world == null and main._modal_overlay == null and not actions[1].disabled,
+		"title import didn't refresh Continue")
+	var original := FileAccess.get_file_as_string(path)
+	main._show_settings()
+	_open_title_import(main)
+	editor = main._modal_overlay.find_child("SaveTransferText", true, false) as TextEdit
+	disk_save.gold = GameState.gold + 999
+	editor.text = JSON.stringify(disk_save)
+	_press_transfer(main, "导入存档")
+	_press_transfer(main, "取消")
+	_check(FileAccess.get_file_as_string(path) == original and editor.visible, "cancel overwrote a save")
+	var tmp := ProjectSettings.globalize_path(path + ".tmp")
+	_check(DirAccess.make_dir_absolute(tmp) == OK, "could not block tmp")
+	_press_transfer(main, "导入存档")
+	_press_transfer(main, "确认覆盖")
+	_check(FileAccess.get_file_as_string(path) == original and main._modal_kind == "import"
+		and GameState.gold != disk_save.gold, "write failure changed live or disk state")
+	DirAccess.remove_absolute(tmp)
+	_press_transfer(main, "导入存档")
+	_press_transfer(main, "确认覆盖")
+	await get_tree().process_frame
+	_check(main.world == null and GameState.gold != disk_save.gold and is_zero_approx(AudioManager.get_sfx_volume())
+		and JSON.parse_string(GameState.export_saved_game_json()).gold == disk_save.gold, "incorrect title overwrite")
 	GameState.save_game()
 	main._show_title()
 	await get_tree().process_frame
+
+
+func _open_title_import(main: Node) -> void:
+	main._modal_overlay.find_child("TitleSaveImport", true, false).pressed.emit()
+
+
+func _press_transfer(main: Node, caption: String) -> void:
+	for button in main._modal_overlay.find_children("*", "Button", true, false):
+		if button.text == caption and button.is_visible_in_tree():
+			button.pressed.emit()
+			return
+	_check(false, "missing transfer button: " + caption)
 
 
 func _check_title_export_fallback() -> void:

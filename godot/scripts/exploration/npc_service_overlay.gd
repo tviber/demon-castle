@@ -13,6 +13,7 @@ var _choices: Array[Button] = []
 var _back: Button
 var _finished := false
 var _pages: Array[Dictionary] = []
+var _read_page := false
 var dialogue: DialogueCard
 
 
@@ -51,7 +52,7 @@ func show_npc(npc: Dictionary) -> void:
 	if _choices.is_empty():
 		DialogueCard.use_continue(_back)
 		_back.pressed.connect(_continue)
-		_pages = MissionDirector.passive_dialogue_pages(npc.get("commands", []), str(npc["label"]))
+		_pages = MissionDirector.passive_dialogue_pages(npc.get("commands", []), str(npc["label"]), npc.get("service") == "read")
 		if _pages.is_empty() and npc.get("commands", []).is_empty():
 			for text in npc.get("lines", []):
 				_pages.append({"speaker": str(npc["label"]), "text": str(text)})
@@ -77,9 +78,14 @@ func show_npc(npc: Dictionary) -> void:
 
 func _continue() -> void:
 	if _pages.is_empty():
+		if _read_page:
+			var result := MissionDirector.finish_passive_npc(str(_npc["id"]))
+			if result.get("ok", false):
+				service_committed.emit(result)
 		_close()
 		return
 	var page := _pages.pop_front() as Dictionary
+	_read_page = true
 	dialogue.present(page["speaker"], page["text"], page.get("portrait", ""))
 
 
@@ -110,6 +116,8 @@ func _intro(npc: Dictionary) -> Dictionary:
 			if lines.is_empty():
 				actor = Portraits.original_actor(int(args[1]))
 			lines.append(str(args[2]))
+	if lines.is_empty() and npc.has("prompt"):
+		lines.append(str(npc["prompt"]))
 	return {"text": "\n".join(lines), "actor": actor}
 
 
@@ -140,6 +148,19 @@ func _button(label: String, secondary: bool = false) -> Button:
 
 func _select(index: int) -> void:
 	if _finished:
+		return
+	if _npc.get("service") == "read":
+		var options := MissionDirector.service_options(str(_npc["id"]))
+		var pages := MissionDirector.passive_dialogue_pages(
+			_npc.get("commands", []), str(_npc["label"]), true, int(options[index]["choice"])
+		)
+		var lines := PackedStringArray()
+		for page in pages:
+			lines.append(str(page["text"]))
+		_feedback.text = "\n".join(lines)
+		_feedback.visible = not _feedback.text.is_empty()
+		dialogue.show_intro.call_deferred()
+		AudioManager.play_sfx("confirm")
 		return
 	var npc_id := str(_npc["id"])
 	var result: Dictionary = MissionDirector.commit_npc(npc_id, index)

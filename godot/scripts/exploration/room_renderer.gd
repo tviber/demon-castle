@@ -146,7 +146,8 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 	exp.room = room_data
 	exp.current_room_id = room_id
 	exp.tile_size = maxi(int(exp.room.get("tile_size", 64)), 1)
-	_rebuild_maze_tiles()
+	if not room_data.has("tile_switch"):
+		_rebuild_tile_patches()
 	exp.player_tile = exp._resolve_arrival_tile(room_data, target_tile, "")
 	exp.player_direction = exp._normalize_direction(direction)
 	var map_width = maxi(int(exp.room.get("width", 1)), 1) * exp.tile_size
@@ -177,12 +178,15 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 	exp._hud.refresh_world_hud(exp.room)
 
 
-func _rebuild_maze_tiles() -> void:
+func _rebuild_tile_patches() -> void:
 	if is_instance_valid(_maze_tiles):
 		_maze_tiles.get_parent().remove_child(_maze_tiles)
 		_maze_tiles.queue_free()
 		_maze_tiles = null
 	var cells := DataDB.final_maze_patches(DataDB.active_scene_for_room(exp.current_room_id))
+	var gate: Dictionary = exp.room.get("tile_switch", {})
+	if not gate.is_empty() and GameState.flags.get(gate["flag"], false):
+		cells.append_array(gate["patches"])
 	if cells.is_empty():
 		return
 	_maze_tiles = Node2D.new()
@@ -267,6 +271,8 @@ func _make_diamond(radius: float, fill: Color) -> Polygon2D:
 
 
 func _rebuild_markers() -> void:
+	if exp.room.has("tile_switch"):
+		_rebuild_tile_patches()
 	exp._animated_props.clear()
 	for child in exp._marker_layer.get_children():
 		if child == exp._boss_marker:

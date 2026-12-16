@@ -7,7 +7,6 @@ signal room_entered(room_data: Dictionary)
 signal cutscene_requested(cutscene_id: String)
 signal title_requested
 
-const FOLLOWERS = preload("res://scripts/exploration/party_followers.gd")
 const DOOR_SHUTTER = preload("res://scripts/exploration/door_shutter.gd")
 const PARTY_MENU = preload("res://scripts/exploration/party_menu.gd")
 const SHOP_OVERLAY = preload("res://scripts/exploration/shop_overlay.gd")
@@ -56,7 +55,6 @@ var _roam_grace_timer := 0.0
 var _last_triggered_roam_id := -1
 var _next_roam_id := 1
 var _runtime_encounter_ids: Array[String] = []
-var _followers: Node2D
 var _shutter: CanvasLayer
 var _player: Node2D
 var _player_sprite: Sprite2D
@@ -94,7 +92,7 @@ func _ready() -> void:
 	_roam_controller = ROAM_CONTROLLER.new(self)
 	_encounter_director = ENCOUNTER_DIRECTOR.new(self)
 	_walk_manifest = _load_walk_manifest()
-	_build_world()
+	_room_renderer._build_world()
 	GameState.state_changed.connect(_on_game_state_changed)
 	GameState.mission_started.connect(_on_mission_started)
 	GameState.key_item_received.connect(_on_key_item_received)
@@ -150,8 +148,6 @@ func set_world_paused(value: bool) -> void:
 			_step_tween.pause()
 		else:
 			_step_tween.play()
-	if _followers != null:
-		_followers.set_movement_paused(value)
 	_refresh_control_state()
 	_hud.set_world_hud_visible(not value and not _overlay_open)
 
@@ -181,7 +177,7 @@ func refresh_room() -> void:
 		target_tile = _default_spawn_for_room(room_data)
 	var same_room := target_room_id == current_room_id
 	_roam_grace_timer = 2.2
-	_rebuild_room(target_room_id, target_tile, target_direction, same_room)
+	_room_renderer._rebuild_room(target_room_id, target_tile, target_direction, same_room)
 	_refresh_control_state()
 
 
@@ -364,12 +360,6 @@ func _try_tap_to_move(screen_position: Vector2) -> void:
 		_try_step(_direction_from_delta(Vector2(delta)))
 
 
-func _build_world() -> void:
-	_room_renderer._build_world()
-	_followers = FOLLOWERS.new()
-	add_child(_followers)
-	move_child(_followers, _player.get_index())
-
 func _ensure_initial_room() -> void:
 	if not current_room_id.is_empty() or not _ready_complete:
 		return
@@ -403,7 +393,7 @@ func _activate_room(
 	GameState.enter_room(room_id, resolved_tile, allow_chapter_advance, original_scene)
 	GameState.player_direction = normalized_direction
 	_notify_mission_enter_room(room_id)
-	_rebuild_room(room_id, resolved_tile, normalized_direction)
+	_room_renderer._rebuild_room(room_id, resolved_tile, normalized_direction)
 	_refresh_control_state()
 	if announce:
 		call_deferred(
@@ -485,12 +475,6 @@ func _emit_on_enter_cutscene_if_needed(previous_room: String) -> void:
 	GameState.flags[flag] = true
 	_gameState_autosave_if_needed(true)
 	cutscene_requested.emit(cutscene_id)
-
-
-func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, preserve_roamers: bool = false) -> void:
-	_room_renderer._rebuild_room(room_id, target_tile, direction, preserve_roamers)
-	if _followers != null:
-		_followers.sync(self, not preserve_roamers)
 
 
 func _update_boss_marker() -> void:
@@ -631,8 +615,6 @@ func _try_step(direction: String, continuous: bool = false) -> void:
 	else:
 		_step_tween.set_trans(Tween.TRANS_SINE)
 		_step_tween.set_ease(Tween.EASE_IN_OUT)
-	if _followers != null:
-		_followers.step_from(_tile_center(player_tile), normalized, STEP_DURATION)
 	_step_tween.tween_property(_player, "position", _tile_center(target), STEP_DURATION)
 	_step_tween.tween_callback(_finish_step.bind(target, normalized))
 
@@ -1183,8 +1165,6 @@ func _on_game_state_changed() -> void:
 	_update_boss_marker()
 	if _leader_id != _select_leader_id():
 		_update_player_texture()
-	if _followers != null:
-		_followers.sync(self)
 
 
 func _on_mission_started(_mission_id: String, _text: String) -> void:
@@ -1283,6 +1263,11 @@ func _is_tile_walkable_in(room_data: Dictionary, tile: Vector2i) -> bool:
 
 
 func _terrain_walkable(room_data: Dictionary, tile: Vector2i) -> bool:
+	if room_data.has("tile_switch"):
+		var gate: Dictionary = room_data["tile_switch"]
+		var blocked: Array = gate["closes"] if GameState.flags.get(gate["flag"], false) else gate["opens"]
+		if tile == Vector2i(int(blocked[0]), int(blocked[1])):
+			return false
 	if room_data.get("scene_blocked", {}).has(tile):
 		return false
 	var width := maxi(int(room_data.get("width", 0)), 0)
