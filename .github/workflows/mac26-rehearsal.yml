@@ -1,0 +1,12 @@
+name: macOS 26 fallback rehearsal
+on:
+  push:
+    branches: [dot/mac26-runner-probe]
+permissions:
+  contents: read
+jobs:
+  macos:
+    uses: ./.github/workflows/slim-platform.yml
+    with:
+      target: macos
+      macos_runner: macos-26
