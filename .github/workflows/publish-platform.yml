@@ -1,0 +1,40 @@
+name: Publish a verified platform
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    concurrency:
+      group: publish-platform-${{ inputs.tag }}
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            docs/releases
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: slim-platform-${{ inputs.target }}
+          path: packages
+      - name: Publish without replacing any release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+        run: python3 scripts/publish-platform.py packages

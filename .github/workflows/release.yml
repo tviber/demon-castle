@@ -9,8 +9,18 @@ on:
     inputs:
       tag:
         description: 'Version to publish from main, e.g. v0.0.3'
-        required: true
         type: string
+        required: true
+      platform:
+        description: Publish only this platform on retry
+        type: choice
+        default: all
+        options: [all, windows, android, macos]
+      macos_runner:
+        description: Apple Silicon runner for the macOS lane
+        type: choice
+        default: macos-15
+        options: [macos-15, macos-26, xcode-27]
 
 permissions:
   contents: read
@@ -25,6 +35,7 @@ jobs:
     timeout-minutes: 35
     outputs:
       tag: ${{ steps.version.outputs.tag }}
+      platforms: ${{ steps.version.outputs.platforms }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,11 +45,15 @@ jobs:
         id: version
         env:
           REQUESTED: ${{ inputs.tag }}
+          PLATFORM: ${{ inputs.platform }}
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(scripts/ci.sh --tag)
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
-            [[ $GITHUB_REF == refs/heads/main && $REQUESTED == "$tag" ]]
+            if [[ $GITHUB_REF != refs/heads/main || $REQUESTED != "$tag" ]]; then
+              echo "::error::Dispatch only from main with this checkout's version ($tag). For an older commit, re-run its original release job."
+              exit 2
+            fi
           elif [[ $GITHUB_REF == refs/tags/* ]]; then
             [[ $GITHUB_REF_NAME == "$tag" ]]
             # A matching version alone must not publish an unmerged branch.
@@ -48,7 +63,15 @@ jobs:
                   $(git log -1 --format=%s) != "Publish $tag" ]]; then
             exit 0
           fi
+          case "${PLATFORM:-all}" in
+            all) platforms='["windows","android","macos"]' ;;
+            windows|android|macos) platforms='["'"$PLATFORM"'"]' ;;
+            *) exit 2 ;;
+          esac
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+
+      - run: python3 scripts/test-publish-platform.py
 
       - if: steps.version.outputs.tag == ''
         run: scripts/setup-ci-godot.sh
@@ -56,39 +79,81 @@ jobs:
       - if: steps.version.outputs.tag == ''
         run: scripts/ci.sh
 
-  package:
+
+  regression:
     needs: test
     if: needs.test.outputs.tag != ''
-    uses: ./.github/workflows/slim-preview.yml
-
-  publish:
-    if: github.event_name != 'pull_request' && needs.test.outputs.tag != ''
-    needs: [test, package]
-    concurrency: publish-${{ needs.test.outputs.tag }}
-    permissions:
-      contents: write
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: scripts/setup-ci-godot.sh
+      - run: scripts/ci.sh
+
+  windows:
+    needs: test
+    if: github.event_name != 'pull_request' && needs.test.outputs.tag != '' && contains(fromJSON(needs.test.outputs.platforms), 'windows')
+    uses: ./.github/workflows/slim-platform.yml
+    with:
+      target: windows
+
+  android:
+    needs: test
+    if: github.event_name != 'pull_request' && needs.test.outputs.tag != '' && contains(fromJSON(needs.test.outputs.platforms), 'android')
+    uses: ./.github/workflows/slim-platform.yml
+    with:
+      target: android
+
+  macos:
+    needs: test
+    if: github.event_name != 'pull_request' && needs.test.outputs.tag != '' && contains(fromJSON(needs.test.outputs.platforms), 'macos')
+    uses: ./.github/workflows/slim-platform.yml
+    with:
+      target: macos
+      macos_runner: ${{ inputs.macos_runner || 'macos-15' }}
+
+  boot-windows:
+    needs: windows
+    runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          name: slim-preview
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: slim-platform-windows
           path: packages
-      - name: Create GitHub Release
-        working-directory: packages/${{ needs.test.outputs.tag }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.test.outputs.tag }}
-        run: |
-          files=(BloodSummonHD-"$TAG"-android-arm64.apk BloodSummonHD-"$TAG"-macos-universal.tar.xz BloodSummonHD-"$TAG"-windows-x86_64.tar.xz)
-          sha256sum "${files[@]/#/./}" > "$RUNNER_TEMP/expected"
-          cmp "$RUNNER_TEMP/expected" SHA256SUMS
-          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
-          if grep -Fxq "refs/tags/$TAG" <<< "$existing"; then
-            [[ $(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha) == "$GITHUB_SHA" ]]
-          fi
-          test -s release-notes.md
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "血之召唤 HD $TAG" \
-            --notes-file release-notes.md \
-            "${files[@]}" SHA256SUMS
+      - name: Boot the final Windows archive
+        run: python scripts/smoke_desktop.py packages
+
+
+  publish-windows:
+    needs: [test, regression, windows, boot-windows]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-platform.yml
+    with:
+      target: windows
+      tag: ${{ needs.test.outputs.tag }}
+
+  publish-android:
+    needs: [test, regression, android]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-platform.yml
+    with:
+      target: android
+      tag: ${{ needs.test.outputs.tag }}
+
+  publish-macos:
+    needs: [test, regression, macos]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish-platform.yml
+    with:
+      target: macos
+      tag: ${{ needs.test.outputs.tag }}

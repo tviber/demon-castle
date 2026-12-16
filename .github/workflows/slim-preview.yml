@@ -7,7 +7,7 @@ on:
         description: Native macOS verification architecture (both slices are exported)
         type: choice
         default: macos-15
-        options: [xcode-27, macos-15, macos-15-intel]
+        options: [macos-15, macos-26, xcode-27, macos-15-intel]
   push:
     branches: [dot/slim-template-preview, 'dot/v*-release-prep', dot/parallel-ci-arm-preview]
 

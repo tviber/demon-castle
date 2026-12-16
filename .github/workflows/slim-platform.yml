@@ -150,7 +150,8 @@ jobs:
           path: dist/
           if-no-files-found: error
           compression-level: 0
-          retention-days: 2
+          retention-days: 14
+          overwrite: true
       - name: Stage the verified runtime for cache save
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.toolchain.outputs.key != '' && steps.runtime.outputs.cache-hit != 'true'
         working-directory: ${{ runner.temp }}
