@@ -1005,6 +1005,11 @@ func save_slot(slot: int) -> bool:
 func load_game() -> bool:
 	if load_slot(current_slot):
 		return true
+	var recovered_slot := _legacy_fallback_slot()
+	return recovered_slot >= 0 and load_slot(recovered_slot)
+
+
+func _legacy_fallback_slot() -> int:
 	# Older versions let players select a slot. Recover the newest readable
 	# legacy save if that selection is missing or damaged.
 	var recovered_slot := -1
@@ -1017,7 +1022,7 @@ func load_game() -> bool:
 		if summary.get("exists", false) and (recovered_slot < 0 or updated_at > newest_time):
 			recovered_slot = slot
 			newest_time = updated_at
-	return recovered_slot >= 0 and load_slot(recovered_slot)
+	return recovered_slot
 
 
 func load_slot(slot: int) -> bool:
@@ -1065,6 +1070,11 @@ func slot_summary(slot: int) -> Dictionary:
 	}
 
 
+func _read_slot_data(slot: int) -> Dictionary:
+	var data := _read_save_data(slot_path(slot))
+	return _read_save_data(_slot_bak_path(slot)) if data.is_empty() else data
+
+
 func delete_slot(slot: int) -> void:
 	if not _valid_slot(slot):
 		return
@@ -1085,6 +1095,20 @@ func _read_save_data(path: String) -> Dictionary:
 
 func export_save_json() -> String:
 	return JSON.stringify(_build_save_payload())
+
+
+func export_saved_game_json() -> String:
+	var slot := current_slot
+	var data := _read_slot_data(slot)
+	if data.is_empty():
+		slot = _legacy_fallback_slot()
+		if slot < 0:
+			return ""
+		data = _read_slot_data(slot)
+	if data.is_empty():
+		return ""
+	data["slot"] = slot
+	return JSON.stringify(data)
 
 
 func import_save_json(raw_json: String) -> Dictionary:

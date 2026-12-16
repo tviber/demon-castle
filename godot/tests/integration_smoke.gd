@@ -868,6 +868,24 @@ func _check_title_settings(main: Node) -> void:
 	_check(sliders.size() == 2 and not _has_button_text(main._modal_overlay, "立即保存"), "unexpected title settings")
 	if sliders.size() != 2:
 		return
+	var export_button := main._modal_overlay.find_child("TitleSaveExport", true, false) as Button
+	_check(export_button != null and not export_button.disabled, "title settings cannot export an existing save")
+	var disk_save: Dictionary = JSON.parse_string(save)
+	var live_gold := GameState.gold
+	GameState.gold = int(disk_save.gold) + 123
+	var exported: Dictionary = JSON.parse_string(GameState.export_saved_game_json())
+	_check(exported.gold == disk_save.gold and exported.updated_at == disk_save.updated_at,
+		"title export used unsaved progress instead of the on-disk save")
+	if export_button != null:
+		export_button.pressed.emit()
+		_check(main.world == null and main._modal_kind == "settings", "title export left settings")
+		_check(not main.ui_layer.find_children("ToastCanvas", "Control", true, false).is_empty(),
+			"title export did not show clipboard feedback")
+		if DisplayServer.get_name() != "headless":
+			_check(DisplayServer.clipboard_get() == JSON.stringify(exported), "title did not copy the saved JSON")
+	_check(GameState.gold == int(disk_save.gold) + 123 and FileAccess.get_file_as_string(path) == save,
+		"title export rewrote progress")
+	GameState.gold = live_gold
 	sliders[0].value = 23
 	sliders[1].value = 0
 	var preferences := ConfigFile.new()
@@ -885,6 +903,7 @@ func _check_title_settings(main: Node) -> void:
 		"import replaced local mute setting")
 	_check(GameState.settings.sfx == JSON.parse_string(save).settings.sfx,
 		"local audio leaked into the imported save")
+	_check_title_export_fallback()
 	GameState.clear_save()
 	main._show_title()
 	await get_tree().process_frame
@@ -892,6 +911,9 @@ func _check_title_settings(main: Node) -> void:
 	actions[3].pressed.emit()
 	await get_tree().process_frame
 	sliders = main._modal_overlay.find_children("*", "HSlider", true, false)
+	export_button = main._modal_overlay.find_child("TitleSaveExport", true, false) as Button
+	_check(export_button != null and export_button.disabled and GameState.export_saved_game_json().is_empty(),
+		"title could export without an existing save")
 	sliders[0].value = 33
 	sliders[0].value = 23
 	main._close_modal()
@@ -899,6 +921,32 @@ func _check_title_settings(main: Node) -> void:
 	GameState.save_game()
 	main._show_title()
 	await get_tree().process_frame
+
+
+func _check_title_export_fallback() -> void:
+	var slot := GameState.current_slot
+	var path := GameState.slot_path(slot)
+	var save := FileAccess.get_file_as_string(path)
+	var backup_path := path + ".bak"
+	var legacy_slot := (slot + 1) % GameState.SLOT_COUNT
+	var legacy_path := GameState.slot_path(legacy_slot)
+	var payload: Dictionary = JSON.parse_string(save)
+	payload["gold"] = 717
+	FileAccess.open(legacy_path, FileAccess.WRITE).store_string(JSON.stringify(payload))
+	payload["gold"] = 616
+	FileAccess.open(backup_path, FileAccess.WRITE).store_string(JSON.stringify(payload))
+	FileAccess.open(path, FileAccess.WRITE).store_string("{}")
+	var data = JSON.parse_string(GameState.export_saved_game_json())
+	_check(data is Dictionary and data.get("gold") == 616 and data.get("slot") == slot,
+		"title export did not prefer the current slot backup")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(backup_path))
+	data = JSON.parse_string(GameState.export_saved_game_json())
+	_check(data is Dictionary and data.get("gold") == 717 and data.get("slot") == legacy_slot,
+		"title export did not recover the readable legacy slot")
+	_check(GameState.current_slot == slot and FileAccess.get_file_as_string(path) == "{}",
+		"title export changed the active slot or its corrupt original")
+	GameState.delete_slot(legacy_slot)
+	FileAccess.open(path, FileAccess.WRITE).store_string(save)
 
 
 func _has_button_text(root: Node, needle: String) -> bool:
