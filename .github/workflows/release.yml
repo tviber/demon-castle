@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -46,17 +50,8 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Install verified Godot 4.7.2
-        working-directory: ${{ runner.temp }}
-        if: steps.version.outputs.tag == ''
-        run: |
-          url=https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable
-          curl -fsSL --retry 4 "${url}_linux.x86_64.zip" -o godot.zip
-          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip' | sha256sum -c -
-          unzip -q godot.zip
-          mv Godot_v4.7.2-stable_linux.x86_64 godot
-          chmod +x godot
-          echo "GODOT=$PWD/godot" >> "$GITHUB_ENV"
+      - if: steps.version.outputs.tag == ''
+        run: scripts/setup-ci-godot.sh
 
       - if: steps.version.outputs.tag == ''
         run: scripts/ci.sh

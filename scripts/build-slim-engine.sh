@@ -25,13 +25,8 @@ case $target in
             strip -S -x "bin/godot.macos.template_release.$arch"
         done
         exe=$out/godot_macos_release.universal
-        lipo -create bin/godot.macos.template_release.{x86_64,arm64} -output "$exe"
-        archs=$(xcrun lipo -archs "$exe")
-        read -r -a slices <<< "$archs"
-        if [[ ${#slices[@]} != 2 || ${slices[*]} != "arm64 x86_64" && ${slices[*]} != "x86_64 arm64" ]]; then
-            printf 'Expected arm64 and x86_64 in %s, found: %s\n' "$exe" "$archs" >&2
-            exit 1
-        fi
+        xcrun lipo -create bin/godot.macos.template_release.{x86_64,arm64} -output "$exe"
+        python3 "$(dirname "${BASH_SOURCE[0]}")/macos_arch.py" "$exe"
         codesign --force -s - "$exe"
         codesign --verify --all-architectures "$exe"
         ;;

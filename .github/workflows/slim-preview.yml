@@ -2,8 +2,14 @@ name: Slim engine preview
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Native macOS verification architecture (both slices are exported)
+        type: choice
+        default: xcode-27
+        options: [xcode-27, macos-15, macos-15-intel]
   push:
-    branches: [dot/slim-template-preview, 'dot/v*-release-prep']
+    branches: [dot/slim-template-preview, 'dot/v*-release-prep', dot/parallel-ci-arm-preview]
 
 permissions:
   contents: read
@@ -13,116 +19,35 @@ concurrency:
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/dot/') }}
 
 jobs:
-  engine:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: windows
-            os: ubuntu-24.04
-          - target: android
-            os: ubuntu-24.04
-          - target: macos
-            os: macos-15
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Build minimal Godot 4.7.2 release runtime
-        working-directory: ${{ runner.temp }}
-        env:
-          TARGET: ${{ matrix.target }}
-        run: |
-          curl -fLsS --retry 4 https://codeload.github.com/godotengine/godot/tar.gz/refs/tags/4.7.2-stable -o godot.tar.gz
-          echo 'e954996374cbd1cb5d72e0e3781cc537408e6ce73b010b12c6c2f308a820690a  godot.tar.gz' | shasum -a 256 -c -
-          tar xf godot.tar.gz
-          python3 -m venv env
-          source env/bin/activate
-          pip install scons==4.11.1
-          if [[ $TARGET == windows ]]; then
-            curl -fLsS --retry 4 https://github.com/mstorsjo/llvm-mingw/releases/download/20250114/llvm-mingw-20250114-ucrt-ubuntu-20.04-x86_64.tar.xz -o llvm.tar.xz
-            echo 'a16f52dee819797248e6c7d63b8b1e50a92119f45767ecd8e9633d1733b896e2  llvm.tar.xz' | sha256sum -c -
-            tar xf llvm.tar.xz
-            export PATH="$PWD/llvm-mingw-20250114-ucrt-ubuntu-20.04-x86_64/bin:$PATH"
-          elif [[ $TARGET == android ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;29.0.14206865'
-          fi
-          cd godot-4.7.2-stable
-          "$GITHUB_WORKSPACE/scripts/build-slim-engine.sh" "$TARGET" "$RUNNER_TEMP/runtime"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: runtime-${{ matrix.target }}
-          path: ${{ runner.temp }}/runtime/
-          if-no-files-found: error
-          retention-days: 3
-
-  verify:
-    needs: engine
+  regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: runtime-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/runtime/
-      - name: Assemble matching export templates
-        working-directory: ${{ runner.temp }}
-        run: |
-          url=https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable
-          curl -fsSL --retry 4 "${url}_linux.x86_64.zip" -o godot.zip
-          echo 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  godot.zip' | sha256sum -c -
-          unzip -q godot.zip
-          mv Godot_v4.7.2-stable_linux.x86_64 godot
-          chmod +x godot
-          echo "GODOT=$PWD/godot" >> "$GITHUB_ENV"
-          curl -fsSL --retry 4 "${url}_export_templates.tpz" -o templates.tpz
-          echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  templates.tpz' | sha256sum -c -
-          unzip -qj templates.tpz templates/android_release.apk templates/macos.zip templates/windows_release_x86_64_console.exe templates/version.txt -d stock
-          python3 "$GITHUB_WORKSPACE/scripts/stage-slim-engine.py" stock runtime "$HOME/.local/share/godot/export_templates/4.7.2.stable"
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-      - name: Test and package the slim runtime
-        run: |
-          tag=$(scripts/ci.sh --tag)
-          scripts/ci.sh --release
-          cp "docs/releases/$tag.md" "dist/$tag/release-notes.md"
-          code=$(sed -n 's|^version/code=||p' godot/export_presets.cfg)
-          cd "dist/$tag"
-          sha256sum --check SHA256SUMS
-          base=BloodSummonHD-$tag
-          apk=$base-android-arm64.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
-          grep -F "package: name='com.demoncastle.bloodsummon' versionCode='$code' versionName='${tag#v}'" "$RUNNER_TEMP/badging"
-          for lib in libgodot_android.so libc++_shared.so; do
-            unzip -p "$apk" "lib/arm64-v8a/$lib" | cmp - "$RUNNER_TEMP/runtime/$lib"
-          done
-          # Reject accidental stock-template exports. Android's 50% goal is tracked separately.
-          test "$(stat -c %s "$base-windows-x86_64.tar.xz")" -le 31945162
-          test "$(stat -c %s "$base-macos-universal.tar.xz")" -le 38481090
-          test "$(stat -c %s "$apk")" -le 36000000
-          if (( $(stat -c %s "$apk") > 32146476 )); then
-            echo "::notice::Android exceeds the 50% reduction target (32,146,476 bytes)."
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: slim-preview
-          path: dist/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
+      - run: scripts/setup-ci-godot.sh
+      - run: scripts/ci.sh
 
-  boot:
-    needs: verify
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, xcode-27]
-    runs-on: ${{ matrix.os }}
+  windows:
+    uses: ./.github/workflows/slim-platform.yml
+    with:
+      target: windows
+
+  macos:
+    uses: ./.github/workflows/slim-platform.yml
+    with:
+      target: macos
+      macos_runner: ${{ inputs.macos_runner || 'xcode-27' }}
+
+  android:
+    uses: ./.github/workflows/slim-platform.yml
+    with:
+      target: android
+
+  boot-windows:
+    needs: windows
+    runs-on: windows-2025
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -131,14 +56,30 @@ jobs:
           sparse-checkout: scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: slim-preview
+          name: slim-platform-windows
           path: packages
-      - name: Launch the exported desktop game
-        shell: bash
-        run: |
-          if [[ $RUNNER_OS == Windows ]]; then
-            python scripts/smoke_desktop.py packages
-          else
-            [[ $RUNNER_ARCH == ARM64 ]]
-            python3 scripts/smoke_desktop.py packages
-          fi
+      - name: Boot the final Windows archive
+        run: python scripts/smoke_desktop.py packages
+
+  collect:
+    needs: [regression, windows, macos, android, boot-windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: slim-platform-*
+          merge-multiple: true
+          path: packages
+      - name: Assemble exactly the three verified packages
+        run: scripts/collect-release.sh packages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: slim-preview
+          path: packages/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
