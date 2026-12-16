@@ -392,6 +392,39 @@ func _add_fairy(root: Node2D, art: int, phase: float) -> void:
 	})
 
 
+func _add_map_npc(root: Node2D, data: Dictionary, art: int, phase: float) -> void:
+	var npc := DataDB.original_npc(data["id"])
+	var sheet: Dictionary = npc.get("map_sheet", {})
+	var path := "res://assets/characters/npc/source_sprites/%d.png" % art
+	if sheet.is_empty() or not ResourceLoader.exists(path):
+		push_error("Missing NPC sprite for %s (art %d)" % [data["id"], art])
+		return
+	var texture := load(path) as Texture2D
+	var columns := int(sheet["columns"])
+	if texture == null or texture.get_size() != Vector2(columns * 18, 120):
+		push_error("Invalid NPC sprite sheet: " + path)
+		return
+	# Source sprites use 18×30 cells on a 16×16 tile grid. Anchor the
+	# bottom edge of each cell to its tile, just like hero walk sheets.
+	var actor := Sprite2D.new()
+	actor.name = data["id"]
+	actor.texture = texture
+	actor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	actor.region_enabled = true
+	actor.scale = Vector2.ONE * (exp.tile_size / 16.0)
+	actor.position.y = (exp.tile_size - 30.0 * actor.scale.y) * 0.5
+	var frames := []
+	for col in columns:
+		frames.append(Rect2(col * 18, int(sheet["row"]) * 30, 18, 30))
+	actor.region_rect = frames[0]
+	root.add_child(actor)
+	if sheet["animated"]:
+		exp._animated_props.append({
+			"node": actor, "base_y": actor.position.y, "amp": 0.0, "phase": phase,
+			"anim_frames": frames, "anim_fps": 4.5,
+		})
+
+
 func _add_actor(tile: Vector2i, hero: String) -> void:
 	var entry: Dictionary = exp._walk_entry_for_character(hero)
 	var sprite := Sprite2D.new()
@@ -429,9 +462,7 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 			if FAIRY_PALETTES.has(art):
 				_add_fairy(prop_root, art, phase)
 			else:
-				var light := _make_diamond(9.0, Color("bde2f7"))
-				light.position.y = -12
-				prop_root.add_child(light)
+				_add_map_npc(prop_root, data, art, phase)
 		"battle":
 			var foe_encounter: Dictionary = DataDB.encounters.get(str(data.get("encounter", "")), {})
 			var foe_enemies: Variant = foe_encounter.get("enemies", [])

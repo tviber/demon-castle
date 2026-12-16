@@ -422,6 +422,8 @@ func _check_original_services() -> void:
 	)
 	_check(not bool(duplicate.get("ok", false)), "blessing 102 could be claimed twice")
 	_check(GameState.gold == gold_before, "duplicate blessing still deducted gold")
+	_check(prayer._feedback.text == duplicate.message and not duplicate.message.contains("获得"),
+		"stale prayer action left a success message")
 
 	GameState.gold = 600
 	var third_early: Dictionary = prayer.call("_perform_prayer", "scene-51-blessing-104")
@@ -452,8 +454,12 @@ func _check_original_services() -> void:
 	_check(not prayer._perform_prayer("scene-51-lottery-10000", [0]).ok, "defeating the guard bypassed 115")
 	GameState.flags["original-event-115"] = true
 	var pair_before := GameState.item_count(fruit)
-	_check(prayer._perform_prayer("scene-51-lottery-10000", [4, 4, 8]).ok and GameState.gold == 0
-		and GameState.item_count(fruit) == pair_before + 1, "ultimate prayer did not grant its last prize")
+	var pair: Dictionary = prayer._perform_prayer("scene-51-lottery-10000", [4, 4, 8])
+	_check(pair.ok and GameState.gold == 0 and GameState.item_count(fruit) == pair_before + 1,
+		"ultimate prayer did not grant its last prize")
+	_check(pair.message == prayer._feedback.text and pair.message.begins_with("获得：")
+		and pair.message.contains("力量果实 ×1") and pair.message.contains("智慧果实 ×1"),
+		"ultimate prayer omitted an item from its two-fruit award")
 	GameState.gold = 100
 	var insufficient: Dictionary = prayer.call(
 		"_perform_prayer",
@@ -462,6 +468,8 @@ func _check_original_services() -> void:
 	)
 	_check(not bool(insufficient.get("ok", false)), "1000 G lottery accepted insufficient gold")
 	_check(GameState.gold == 100, "insufficient lottery attempt deducted gold")
+	_check(prayer._feedback.text == "金币不足，还需要 900 G。" and prayer._feedback.text == insufficient.message,
+		"no-funds prayer did not replace the old award with its actual failure")
 
 	GameState.gold = 500
 	var fruit_before := GameState.item_count("life-fruit")
@@ -469,6 +477,8 @@ func _check_original_services() -> void:
 	_check(bool(fruit_reward.get("ok", false)), "original item 12 could not be awarded")
 	_check(GameState.gold == 400 and GameState.item_count("life-fruit") == fruit_before + 1,
 		"life-fruit branch did not award the original item and debit exactly 100 G")
+	_check(fruit_reward.message == "获得：生命果实 ×1。" and fruit_reward.message == prayer._feedback.text,
+		"original-item-only award was not displayed")
 
 	# Item 69 (originally unresolved) is now derived from equipment data, so the
 	# matching lottery branch must actually pay out instead of being rejected.
@@ -480,6 +490,8 @@ func _check_original_services() -> void:
 	)
 	_check(bool(derived_reward.get("ok", false)), "derived lottery item 69 was rejected")
 	_check(GameState.gold == 900, "derived lottery branch paid out the wrong gold")
+	_check(derived_reward.message == "获得：500 金币、白金铠甲 ×1。" and derived_reward.message == prayer._feedback.text,
+		"gold and equipment award was not displayed at its gross value")
 
 	prayer.open_prayer("orig-39")
 	GameState.gold = 500
