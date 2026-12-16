@@ -224,7 +224,7 @@ func _build_interface() -> void:
 	footer.add_child(quick_save)
 
 	_back_button = Button.new()
-	_back_button.text = "返回探索"
+	_back_button.text = "退出"
 	_back_button.custom_minimum_size.y = 40
 	_back_button.focus_mode = Control.FOCUS_NONE
 	_back_button.add_theme_font_size_override("font_size", 18)
@@ -264,7 +264,10 @@ func _select_layer(next_layer: String) -> void:
 func _on_back_pressed() -> void:
 	UIStyle.haptic_tap()
 	AudioManager.play_sfx("cancel")
-	handle_back()
+	if _layer == LAYER_ITEM_TARGET:
+		handle_back()
+	else:
+		close_menu()
 
 
 func _refresh() -> void:
@@ -330,32 +333,25 @@ func _style_nav(button: Button, selected: bool) -> void:
 
 
 func _update_title_and_back() -> void:
+	_back_button.text = "返回道具栏" if _layer == LAYER_ITEM_TARGET else "退出"
 	match _layer:
 		LAYER_MAIN:
 			_page_title.text = "队伍总览"
-			_back_button.text = "返回探索"
 		LAYER_ITEMS:
 			_page_title.text = "道具"
-			_back_button.text = "返回主菜单"
 		LAYER_ITEM_TARGET:
 			var item_name := str(DataDB.items.get(_pending_item_id, {}).get("name", "道具"))
 			_page_title.text = "使用 %s" % item_name
-			_back_button.text = "返回道具栏"
 		LAYER_EQUIPMENT:
 			_page_title.text = "装备"
-			_back_button.text = "返回主菜单"
 		LAYER_STATUS:
 			_page_title.text = "状态与技能"
-			_back_button.text = "返回主菜单"
 		LAYER_FORMATION:
 			_page_title.text = "编队"
-			_back_button.text = "返回主菜单"
 		LAYER_MISSIONS:
 			_page_title.text = "任务"
-			_back_button.text = "返回主菜单"
 		LAYER_SYSTEM:
 			_page_title.text = "系统"
-			_back_button.text = "返回主菜单"
 
 
 func _build_missions_view() -> void:
