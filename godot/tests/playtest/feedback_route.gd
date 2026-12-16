@@ -492,6 +492,46 @@ func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
 		"fixture_flags": [], "steps": rows, "passed": not failed}
 
 
+func run_compact_party_menu(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.gold = 123456
+	GameState.enter_room("orig-50", Vector2i(8, 6), false, 50)
+	await _boot()
+	var window := host.get_window()
+	var previous := window.size
+	for resolution: Vector2i in [Vector2i(640, 360), Vector2i(1280, 720)]:
+		window.size = resolution
+		await host.get_tree().process_frame
+		await host.get_tree().process_frame
+		for tab in ["main", "items", "equipment", "status", "formation", "missions", "system"]:
+			if not await _ready():
+				break
+			await _tap(KEY_M)
+			var menu: Control = world._active_overlay
+			if not _expect("party menu opens at %s" % resolution, is_instance_valid(menu)):
+				break
+			var button: Button = menu._nav_buttons[tab]
+			await _reveal_by_wheel(button)
+			await _click(button)
+			_expect("selected tab %s at %s" % [tab, resolution], menu._layer == tab)
+			var bounds := Rect2(Vector2.ZERO, host.get_viewport().get_visible_rect().size)
+			var exit: Button = menu._back_button
+			var rect := exit.get_global_rect()
+			_expect("visible footer and menu frame on %s at %s" % [tab, resolution],
+				bounds.encloses(rect) and bounds.encloses(menu._frame_panel.get_global_rect())
+				and exit.text == "退出")
+			if tab in ["main", "status", "system"]:
+				await _shot(screenshots, "menu-%s-%d" % [tab, resolution.x])
+			await _click(exit)
+			_expect("actual footer click resumes exploration", await _ready() and _where("orig-50", 50, 8, 6))
+	window.size = previous
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "compact-party-menu", "group": "feedback", "fixture": ["orig-50", 50, 8, 6],
+		"steps": rows, "passed": not failed}
+
+
 func run_save_fairy(runner: Node, screenshots: String) -> Dictionary:
 	host = runner
 	GameState.new_game()
@@ -518,8 +558,34 @@ func run_save_fairy(runner: Node, screenshots: String) -> Dictionary:
 					and GameState.slot_summary(GameState.current_slot).get("gold") == 231)
 	main.queue_free()
 	await host.get_tree().process_frame
+	for fee in [0, 150]:
+		await _check_heal_service(fee)
 	return {"id": "save-fairy", "group": "feedback", "fixture": ["orig-50", 50, 8, 6],
 		"steps": rows, "passed": not failed}
+
+
+func _check_heal_service(fee: int) -> void:
+	GameState.new_game()
+	GameState.gold = 400
+	var room := "gate-bailey" if fee == 0 else "orig-32"
+	var scene := 2 if fee == 0 else 32
+	var start := Vector2i(14, 15) if fee == 0 else Vector2i(8, 8)
+	GameState.enter_room(room, start, false, scene)
+	GameState.party["kong"]["hp"] = 1
+	GameState.party["kong"]["mp"] = 0
+	await _boot()
+	if _expect("start beside healing fairy (%d G)" % fee, await _ready() and _where(room, scene, start.x, start.y)):
+		await _tap(KEY_UP)
+		if _expect("healing service shows options", world._overlay_open):
+			await _click(_find_button(world._active_overlay, "回复" if fee == 0 else "回复 · %d G" % fee))
+			_expect("heal confirms once and closes (%d G)" % fee, await _ready() and GameState.gold == 400 - fee
+				and GameState.party["kong"]["hp"] == GameState.effective_hero_stats("kong")["hp"]
+				and GameState.party["kong"]["mp"] == GameState.effective_hero_stats("kong")["mp"])
+			await host.get_tree().create_timer(1.2).timeout
+			_expect("heal feedback does not block movement", await _ready()
+				and world._hud._toast_label.text == "全队 HP/MP 已恢复。")
+	main.queue_free()
+	await host.get_tree().process_frame
 
 
 func run_passive_fairy(runner: Node, screenshots: String) -> Dictionary:

@@ -289,7 +289,7 @@ func _build_status_view() -> void:
 	stat_panel.add_theme_stylebox_override("panel", UIStyle.row_style(false, UIStyle.ROW_SOFT, 14))
 	exp._content_box.add_child(stat_panel)
 	var stat_grid := GridContainer.new()
-	stat_grid.columns = 4
+	stat_grid.columns = 2 if exp._narrow else 4
 	stat_grid.add_theme_constant_override("h_separation", 18)
 	stat_grid.add_theme_constant_override("v_separation", 8)
 	stat_panel.add_child(stat_grid)
@@ -370,7 +370,9 @@ func _build_status_view() -> void:
 
 
 func _build_formation_view() -> void:
-	exp._content_box.add_child(UIStyle.make_label("调整出战成员（最多 6 人，全队一同参战）与探索领队", 15, UIStyle.GOLD))
+	var intro := UIStyle.make_label("调整出战成员（最多 6 人，全队一同参战）与探索领队", 15, UIStyle.GOLD)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	exp._content_box.add_child(intro)
 	var heroes := GameState.party_heroes()
 	for raw_id in heroes:
 		var hero_id := str(raw_id)
@@ -379,7 +381,8 @@ func _build_formation_view() -> void:
 		var row_panel := PanelContainer.new()
 		row_panel.add_theme_stylebox_override("panel", UIStyle.row_style(is_leader, UIStyle.ROW_SOFT, 14))
 		exp._content_box.add_child(row_panel)
-		var row := HBoxContainer.new()
+		var row := BoxContainer.new()
+		row.vertical = exp._narrow
 		row.add_theme_constant_override("separation", 10)
 		row_panel.add_child(row)
 		var def: Dictionary = DataDB.characters.get(hero_id, {})
@@ -406,17 +409,19 @@ func _build_formation_view() -> void:
 			14,
 			UIStyle.TEXT_MUTED
 		))
+		var actions := HBoxContainer.new()
+		row.add_child(actions)
 		if not is_leader:
 			var leader_btn := UIStyle.action("设为领队", UIStyle.DENSE_ACTION_FONT)
 			leader_btn.custom_minimum_size = Vector2(104, 42)
 			leader_btn.focus_mode = Control.FOCUS_NONE
 			leader_btn.pressed.connect(exp._set_leader.bind(hero_id))
-			row.add_child(leader_btn)
+			actions.add_child(leader_btn)
 		var toggle_btn := UIStyle.action("设为待命" if is_active else "加入出战", UIStyle.DENSE_ACTION_FONT)
 		toggle_btn.custom_minimum_size = Vector2(104, 42)
 		toggle_btn.focus_mode = Control.FOCUS_NONE
 		toggle_btn.pressed.connect(exp._toggle_member.bind(hero_id))
-		row.add_child(toggle_btn)
+		actions.add_child(toggle_btn)
 
 
 func _build_system_view() -> void:
@@ -484,8 +489,9 @@ func _build_system_view() -> void:
 	transfer_text.add_theme_font_size_override("font_size", 14)
 	transfer_col.add_child(transfer_text)
 
-	var transfer_btns := HBoxContainer.new()
-	transfer_btns.add_theme_constant_override("separation", 10)
+	var transfer_btns := HFlowContainer.new()
+	transfer_btns.add_theme_constant_override("h_separation", 10)
+	transfer_btns.add_theme_constant_override("v_separation", 10)
 	transfer_col.add_child(transfer_btns)
 
 	var export_btn := UIStyle.action("导出存档（并复制）", UIStyle.DENSE_ACTION_FONT)

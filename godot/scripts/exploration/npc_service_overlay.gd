@@ -156,7 +156,7 @@ func _select(index: int) -> void:
 		dialogue.show_intro.call_deferred()
 	if ok:
 		AudioManager.play_sfx("confirm")
-		var leave := bool(result.get("saved", false)) or result.has("destination_room")
+		var leave := result.has("completed_service") or result.has("destination_room")
 		if not leave and (not DataDB.npc_active(GameState.current_room, _npc) or MissionDirector.service_options(npc_id).is_empty()):
 			leave = not _feedback.visible
 			if not leave:

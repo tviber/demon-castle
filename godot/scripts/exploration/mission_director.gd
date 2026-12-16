@@ -93,12 +93,12 @@ func commit_npc(npc_id: String, option_index: int) -> Dictionary:
 	if str(npc.get("service", "")) == "save" or action == "save":
 		if not GameState.save_game():
 			return _failure("保存失败，请重试。")
-		return {"ok": true, "saved": true}
+		return {"ok": true, "completed_service": "save"}
 	if action == "heal":
 		GameState.gold -= cost
 		GameState.rest_party()
 		GameState.save_game()
-		return {"ok": true, "message": "全队 HP/MP 已恢复。", "rested": true}
+		return {"ok": true, "completed_service": "heal", "rested": true}
 	if action == "teleport":
 		var destination := _destination(int(option.get("scene", 0)), [])
 		if destination.is_empty():

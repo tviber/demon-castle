@@ -92,10 +92,12 @@ func _interact_npc(interaction: Dictionary) -> void:
 
 
 func _on_npc_service(result: Dictionary) -> void:
-	if bool(result.get("saved", false)):
+	if result.get("completed_service") == "save":
 		exp._hud.show_toast("进度已保存。", "leaf", 1.8)
 	if bool(result.get("rested", false)):
 		exp._on_prayer_rested()
+		if result.get("completed_service") == "heal":
+			exp._hud.show_recovery_after_light()
 	exp._room_renderer._rebuild_markers()
 	exp._hud.refresh_world_hud(exp.room)
 	if result.has("destination_room"):

@@ -59,6 +59,8 @@ var _back_button: Button
 var _nav_panel: PanelContainer
 var _frame_panel: PanelContainer
 var _menu_body: VBoxContainer
+var _workspace: ScrollContainer
+var _narrow := false
 
 # View builder split out of this file; state/logic stay here.
 var _menu_views
@@ -125,6 +127,8 @@ func _build_interface() -> void:
 	_page_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header.add_child(_page_title)
 	_header_meta = UIStyle.make_label("", 17, UIStyle.TEXT_MUTED)
+	_header_meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_header_meta.size_flags_horizontal = SIZE_EXPAND_FILL
 	_header_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_header_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_header_meta)
@@ -184,9 +188,11 @@ func _build_interface() -> void:
 
 	# Workspace scroll
 	var scroll := ScrollContainer.new()
+	_workspace = scroll
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Exceptionally long translated names may scroll the workspace, never the frame.
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.clip_contents = true
 	UIStyle.apply_scroll_theme(scroll)
 	UIStyle.enable_touch_scroll(scroll)
@@ -233,6 +239,7 @@ func _build_interface() -> void:
 
 func _resize_frame() -> void:
 	var compact := UILayout.is_compact(self)
+	_narrow = size.x < 760.0
 	_frame_panel.custom_minimum_size = Vector2(
 		minf(1000.0, maxf(0.0, size.x - (24.0 if compact else 64.0))),
 		minf(603.0, maxf(0.0, size.y - (24.0 if compact else 76.0)))
@@ -252,6 +259,8 @@ func _select_layer(next_layer: String) -> void:
 	_pending_item_id = ""
 	_layer = next_layer
 	_set_feedback("", true)
+	_workspace.scroll_horizontal = 0
+	_workspace.scroll_vertical = 0
 	_refresh()
 
 
@@ -271,7 +280,7 @@ func _refresh() -> void:
 	if not heroes.is_empty() and not heroes.has(_selected_id):
 		_selected_id = str(heroes[0])
 	var room_name := DataDB.room_display_name(GameState.current_room)
-	_header_meta.text = "%s  ·  金币 %d G  ·  探索 %d 室" % [
+	_header_meta.text = "金币 %d G" % GameState.gold if _narrow else "%s  ·  金币 %d G  ·  探索 %d 室" % [
 		room_name,
 		GameState.gold,
 		GameState.visited.size(),
@@ -460,8 +469,9 @@ func _make_hero_card(hero_id: String, is_active: bool, on_click: Callable, actio
 		UIStyle.BLOOD_SOFT if hp <= 0 else (UIStyle.SAGE_SOFT if is_active else UIStyle.TEXT_MUTED)
 	))
 
-	var bars := HBoxContainer.new()
-	bars.add_theme_constant_override("separation", 16)
+	var bars := BoxContainer.new()
+	bars.vertical = _narrow
+	bars.add_theme_constant_override("separation", 3 if _narrow else 16)
 	info.add_child(bars)
 	bars.add_child(_make_bar_block("HP", hp, max_hp, UIStyle.BLOOD))
 	bars.add_child(_make_bar_block("MP", mp, maxi(1, max_mp), UIStyle.STEEL))
