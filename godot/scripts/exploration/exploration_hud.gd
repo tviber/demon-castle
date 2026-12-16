@@ -127,8 +127,17 @@ func set_virtual_stick(center: Vector2, offset: Vector2, visible_value: bool) ->
 			_stick_thumb.position = (_stick_base.size - _stick_thumb.size) * 0.5
 		return
 	var local_center := _root.get_global_transform_with_canvas().affine_inverse() * center
-	_stick_base.position = local_center - _stick_base.size * 0.5
-	_stick_thumb.position = (_stick_base.size - _stick_thumb.size) * 0.5 + offset.limit_length(42.0)
+	var radius := _stick_base.size * 0.5
+	var thumb_travel := 42.0
+	if portrait:
+		var zone := portrait_stick_zone()
+		var lower := zone.position + radius
+		var upper := zone.end - radius
+		# Keep the artwork in its zone without changing the world input origin.
+		local_center = local_center.clamp(lower.min(zone.get_center()), upper.max(zone.get_center()))
+		thumb_travel = minf(thumb_travel, radius.x - _stick_thumb.size.x * 0.5)
+	_stick_base.position = local_center - radius
+	_stick_thumb.position = (_stick_base.size - _stick_thumb.size) * 0.5 + offset.limit_length(thumb_travel)
 
 
 func hide_room_banner() -> void:
@@ -316,6 +325,7 @@ func _build_top_left() -> void:
 func _build_virtual_stick() -> void:
 	var base := Panel.new()
 	base.name = "FloatingStick"
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base.size = Vector2(128.0, 128.0)
 	base.visible = false
 	var base_style := StyleBoxFlat.new()
@@ -330,6 +340,7 @@ func _build_virtual_stick() -> void:
 	_stick_base = base
 	var thumb := Panel.new()
 	thumb.name = "Thumb"
+	thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	thumb.size = Vector2(54.0, 54.0)
 	var thumb_style := StyleBoxFlat.new()
 	thumb_style.bg_color = Color(UIStyle.GOLD, 0.52)
