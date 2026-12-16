@@ -1,5 +1,6 @@
 extends Node
 
+const BATTLE := preload("res://scenes/battle.tscn")
 const BattleRules := preload("res://scripts/battle/battle_rules.gd")
 
 var failures: Array[String] = []
@@ -10,6 +11,8 @@ func _ready() -> void:
 	_check_source_ids_and_drops()
 	_check_starting_and_class_restricted_equipment()
 	_check_restorative_and_save_alias()
+	_check_fruits()
+	await _check_battle_fruit()
 	GameState.clear_save()
 	for failure in failures:
 		push_error("ORIGINAL_ITEMS_FAIL: " + failure)
@@ -73,6 +76,86 @@ func _check_restorative_and_save_alias() -> void:
 	_check(GameState.inventory == {"holy-water": 5}, "Legacy alias quantities were not added together")
 	_check(GameState.equipment_bag.get("weapon-helen-star") == existing_staffs + 1, "Incompatible legacy equipment was lost")
 	_check(not GameState.party["kong"]["equipment"].has("weapon"), "Incompatible legacy equipment stayed equipped")
+
+
+func _check_fruits() -> void:
+	GameState.new_game()
+	var records := [
+		[12, "life-fruit", {"hp": 3}], [13, "magic-fruit", {"mp": 2}],
+		[14, "power-fruit", {"atk": 3}], [15, "wisdom-fruit", {"mag": 2}],
+		[16, "speed-fruit", {"spd": 2}], [17, "courage-fruit", {"hp": 2, "mp": 2, "atk": 2, "mag": 2, "spd": 2}],
+	]
+	var hero: Dictionary = GameState.party["helen"]
+	hero["hp"] = 7
+	hero["mp"] = 4
+	var kong_before := GameState.effective_hero_stats("kong")
+	for record in records:
+		var id: String = record[1]
+		var def: Dictionary = DataDB.items[id]
+		_check(DataDB.original_item_target(record[0]).get("target_id") == id and def["category"] == "consumable", id + " incorrectly classified")
+		GameState.inventory[id] = 1
+		var before := GameState.effective_hero_stats("helen")
+		_check(GameState.use_item_on_hero(id, "helen")["ok"] and GameState.item_count(id) == 0, id + " was not consumed exactly once")
+		var after := GameState.effective_hero_stats("helen")
+		for stat in before:
+			_check(after[stat] == int(before[stat]) + int(record[2].get(stat, 0)), id + " wrong permanent delta for " + stat)
+		_check(not GameState.use_item_on_hero(id, "helen")["ok"], id + " was used with no inventory")
+	_check(GameState.effective_hero_stats("kong") == kong_before and hero["hp"] == 7 and hero["mp"] == 4,
+		"Fruit changed the other hero or restored current HP/MP")
+	GameState.inventory["power-fruit"] = 1
+	hero["hp"] = 0
+	_check(not GameState.use_item_on_hero("power-fruit", "helen")["ok"] and GameState.item_count("power-fruit") == 1,
+		"Fruit was spent on a defeated ally")
+	hero["hp"] = 7
+	var saved := GameState.export_save_json()
+	var before_save := GameState.effective_hero_stats("helen")
+	GameState.new_game()
+	_check(GameState.import_save_json(saved)["ok"] and GameState.effective_hero_stats("helen") == before_save,
+		"Fruit gains did not survive save/load")
+	GameState.add_experience(GameState.xp_for_next_level(1, "helen"))
+	var leveled: Dictionary = GameState.party["helen"]
+	var unboosted := leveled.duplicate(true)
+	unboosted.erase("fruit_bonus")
+	_check(leveled["level"] > 1 and GameState.effective_hero_stats("helen")["atk"] ==
+		int(GameState.effective_hero_stats_for("helen", unboosted)["atk"]) + 5, "Level-up did not retain fruit gains")
+	GameState.inventory["wood-key"] = 1
+	_check(not GameState.use_item_on_hero("wood-key", "helen")["ok"] and GameState.item_count("wood-key") == 1,
+		"Story key became usable as a consumable")
+
+
+func _check_battle_fruit() -> void:
+	GameState.new_game()
+	GameState.inventory["power-fruit"] = 2
+	GameState.inventory["life-fruit"] = 1
+	var battle := BATTLE.instantiate()
+	battle.setup("gate-patrol", {"pacing": 0.05})
+	add_child(battle)
+	battle.finished = true # Keep the turn scheduler idle while exercising item effects.
+	var actor: Dictionary = battle.allies[0]
+	var target: Dictionary = battle.allies[1]
+	var before_atk := int(target["atk"])
+	var before_max_hp := int(target["max_hp"])
+	target["hp"] = 7
+	await battle._perform_item(actor, "power-fruit", target["uid"])
+	await battle._perform_item(actor, "life-fruit", target["uid"])
+	_check(target["atk"] == before_atk + 3 and GameState.effective_hero_stats(target["id"])["atk"] == target["atk"],
+		"Normal battle did not update the current and persistent attack stat")
+	_check(target["max_hp"] == before_max_hp + 3 and target["hp"] == 7 and int(GameState.party[target["id"]]["hp"]) == 7,
+		"Battle fruit exceeded scope or changed current HP")
+	_check(GameState.item_count("power-fruit") == 1 and GameState.item_count("life-fruit") == 0,
+		"Battle fruit did not spend exactly once")
+	battle.queue_free()
+	await get_tree().process_frame
+	var borrowed := BATTLE.instantiate()
+	borrowed.setup("gate-patrol", {"pacing": 0.05, "party_override": ["william"]})
+	add_child(borrowed)
+	borrowed.finished = true
+	var borrowed_actor: Dictionary = borrowed.allies[0]
+	_check(not borrowed._battle_item_allowed(DataDB.items["power-fruit"]), "Borrowed story party offered permanent items")
+	await borrowed._perform_item(borrowed_actor, "power-fruit", borrowed_actor["uid"])
+	_check(GameState.item_count("power-fruit") == 1, "Borrowed story party spent a permanent item")
+	borrowed.queue_free()
+	await get_tree().process_frame
 
 
 func _check(ok: bool, message: String) -> void:

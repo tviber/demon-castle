@@ -18,10 +18,14 @@ func _execute_interaction(interaction: Dictionary) -> void:
 			_interact_npc(interaction)
 		"boss":
 			exp._trigger_boss(interaction)
+		"prison-rescue-hint":
+			exp._hud.show_dialogue([{"speaker": "箜", "portrait": "kong", "text": "我们应该把芭芭拉救出去。"}])
+			exp._refresh_control_state()
 		"chest":
 			_interact_chest(interaction)
-		"maze_switch":
-			_interact_maze_switch(interaction)
+		"dialogue":
+			exp._hud.show_dialogue(interaction["data"]["pages"])
+			exp._refresh_control_state()
 		"battle":
 			exp._trigger_battle_interaction(interaction)
 		_:
@@ -39,12 +43,11 @@ func _interact_npc(interaction: Dictionary) -> void:
 		exp._begin_rescue(npc)
 		return
 	if npc.get("service") == "dialogue" and MissionDirector.HEROES.has(int(npc["art"])) and not npc["lines"].is_empty():
-		var pages: Array[Dictionary] = []
-		for text in npc["lines"]:
-			pages.append({"speaker": npc["label"], "portrait": MissionDirector.HEROES[int(npc["art"])], "text": text})
-		exp._hud.show_dialogue(pages)
-		exp._refresh_control_state()
-		return
+		var pages := MissionDirector.passive_dialogue_pages(npc.get("commands", []), str(npc["label"]))
+		if not pages.is_empty():
+			exp._hud.show_dialogue(pages)
+			exp._refresh_control_state()
+			return
 	# Light columns and scripted pickups run on a bump, never on proximity.
 	# Don't auto-pick a choice or charge for a service.
 	var chest: Dictionary = interaction.get("data", {}).get("chest", {})
@@ -98,19 +101,35 @@ func _on_npc_service(result: Dictionary) -> void:
 		host.call_deferred("_teleport_original_service", result)
 
 
-func _interaction_at(room_data: Dictionary, tile: Vector2i) -> Dictionary:
+static func encounter_active(data: Dictionary) -> bool:
+	var flag := str(data.get("flag", ""))
+	var original_event := int(data.get("originalDoneEvent", -1))
+	var visit_group := str(data.get("visit_group", ""))
+	return (
+		not bool(GameState.flags.get(flag, false))
+		and (original_event < 0 or not bool(GameState.flags.get("original-event-%d" % original_event, false)))
+		and not bool(GameState.visit_flags.get(visit_group, false))
+	)
+
+
+func _interaction_at(room_data: Dictionary, tile: Vector2i, stepped: bool = false) -> Dictionary:
 	if exp._boss_event_active(room_data):
-		var event_tile: Vector2i = exp._tile_from_array(room_data.get("event_tile", []), Vector2i(-1, -1))
-		var event_value: Variant = room_data.get("event", {})
-		if tile == event_tile and event_value is Dictionary:
-			return {"type": "boss", "event": event_value, "tile": tile}
+		var event: Dictionary = room_data["event"]
+		if bool(event.get("hotspot", false)) == stepped:
+			for coords in exp._boss_event_tiles(room_data):
+				if tile == exp._tile_from_array(coords, Vector2i(-1, -1)):
+					return {"type": "boss", "event": event, "tile": tile}
+	# Original scene 31 hotspot:2 warns when leaving the defeated Ice Apostle
+	# without freeing Barbara, not immediately after the battle.
+	if not stepped and tile in [Vector2i(13, 27), Vector2i(13, 28)] and DataDB.active_scene_for_room(str(room_data.get("id", ""))) == 31:
+		if GameState.flags.get("original-event-36", false) and not GameState.flags.get("original-event-37", false):
+			return {"type": "prison-rescue-hint", "tile": tile}
 	for candidate in room_data.get("interactables", []):
 		if not candidate is Dictionary:
 			continue
-		if tile != exp._tile_from_array(candidate.get("tile", []), Vector2i(-1, -1)):
+		if bool(candidate.get("hotspot", false)) != stepped or not exp._exit_matches_tile(candidate, tile):
 			continue
 		var type_value := str(candidate.get("type", ""))
-		var flag := ""
 		match type_value:
 			"npc":
 				if not DataDB.npc_active(str(room_data.get("id", "")), candidate):
@@ -118,12 +137,9 @@ func _interaction_at(room_data: Dictionary, tile: Vector2i) -> Dictionary:
 			"chest":
 				if not candidate.get("chest") is Dictionary or DataDB.chest_opened(candidate):
 					continue
-			"maze_switch":
-				flag = str(candidate.get("flag", "mazeShiftUnlocked"))
 			"battle":
-				flag = str(candidate.get("flag", ""))
-		if not flag.is_empty() and GameState.flags.get(flag, false):
-			continue
+				if not encounter_active(candidate):
+					continue
 		return {"type": type_value, "data": candidate, "tile": tile}
 	return {}
 
@@ -160,20 +176,3 @@ func _show_find(chest: Dictionary, message: String) -> void:
 	var title := "发现物品" if chest.is_empty() or chest.get("hidden", false) else "宝箱"
 	exp._hud.set_controls_enabled(false)
 	exp._hud.show_message(title, message, "gold")
-
-
-func _interact_maze_switch(interaction: Dictionary) -> void:
-	var data = exp._dictionary_value(interaction.get("data", {}))
-	var flag := str(data.get("flag", "mazeShiftUnlocked"))
-	var label := str(data.get("label", "血月共鸣机关"))
-	var message := str(data.get("message", "石壁轰然移位，隐藏捷径已经开启。"))
-	if bool(GameState.flags.get(flag, false)):
-		exp._hud.show_toast("%s已经启动，前方的捷径保持开启。" % label, "sky", 2.0)
-		return
-	GameState.flags[flag] = true
-	GameState.state_changed.emit()
-	GameState.save_game()
-	AudioManager.play_sfx("confirm")
-	exp._room_renderer._rebuild_markers()
-	exp._hud.set_controls_enabled(false)
-	exp._hud.show_message(label, message, "gold")

@@ -8,6 +8,7 @@ const PORTRAITS = preload("res://scripts/exploration/dialogue_portraits.gd")
 
 var story := false
 var inlay := false
+var choice_count := 0
 var body: RichTextLabel
 var content: VBoxContainer
 var footer: HBoxContainer
@@ -42,6 +43,7 @@ func _ready() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = choice_count > 1
 	UIStyle.apply_scroll_theme(_scroll)
 	UIStyle.enable_touch_scroll(_scroll)
 	stack.add_child(_scroll)
@@ -84,7 +86,6 @@ func present(name_text: String, text: String, actor: String = "", right: bool = 
 		_tween.kill()
 	_right = right
 	portrait.texture = texture
-	portrait.material = PORTRAITS.palette(actor)
 	portrait.flip_h = flip
 	portrait.visible = texture != null
 	portrait.modulate.a = 1.0
@@ -95,7 +96,7 @@ func present(name_text: String, text: String, actor: String = "", right: bool = 
 	speaker.add_theme_color_override("font_color", color)
 	_badge.visible = not name_text.is_empty()
 	body.text = text
-	_scroll.scroll_vertical = 0
+	show_intro()
 	show()
 	_layout()
 	if animate:
@@ -105,6 +106,10 @@ func present(name_text: String, text: String, actor: String = "", right: bool = 
 		_tween = create_tween().set_parallel(true)
 		_tween.tween_property(portrait, "position:x", target, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(portrait, "modulate:a", 1.0, 0.18)
+
+
+func show_intro() -> void:
+	_scroll.scroll_vertical = 0
 
 
 func clear() -> void:
@@ -130,9 +135,12 @@ func _layout() -> void:
 	var inset := 12.0 if compact else 22.0
 	var width := maxf(80.0, minf(1120.0 if story else 1040.0, size.x - 2.0 * inset))
 	var height := (164.0 if compact else 186.0) if story else clampf(size.y * 0.23, 140.0, 158.0)
-	if inlay:
+	if choice_count > 1:
+		width = minf(width, 800.0)
+		height = minf(148.0 + 54.0 * choice_count, size.y * 0.71)
+	elif inlay:
 		height = clampf(size.y * 0.28, 168.0, 196.0)
-	# A wrapped set of choices takes more space, but never squeezes out the text.
+	# The footer stays outside the content scroll, including in short windows.
 	height = minf(size.y - 2.0 * inset, maxf(height, footer.get_combined_minimum_size().y + 100.0))
 	var frame := Rect2((size.x - width) * 0.5, size.y - height - inset, width, height)
 	var inline := inlay and portrait.visible and width >= 560

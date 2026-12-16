@@ -2,6 +2,8 @@ extends Control
 
 const BattleFighterScript := preload("res://scripts/battle/battle_fighter.gd")
 const BattleFxScript := preload("res://scripts/battle/battle_fx.gd")
+const BattleScene := preload("res://scenes/battle.tscn")
+const UIStyle := preload("res://scripts/exploration/ui_style.gd")
 
 const VIEWPORT_SIZE := Vector2(1280.0, 720.0)
 const FEEDBACK_COLOR := Color("#e85b4d")
@@ -17,6 +19,7 @@ func _ready() -> void:
 	_build_test_stage()
 	await get_tree().process_frame
 	await _run_feedback_checks()
+	await _run_battle_ui_checks()
 	if _failures.is_empty():
 		print("BATTLE_FEEDBACK_OK")
 		get_tree().quit(0)
@@ -172,6 +175,115 @@ func _run_feedback_checks() -> void:
 
 	await get_tree().create_timer(0.35).timeout
 	_check(_fx_layer.get_child_count() == 0, "temporary impact effects clean themselves up")
+
+
+func _run_battle_ui_checks() -> void:
+	for opening in [false, true]:
+		GameState.new_game()
+		var encounter_id := "gate-patrol"
+		var options := {"pacing": 0.18, "apply_rewards": false}
+		if opening:
+			options.merge(DataDB.story.cutscenes["intro-gate"].next_battle, true)
+			encounter_id = options.encounter
+		var battle = BattleScene.instantiate()
+		battle.setup(encounter_id, options)
+		add_child(battle)
+		_check(await _until(func() -> bool: return battle._waiting_for_command), "party reaches real battle input")
+		if not battle._waiting_for_command:
+			battle.queue_free()
+			continue
+		var ids: Array = battle.allies.map(func(ally): return str(ally.id))
+		var expected := ["william", "simpe", "barbara"] if opening else ["kong", "helen"]
+		_check(ids == expected and battle._command_title.text == "%s · 行动" % battle._active_ally().name,
+				"battle actor reflects the actual prologue or main party")
+		_check_indigo_frame(battle._command_panel, "shared command frame")
+		_check_command_buttons(battle._command_box.get_child(0), false)
+		await _capture_battle_ui("battle-opening-commands" if opening else "battle-main-commands")
+
+		# Check the disabled rendering directly without racing the auto-turn timer.
+		battle._waiting_for_command = false
+		battle._ui.refresh_command_menu()
+		_check_command_buttons(battle._command_box.get_child(0), true)
+		battle._waiting_for_command = true
+		battle._ui.refresh_command_menu()
+		for pair in [[KEY_1, "target"], [KEY_2, "skills"], [KEY_3, "items"]]:
+			await _tap_key(pair[0])
+			_check(battle._command_mode == pair[1], "keyboard reaches shared %s command" % pair[1])
+			_check_indigo_frame(battle._command_panel, "shared submenu frame")
+			await _tap_key(KEY_ESCAPE)
+			_check(battle._command_mode == "root", "Escape returns to shared command row")
+
+		# Set up only the outcome; the game's own settlement emits the final result.
+		if opening:
+			battle._complete_defeat()
+		else:
+			for enemy in battle.enemies:
+				enemy.hp = 0
+			battle._check_outcome()
+		battle.command_submitted.emit()
+		_check(await _until(func() -> bool: return battle._result_waiting), "battle reaches settlement")
+		_check_indigo_frame(battle._result_panel, "settlement shares command and menu frame")
+		var result_title := "战斗败北" if opening else "战斗胜利"
+		_check(battle._result_title.text == result_title and battle._result_continue.text == "继续" and
+				not battle._command_panel.visible,
+				"settlement retains outcome and continue")
+		if not opening:
+			_check("经验 +%d" % battle.result_data.rewards.xp in battle._result_body.get_parsed_text() and
+					"金币 +%d" % battle.result_data.rewards.gold in battle._result_body.get_parsed_text(),
+					"settlement retains experience and gold amounts")
+		await _capture_battle_ui("battle-opening-settlement" if opening else "battle-main-settlement")
+		await _tap_key(KEY_ENTER)
+		_check(battle.result_emitted and not battle._result_overlay.visible, "continue emits result")
+		battle.queue_free()
+		await get_tree().process_frame
+
+
+func _check_command_buttons(row: Container, disabled: bool) -> void:
+	var captions: Array[String] = ["攻击", "技能", "道具", "撤退"]
+	_check(row.get_child_count() == captions.size(), "four shared battle commands")
+	for i in mini(row.get_child_count(), captions.size()):
+		var button := row.get_child(i) as Button
+		_check(button != null and button.text == captions[i] and button.icon != null and
+				button.disabled == disabled, "original action, icon and availability: " + captions[i])
+		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var actual := button.get_theme_stylebox(state) as StyleBoxFlat
+			var expected := UIStyle.indigo_button(state)
+			_check(actual != null and actual.bg_color == expected.bg_color and
+					actual.border_color == expected.border_color, "shared button style: " + state)
+
+
+func _check_indigo_frame(panel: PanelContainer, description: String) -> void:
+	var style := panel.get_theme_stylebox("panel") as StyleBoxTexture
+	_check(style != null and style.texture == UIStyle.INDIGO_FRAME, description)
+
+
+func _until(predicate: Callable) -> bool:
+	for i in range(60):
+		if predicate.call():
+			return true
+		await get_tree().create_timer(0.03).timeout
+	return false
+
+
+func _tap_key(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+
+
+func _capture_battle_ui(id: String) -> void:
+	var capture_dir := OS.get_environment("FEEDBACK_CAPTURE_DIR")
+	if capture_dir.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	await get_tree().create_timer(0.05).timeout
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(capture_dir)
+	_check(get_viewport().get_texture().get_image().save_png(capture_dir.path_join(id + ".png")) == OK,
+			"battle screenshot saved: " + id)
 
 
 func _create_fighter(

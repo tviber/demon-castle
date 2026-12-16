@@ -16765,6 +16765,78 @@
         "raw": "trigger 65"
       }
     ],
+    "16:sprite:0": [
+      {
+        "op": "say",
+        "args": [
+          "1",
+          "0",
+          "我是魔王德古拉的侍女。"
+        ],
+        "guards": [
+          "!event[111]"
+        ],
+        "raw": "say 1 0 我是魔王德古拉的侍女。"
+      },
+      {
+        "op": "fight",
+        "args": [
+          "0",
+          "0",
+          "104",
+          "1",
+          "69"
+        ],
+        "guards": [
+          "!event[111]"
+        ],
+        "raw": "fight 0 0 104 1 69"
+      },
+      {
+        "op": "state",
+        "args": [
+          "-1",
+          "-1"
+        ],
+        "guards": [
+          "!event[111]",
+          "result=0"
+        ],
+        "raw": "state -1 -1"
+      },
+      {
+        "op": "say",
+        "args": [
+          "1",
+          "0",
+          "知道我的厉害了吧。"
+        ],
+        "guards": [
+          "!event[111]",
+          "result=0"
+        ],
+        "raw": "say 1 0 知道我的厉害了吧。"
+      },
+      {
+        "op": "halt",
+        "args": [],
+        "guards": [
+          "!event[111]",
+          "result=0"
+        ],
+        "raw": "halt"
+      },
+      {
+        "op": "trigger",
+        "args": [
+          "111"
+        ],
+        "guards": [
+          "!event[111]"
+        ],
+        "raw": "trigger 111"
+      }
+    ],
     "29:hotspot:1": [
       {
         "op": "say",

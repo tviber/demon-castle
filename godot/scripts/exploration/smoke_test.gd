@@ -245,19 +245,19 @@ func _ready() -> void:
 	if locked_exit_handled or _exploration.current_room_id != "orig-65":
 		_fail("Locked exit unexpectedly transitioned")
 		return
-	var seal_event: Array = DataDB.room("library-seal").get("event_tile", [20, 15])
-	var seal_ev_tile := Vector2i(int(seal_event[0]), int(seal_event[1]))
-	var boss_stand := seal_ev_tile + Vector2i.DOWN
-	for off in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
-		if _exploration._is_tile_walkable_in(DataDB.room("library-seal"), seal_ev_tile + off):
-			boss_stand = seal_ev_tile + off
-			break
-	_exploration.setup("library-seal", boss_stand, "up")
-	await get_tree().create_timer(0.25).timeout
-	_exploration._try_step(_exploration._direction_from_delta(Vector2(seal_ev_tile - boss_stand)))
-	await get_tree().create_timer(0.35).timeout
-	if not _boss_emitted:
-		_fail("Boss interaction did not emit boss_requested")
+	# The rendered boss anchor is not the source's walk-in trigger.
+	# Enter scene 31 at the left prison flank and step onto (6, 26).
+	var prison_start := Vector2i(6, 27)
+	GameState.enter_room("library-seal", prison_start, false, 31)
+	_exploration.debug_suppress_wandering = true
+	_exploration.setup("library-seal", prison_start, "up")
+	await get_tree().process_frame
+	_exploration._try_step("up")
+	var boss_deadline := Time.get_ticks_msec() + 2000
+	while not _boss_emitted and Time.get_ticks_msec() < boss_deadline:
+		await get_tree().process_frame
+	if not _boss_emitted or _exploration.player_tile != Vector2i(6, 26):
+		_fail("Walking onto the source prison hotspot did not emit boss_requested")
 		return
 	GameState.flags["iceApostleDefeated"] = true
 	_exploration.refresh_room()

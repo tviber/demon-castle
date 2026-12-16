@@ -29,6 +29,7 @@ const TRACKS := {
 	"graveyard": {"file": "18-graveyard.ogg", "loop": true},
 	"dracula": {"file": "19-dracula.ogg", "loop": true},
 	"ending": {"file": "20-ending.ogg", "loop": true},
+	"ending-once": {"file": "20-ending.ogg", "loop": false},
 	"intro": {"file": "21-intro.ogg", "loop": true},
 }
 
@@ -255,6 +256,15 @@ func play_theme(theme: String, area_id: String = "", force_restart: bool = false
 		_fade_tween.tween_property(player, "volume_db", target, DEFAULT_CROSSFADE)
 	_fade_tween.finished.connect(_finish_crossfade.bind(new_index))
 	return true
+
+
+func stop_music() -> void:
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	_current_track_id = ""
+	_active_music_index = -1
+	for player in _music_players:
+		player.stop()
 
 
 func play_room(room_data: Dictionary) -> bool:

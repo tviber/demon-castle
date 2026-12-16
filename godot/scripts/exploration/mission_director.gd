@@ -1,5 +1,7 @@
 extends Node
 
+const Portraits = preload("res://scripts/exploration/dialogue_portraits.gd")
+
 const HEROES := {1: "kong", 2: "helen", 3: "william", 4: "simpe", 5: "barbara", 6: "asura"}
 const BATTLE_SOURCES := {
 	"demonCrossDefeated": "4:hotspot:1", "iceDemonsDefeated": "29:hotspot:1",
@@ -14,6 +16,39 @@ func on_enter_room(room_id: String) -> Dictionary:
 	if not scripts.has(str(scene)):
 		return {}
 	return _resolve(scene, "entry", scripts[str(scene)], {})
+
+
+static var _dialogue_hotspots: Dictionary = JSON.parse_string(
+	FileAccess.get_file_as_string("res://data/original_dialogue_hotspots.json"))
+
+
+func original_hotspot_dialogue(scene: int, tile: Vector2i, before_step: bool) -> Array:
+	var script: Dictionary = _dialogue_hotspots.get(str(scene), {})
+	if script.is_empty() or bool(script["blocks_step"]) != before_step:
+		return []
+	if not script["tiles"].any(func(cell): return tile == Vector2i(int(cell[0]), int(cell[1]))):
+		return []
+	# The pure dialogue warnings still yield pages without changing any flags.
+	var result := _resolve(scene, str(script["ref"]), script["commands"], {"inspection": true})
+	return result.get("pages", [])
+
+
+# Passive conversations have no effects, but still honor original branches.
+func passive_dialogue_pages(commands: Array, fallback_speaker: String) -> Array[Dictionary]:
+	var pages: Array[Dictionary] = []
+	for cmd in commands:
+		if not _guards(cmd.get("guards", []), {}):
+			continue
+		var op := str(cmd.get("op", ""))
+		if op == "halt":
+			break
+		var args: Array = cmd.get("args", [])
+		if op != "say" or args.size() < 3 or str(args[2]).is_valid_int():
+			continue
+		var actor := Portraits.original_actor(int(args[1]))
+		var speaker := fallback_speaker if actor.is_empty() else Portraits.original_speaker(actor)
+		pages.append({"speaker": speaker, "portrait": actor, "text": str(args[2]).trim_prefix("(%s：)" % speaker)})
+	return pages
 
 
 func on_interact(room_id: String, interaction: Dictionary) -> Dictionary:
@@ -103,7 +138,7 @@ func resolve_victory(room_id: String, interaction: Dictionary) -> Dictionary:
 	var scripts: Dictionary = DataDB.original_services.get("victory_scripts", {})
 	if not scripts.has(key):
 		return {}
-	var result := _resolve(source_scene, ref, scripts[key], {"result": 1, "victory": true})
+	var result := _resolve(source_scene, ref, scripts[key], {"result": 1, "victory": true, "defer_save": true})
 	if result.get("ok", false):
 		var item_id := "cross" if source_scene == 4 else "candle-flame" if source_scene == 38 else ""
 		if not item_id.is_empty() and not GameState.has_item(item_id):
@@ -218,17 +253,14 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 				if args.size() >= 3 and not str(args[2]).is_valid_int():
 					# The second argument identifies the portrait, even for an
 					# off-screen speaker (-1). Do not use the world sprite id.
-					var actor := str(HEROES.get(int(args[1]), ""))
-					var speaker := str(DataDB.characters.get(actor, {}).get("name", ""))
+					var actor := Portraits.original_actor(int(args[1]))
+					var speaker := Portraits.original_speaker(actor)
 					# The escorted librarian is the only non-hero in room 25's entry script.
 					if actor.is_empty() and scene == 25 and source_ref == "entry" and int(args[0]) == 1:
-						actor = "fairy-red"
 						speaker = "小精灵"
 					elif actor.is_empty() and scene == 29 and source_ref == "hotspot:1":
-						actor = "orig-ice-spirit"
 						speaker = "冰魔"
 					elif actor.is_empty() and scene == 55 and source_ref == "hotspot:1":
-						actor = "boss-bone-sentinel"
 						speaker = "死神"
 					var text := str(args[2]).trim_prefix("(%s：)" % speaker)
 					pages.append({"speaker": speaker, "portrait": actor, "text": text, "focus": focus})

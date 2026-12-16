@@ -8056,9 +8056,7 @@
     "library-void": {
       "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
-      "rooms_without_match": [
-        "library-observatory"
-      ]
+      "rooms_without_match": []
     },
     "library-abyss": {
       "fallback": "scene-local battle map, options.background, room, then area",

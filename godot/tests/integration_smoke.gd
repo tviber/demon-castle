@@ -332,11 +332,6 @@ func _check_original_services() -> void:
 						has_heal_npc = cost > 0
 						_check(option.get("label") == "回复 · %d G" % cost, heal_room_id + " must show the healing price")
 		_check(has_heal_npc, heal_room_id + " is missing paid heal_npc interactable")
-	var has_maze_switch := false
-	for raw_item in DataDB.room("orig-61").get("interactables", []):
-		if raw_item is Dictionary and str(raw_item.get("type", "")) == "maze_switch":
-			has_maze_switch = true
-	_check(has_maze_switch, "orig-61 is missing maze_switch interactable")
 
 	var shop = SHOP_OVERLAY.new()
 	add_child(shop)

@@ -34,5 +34,6 @@ launcher_files = sorted(name for name in names if name.startswith("assets/ui/lau
 assert not launcher_files, f"Native launcher assets duplicated in the game pack: {launcher_files}"
 assert "scenes/main.tscn" in names or "scenes/main.tscn.remap" in names, "Pack is missing the main scene"
 assert "data/rooms_walk.json" in names, "Pack is missing room data"
+assert "data/final_maze_geometry.json" in names, "Pack is missing final maze scene geometry"
 print(f"PLAYTEST_EXPORT_OK preset={sys.argv[2]} files={len(names)}")
 PY

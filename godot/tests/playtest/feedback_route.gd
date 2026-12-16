@@ -35,7 +35,8 @@ func _story(screenshots: String) -> void:
 	if not _expect("legacy interact key is not a world action", not world._overlay_open and not world._hud.is_message_open()):
 		return
 	await _tap(KEY_LEFT)
-	if not _expect("step toward red fairy opens original question", world._overlay_open and _contains(world._active_overlay, "安全送回去")):
+	if not _expect("red fairy asks the original escort question without a portrait", world._overlay_open and
+			_without_portrait(world._active_overlay.dialogue) and _contains(world._active_overlay, "安全送回去")):
 		return
 	await _shot(screenshots, "feedback-escort-question")
 	if not await _choose("否"):
@@ -158,6 +159,8 @@ func _where(room: String, scene: int, x: int, y: int) -> bool:
 	return _location() == [room, scene, x, y]
 
 func _location() -> Array:
+	if not is_instance_valid(world):
+		return []
 	return [world.current_room_id, GameState.current_original_scene, world.player_tile.x, world.player_tile.y]
 
 func _expect(action: String, ok: bool, extra: Dictionary = {}) -> bool:
@@ -399,6 +402,11 @@ func run_magic_door(runner: Node, screenshots: String) -> Dictionary:
 		"fixture_flags": [], "fixture_items": {"magic-key": 1}, "steps": rows, "passed": not failed}
 
 
+func _without_portrait(card: Control) -> bool:
+	return card.portrait.texture == null and not card.portrait.is_visible_in_tree() and \
+			card.partner.texture == null and not card.partner.is_visible_in_tree()
+
+
 func _portrait(actor: String, phrase: String) -> bool:
 	var hud = world._hud
 	var bust := hud.dialogue.portrait as TextureRect
@@ -414,9 +422,9 @@ func _guide_gift(screenshots: String) -> void:
 	var before := GameState.gold
 	var items := GameState.inventory.duplicate()
 	await _tap(KEY_UP)
-	if not _expect("blue guide opens with a portrait, no automatic gift", world._overlay_open and
+	if not _expect("blue guide opens without a portrait or automatic gift", world._overlay_open and
 			not world._can_accept_world_input() and _contains(world._active_overlay, "恶魔城很大") and
-			world._active_overlay.dialogue.portrait.is_visible_in_tree() and
+			_without_portrait(world._active_overlay.dialogue) and
 			GameState.gold == before and GameState.inventory == items):
 		return
 	await _shot(screenshots, "blue-guide")
@@ -599,11 +607,33 @@ func run_scenery_portraits(runner: Node, screenshots: String) -> Dictionary:
 func run_indigo_actions(runner: Node, screenshots: String) -> Dictionary:
 	host = runner
 	GameState.new_game()
+	GameState.gold = 1256
+	GameState.party["helen"]["equipment"] = {"weapon": "weapon-helen-star", "armor": "armor-barbara-vestment"}
+	GameState.equipment_bag["armor-kong-coat"] = 1
 	GameState.flags["sigilDawn"] = true
 	GameState.chapter = GameState.room_chapter("orig-50")
 	GameState.visited["orig-50"] = true
 	GameState.enter_room("orig-39", Vector2i(8, 8), false, 39)
-	await _boot()
+	var legacy_slot := (GameState.current_slot + 1) % GameState.SLOT_COUNT
+	_expect("fixture writes active and legacy journeys", GameState.save_game() and GameState.save_slot(legacy_slot))
+	var active_before := FileAccess.get_file_as_string(GameState.slot_path(GameState.current_slot))
+	var legacy_before := FileAccess.get_file_as_string(GameState.slot_path(legacy_slot))
+	main = MAIN.instantiate()
+	host.add_child(main)
+	await host.get_tree().process_frame
+	_expect("title does not offer slot switching", _find_button(main.active_overlay, "换档") == null)
+	await _click(_find_button(main.active_overlay, "开始游戏"))
+	if _expect("new game asks before overwriting the active journey", main._modal_kind == "confirm"):
+		await _click(_find_button(main._modal_overlay, "取消"))
+	_expect("cancel preserves active journey", FileAccess.get_file_as_string(GameState.slot_path(GameState.current_slot)) == active_before)
+	GameState.gold = 0
+	await _click(_find_button(main.active_overlay, "继续游戏"))
+	world = main.world
+	if not _expect("Continue restores the active journey", is_instance_valid(world) and GameState.gold == 1256):
+		main.queue_free()
+		return {"id": "indigo-actions", "group": "feedback", "steps": rows, "passed": false}
+	world.debug_suppress_wandering = true
+	world._spawn_roam_monsters()
 	if _expect("oracle fixture accepts input", await _ready()):
 		await _tap(KEY_M)
 		var menu = world._active_overlay
@@ -611,20 +641,33 @@ func run_indigo_actions(runner: Node, screenshots: String) -> Dictionary:
 			var items: Button = menu._nav_buttons["items"]
 			_expect("party command rail is right of workspace", items.get_global_rect().position.x > menu._content_box.get_global_rect().position.x)
 			await _shot(screenshots, "indigo-menu")
+			await _click(menu._nav_buttons["equipment"])
+			if _expect("click opens equipment", menu._layer == menu.LAYER_EQUIPMENT):
+				await _click(_find_button(menu._content_box, "海伦"))
+				_expect("equipment shows Helen's current gear and stat changes", menu._selected_id == "helen" and
+					_contains(menu._content_box, "玫瑰铠甲") and _contains(menu._content_box, "防御 -3") and
+					_contains(menu._content_box, "魔防 -5"))
+				await _shot(screenshots, "indigo-equipment")
+				await _click(_find_button(menu._content_box, "装备"))
+				_expect("equipment action swaps gear and returns old piece", GameState.party["helen"]["equipment"]["armor"] == "armor-kong-coat" and
+					int(GameState.equipment_bag.get("armor-barbara-vestment", 0)) == 1 and
+					_contains(menu._content_box, "防御 +3") and _contains(menu._content_box, "魔防 +5"))
+				await _tap(KEY_ESCAPE)
+				_expect("Escape returns from equipment", menu._layer == menu.LAYER_MAIN)
 			await _click(items)
 			_expect("click opens inventory", menu._layer == menu.LAYER_ITEMS)
 			await _tap(KEY_ESCAPE)
 			if _expect("Escape returns from inventory", is_instance_valid(menu) and menu._layer == menu.LAYER_MAIN):
-				await _click(_find_button(menu, "换档"))
-			if _expect("slot action opens save screen", main.overlay_kind == "save_slots"):
+				_expect("party menu does not offer slot switching", _find_button(menu, "换档") == null)
+				await _click(_find_button(menu, "快速保存"))
+				_expect("quick save writes the active journey and shows feedback",
+					GameState.slot_summary(GameState.current_slot).get("gold") == 1256 and
+					_contains(menu, "游戏进度已保存。"))
+				_expect("quick save preserves inactive legacy journey",
+					FileAccess.get_file_as_string(GameState.slot_path(legacy_slot)) == legacy_before)
 				await _shot(screenshots, "indigo-save")
-				var second_row: Node = main._slots_ui._rows.get_child(1)
-				await _click(_find_button(second_row, "保存到此槽"))
-				if main._slots_ui._confirm_box.visible:
-					await _click(_find_button(main._slots_ui, "覆盖"))
-				_expect("save action writes a different slot without switching", bool(GameState.slot_summary(1).get("exists", false)) and GameState.current_slot == 0)
-				await _click(_find_button(main._slots_ui, "返回"))
-		if _expect("slot screen returns to exploration", await _ready()):
+				await _tap(KEY_ESCAPE)
+		if _expect("party menu returns to exploration", await _ready()):
 			await _tap(KEY_UP)
 			var prayer = world._active_overlay
 			if _expect("direction opens the original stone oracle", is_instance_valid(prayer) and prayer._prayer_refs == ["scene-39-stone-oracle"]):

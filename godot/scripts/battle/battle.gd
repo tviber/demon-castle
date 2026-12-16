@@ -11,7 +11,6 @@ const BattleRules := preload("res://scripts/battle/battle_rules.gd")
 const BattleFxScript := preload("res://scripts/battle/battle_fx.gd")
 const BattleUIScript := preload("res://scripts/battle/battle_ui.gd")
 
-const PANEL_FILL := UIStyle.GLASS_ELEVATED
 const HONEY := UIStyle.GOLD
 const SKY := UIStyle.STEEL
 const ROSE := UIStyle.BLOOD
@@ -633,6 +632,11 @@ func _choose_skill(skill_id: String) -> void:
 	_begin_target_mode({"type": "skill", "skill_id": skill_id}, target_type)
 
 
+func _battle_item_allowed(item: Dictionary) -> bool:
+	# Borrowed story parties do not write character stats back to the save.
+	return not is_scripted_battle or item.get("use", {}).get("kind") != "fruit"
+
+
 func _choose_item(item_id: String) -> void:
 	if not _command_allowed():
 		return
@@ -641,7 +645,7 @@ func _choose_item(item_id: String) -> void:
 		_set_notice("道具数量不足。")
 		return
 	var use: Dictionary = item.get("use", {})
-	if use.is_empty():
+	if use.is_empty() or not _battle_item_allowed(item):
 		return
 	var target_type := str(use.get("target", "ally"))
 	if target_type == "all-allies":
@@ -1147,7 +1151,7 @@ func _perform_item(actor: Dictionary, item_id: String, target_uid: String) -> vo
 		_log("道具数量不足。", "bad")
 		return
 	var use: Dictionary = item.get("use", {})
-	if use.is_empty():
+	if use.is_empty() or not _battle_item_allowed(item):
 		return
 	if str(use.get("target", "")) == "all-allies":
 		await _perform_party_item(actor, item_id, item, use)
@@ -1173,6 +1177,9 @@ func _perform_item(actor: Dictionary, item_id: String, target_uid: String) -> vo
 		return
 	if use_kind == "restore" and int(target.get("hp", 0)) >= int(target.get("max_hp", 0)) and int(target.get("mp", 0)) >= int(target.get("max_mp", 0)):
 		_log("生命和魔力已经全满。", "bad")
+		return
+	if use_kind == "fruit":
+		await _perform_fruit(item_id, target)
 		return
 	GameState.spend_item(item_id)
 	_log("%s 对 %s 使用了「%s」。" % [
@@ -1219,6 +1226,26 @@ func _perform_item(actor: Dictionary, item_id: String, target_uid: String) -> vo
 			else:
 				_log("%s 的异常状态被解除。" % str(target.get("name", "同伴")), "good")
 	_sync_unit_to_state(target)
+	_refresh_ui()
+	await _delay(0.48)
+
+
+func _perform_fruit(item_id: String, target: Dictionary) -> void:
+	if target.get("kind") != "ally":
+		return
+	_sync_unit_to_state(target)
+	var hero_id := str(target.get("id", ""))
+	var result := GameState.use_item_on_hero(item_id, hero_id)
+	if not result.get("ok", false):
+		_log(str(result["message"]), "bad")
+		return
+	var stats := GameState.effective_hero_stats(hero_id)
+	target["max_hp"] = stats["hp"]
+	target["max_mp"] = stats["mp"]
+	for stat in ["atk", "mag", "spd"]:
+		target[stat] = stats[stat]
+	_log(str(result["message"]), "good")
+	_spawn_cast_aura(target.get("view"), Color("#f5d76c"))
 	_refresh_ui()
 	await _delay(0.48)
 
@@ -1677,8 +1704,7 @@ func _party_snapshot() -> Dictionary:
 
 func _present_result(kind: String) -> void:
 	var rewards: Dictionary = result_data.get("rewards", BattleRules.empty_rewards())
-	var fill := PANEL_FILL
-	var border := HONEY
+	var tone := HONEY
 	var kicker := ""
 	var title := ""
 	var subtitle := str(encounter.get("name", encounter_id))
@@ -1687,8 +1713,6 @@ func _present_result(kind: String) -> void:
 		"victory":
 			kicker = "胜利"
 			title = "战斗胜利"
-			fill = Color(UIStyle.BG, 0.92)
-			border = HONEY
 			body += "[center][b]经验 +%d   金币 +%d[/b][/center]\n" % [int(rewards.get("xp", 0)), int(rewards.get("gold", 0))]
 			var levels: Array = rewards.get("levels", [])
 			for raw_level in levels:
@@ -1715,23 +1739,20 @@ func _present_result(kind: String) -> void:
 		"scripted_defeat":
 			kicker = "序章"
 			title = "黑夜吞噬"
-			fill = Color(0.20, 0.06, 0.11, 0.92)
-			border = ROSE
+			tone = UIStyle.BLOOD_SOFT
 			body += "[center][color=#d18391]双生魔王德古拉的黑暗魔力压倒了三名圣血源战士。[/color][/center]\n"
 			body += "[center]威廉、辛普与芭芭拉的气息渐渐沉入恶魔城深处……[/center]"
 		"defeat":
 			kicker = "败北"
 			title = "战斗败北"
-			fill = Color(0.27, 0.07, 0.11, 0.92)
-			border = ROSE
+			tone = UIStyle.BLOOD_SOFT
 			body += "[center][color=#d18391]队伍已经无法继续战斗。[/color][/center]\n"
 			body += "[center]圣血源尚未熄灭，回到安全之地整备后再来吧。[/center]\n"
 			body += "[center][color=#b9a68c]本轮奖励：无[/color][/center]"
 		"fled":
 			kicker = "撤退"
 			title = "撤退成功"
-			fill = Color(0.08, 0.13, 0.18, 0.92)
-			border = SKY
+			tone = SKY
 			body += "[center][color=#9fb8c8]队伍安全离开了战场。[/color][/center]\n"
 			body += "[center]没有获得经验与金币。[/center]\n"
 			body += "[center][color=#b9a68c]死亡或倒下的同伴需要用道具或祈祷恢复。[/color][/center]"
@@ -1739,14 +1760,13 @@ func _present_result(kind: String) -> void:
 			kicker = "战斗"
 			title = "战斗结束"
 			body = "[center]战斗结束。[/center]"
-	_result_panel.configure(fill, roundi(_ui.px(18.0, 18.0)), _ui.px(16.0, 22.0), true)
 	_result_kicker.text = kicker
-	_result_kicker.add_theme_color_override("font_color", border)
+	_result_kicker.add_theme_color_override("font_color", tone)
 	_result_title.text = title
 	_result_subtitle.text = subtitle
 	_result_body.clear()
 	_result_body.append_text(body)
-	_result_continue.text = "继续"
+	_command_panel.hide()
 	_result_overlay.visible = true
 	_result_overlay.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	var fade: Tween = create_tween()

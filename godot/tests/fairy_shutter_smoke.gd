@@ -1,6 +1,7 @@
 extends Node2D
 
 const RENDERER := preload("res://scripts/exploration/room_renderer.gd")
+const PORTRAITS := preload("res://scripts/exploration/dialogue_portraits.gd")
 const SHUTTER := preload("res://scripts/exploration/door_shutter.gd")
 
 var _animated_props: Array[Dictionary] = []
@@ -8,6 +9,9 @@ var _failed := false
 
 
 func _ready() -> void:
+	for id in ["fairy-blue", "fairy-green", "fairy-orange", "fairy-red", "fairy-violet"]:
+		_check(PORTRAITS.load_portrait(id) == null, "dialogue should have no portrait: " + id)
+	_check(PORTRAITS.load_portrait("kong") != null, "hero dialogue portrait should remain")
 	var renderer := RENDERER.new(self)
 	for art in [17, 18, 19, 20, RENDERER.MAGIC_FAIRY]:
 		var anchor := Node2D.new()

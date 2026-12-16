@@ -30,6 +30,7 @@ const MAX_LEVEL := 25
 # l.java adds the whole party to a fight, so six is the roster ceiling.
 const MAX_PARTY_MEMBERS := 6
 const STAT_KEYS := ["hp", "mp", "atk", "def", "mag", "mdef", "spd", "luck"]
+const FRUIT_STATS := {"hp": "生命上限", "mp": "魔力上限", "atk": "物攻", "mag": "魔攻", "spd": "速度"}
 
 var current_room := "gate-approach"
 var current_original_scene := -1
@@ -43,6 +44,7 @@ var active_party: Array = []
 var inventory: Dictionary = {}
 var equipment_bag: Dictionary = {}
 var flags: Dictionary = {}
+var visit_flags: Dictionary = {}
 var visited: Dictionary = {}
 var event_seen: Dictionary = {}
 var missions: Dictionary = {}
@@ -73,6 +75,7 @@ func _process(delta: float) -> void:
 
 
 func new_game() -> void:
+	visit_flags.clear()
 	current_room = "gate-approach"
 	current_original_scene = -1
 	player_tile = Vector2i(-1, -1)
@@ -157,6 +160,10 @@ func effective_hero_stats_for(character_id: String, hero: Dictionary) -> Diction
 		var offset: int = maxi(0, level - start_level)
 		for stat in STAT_KEYS:
 			stats[stat] = roundi(float(base.get(stat, 0)) + float(growth.get(stat, 0)) * offset)
+	# Original fruits raise the base stat before equipment bonuses are applied.
+	var fruit_bonus: Dictionary = hero.get("fruit_bonus", {})
+	for stat in FRUIT_STATS:
+		stats[stat] = int(stats[stat]) + int(fruit_bonus.get(stat, 0))
 	var equipped: Dictionary = hero.get("equipment", {})
 	for slot in ["weapon", "armor", "relic"]:
 		var equipment_id: String = str(equipped.get(slot, ""))
@@ -378,6 +385,8 @@ func enter_room(
 	room_id: String, tile: Vector2i = Vector2i(-1, -1),
 	allow_chapter_advance: bool = true, original_scene: int = -1
 ) -> void:
+	if room_id != current_room or (original_scene >= 0 and original_scene != current_original_scene):
+		visit_flags.clear()
 	if room_id != current_room or original_scene >= 0:
 		current_original_scene = original_scene
 	current_room = room_id
@@ -406,10 +415,9 @@ func chapter_unlocked_for(room_id: String) -> bool:
 func story_chapter_ceiling() -> int:
 	if bool(flags.get("draculaDefeated", false)):
 		return 9
-	if bool(flags.get("asuraJoined", false)):
+	# The final maze is reached before Asura joins at Dracula's hall.
+	if bool(flags.get("asuraJoined", false)) or bool(flags.get("sigilDawn", false)):
 		return 7
-	if bool(flags.get("sigilDawn", false)):
-		return 5
 	if bool(flags.get("sigilFire", false)):
 		return 4
 	if bool(flags.get("sigilIce", false)):
@@ -507,6 +515,23 @@ func _use_party_item(item_id: String, item: Dictionary, use: Dictionary) -> Dict
 	return {"ok": true, "message": "全体同伴恢复了生命与魔力。"}
 
 
+func _use_fruit(item_id: String, hero: Dictionary, hero_name: String, bonus: Dictionary) -> Dictionary:
+	if int(hero.get("hp", 0)) <= 0:
+		return {"ok": false, "message": "%s 已倒下，请先使用复活道具。" % hero_name}
+	var permanent: Dictionary = hero.get("fruit_bonus", {}).duplicate()
+	var changes: Array[String] = []
+	for stat in FRUIT_STATS:
+		var amount := int(bonus.get(stat, 0))
+		if amount > 0:
+			permanent[stat] = int(permanent.get(stat, 0)) + amount
+			changes.append("%s +%d" % [FRUIT_STATS[stat], amount])
+	if changes.is_empty():
+		return {"ok": false, "message": "该道具无法在这里直接使用。"}
+	hero["fruit_bonus"] = permanent
+	spend_item(item_id)
+	return {"ok": true, "message": "%s 的%s（永久）。" % [hero_name, "、".join(changes)]}
+
+
 func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 	item_id = DataDB.canonical_item_id(item_id)
 	if item_count(item_id) < 1:
@@ -521,6 +546,8 @@ func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 		return _use_party_item(item_id, item, use)
 	var hero: Dictionary = party[character_id]
 	var hero_name := str(DataDB.characters.get(character_id, {}).get("name", character_id))
+	if use.get("kind") == "fruit":
+		return _use_fruit(item_id, hero, hero_name, use.get("bonus", {}))
 	var stats := effective_hero_stats_for(character_id, hero)
 	var max_hp := maxi(1, int(stats.get("hp", 1)))
 	var max_mp := maxi(0, int(stats.get("mp", 0)))
@@ -747,6 +774,7 @@ func _apply_save_payload(parsed: Dictionary) -> bool:
 		return false
 	if not _valid_save_data(migrated):
 		return false
+	visit_flags.clear()
 	var old_room := str(migrated.get("current_room", "gate-approach"))
 	current_room = _migrated_room(old_room)
 	var scene_value: Variant = migrated.get("current_original_scene", -1)
@@ -859,6 +887,13 @@ func _valid_save_data(value: Dictionary) -> bool:
 	for hero in heroes.values():
 		if not hero is Dictionary or not hero.get("equipment") is Dictionary:
 			return false
+		if hero.has("fruit_bonus"):
+			if not hero["fruit_bonus"] is Dictionary:
+				return false
+			for stat in hero["fruit_bonus"]:
+				var amount: Variant = hero["fruit_bonus"][stat]
+				if not FRUIT_STATS.has(stat) or not (amount is int or amount is float) or amount < 0 or amount != int(amount):
+					return false
 		for key in ["level", "hp", "mp", "xp"]:
 			var field: Variant = hero.get(key)
 			if not (field is int or field is float):
@@ -908,15 +943,6 @@ func _slot_tmp_path(slot: int) -> String:
 
 func _has_slot_files(slot: int) -> bool:
 	return _valid_slot(slot) and (FileAccess.file_exists(slot_path(slot)) or FileAccess.file_exists(_slot_bak_path(slot)))
-
-
-func select_new_game_slot(slot: int) -> bool:
-	if not _valid_slot(slot):
-		return false
-	current_slot = slot
-	save_exists = _has_slot_files(slot)
-	_remember_slot()
-	return true
 
 
 func _remember_slot() -> void:
@@ -970,7 +996,21 @@ func save_slot(slot: int) -> bool:
 
 
 func load_game() -> bool:
-	return load_slot(current_slot)
+	if load_slot(current_slot):
+		return true
+	# Older versions let players select a slot. Recover the newest readable
+	# legacy save if that selection is missing or damaged.
+	var recovered_slot := -1
+	var newest_time := -1
+	for slot in SLOT_COUNT:
+		if slot == current_slot:
+			continue
+		var summary := slot_summary(slot)
+		var updated_at := int(summary.get("updated_at", 0))
+		if summary.get("exists", false) and (recovered_slot < 0 or updated_at > newest_time):
+			recovered_slot = slot
+			newest_time = updated_at
+	return recovered_slot >= 0 and load_slot(recovered_slot)
 
 
 func load_slot(slot: int) -> bool:

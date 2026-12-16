@@ -176,6 +176,8 @@ def compile_services(source, service_data):
             if not raw:
                 continue
             pair = (scene, p["index"])
+            if pair == (16, 0):  # Alice is the only sprite-triggered victory script.
+                victories[f"{scene}:{p['source_ref']}"] = commands(raw)
             shop_ref = shops_by.get((scene, p["source_ref"]))
             if shop_ref:
                 svc = "shop"

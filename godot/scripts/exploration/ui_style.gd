@@ -4,7 +4,9 @@ const UILayout = preload("res://scripts/core/ui_layout.gd")
 
 const UI_FONT := preload("res://assets/ui/fonts/NotoSansSC-Game.otf")
 const ICON_DIR := "res://assets/ui/icons"
-const ITEM_ICON_DIR := "res://assets/ui/items"
+const ITEM_ICON_ATLAS := preload("res://assets/ui/items/original.png")
+const ITEM_ICON_CELL := 16
+const ITEM_ICON_COLUMNS := 10
 const ITEM_MANIFEST_PATH := "res://assets/ui/items/manifest.json"
 
 const INDIGO_FRAME := preload("res://assets/ui/frames/indigo-copper.svg")
@@ -93,16 +95,17 @@ static func item_icon_texture(item_id: String) -> Texture2D:
 			var parsed: Variant = JSON.parse_string(manifest_text)
 			if parsed is Dictionary:
 				_item_manifest = parsed
-	var path := str(_item_manifest.get(item_id, ITEM_ICON_DIR.path_join("default.svg")))
-	if not ResourceLoader.exists(path):
-		path = ITEM_ICON_DIR.path_join("default.svg")
-	if not ResourceLoader.exists(path):
+	# Index 0 is real artwork; -1 denotes an item without a source record.
+	var cell := int(_item_manifest.get(item_id, -1))
+	if cell < 0:
 		return null
-	var loaded: Resource = load(path)
-	if loaded is Texture2D:
-		_item_icon_cache[item_id] = loaded
-		return loaded as Texture2D
-	return null
+	var texture := AtlasTexture.new()
+	texture.atlas = ITEM_ICON_ATLAS
+	texture.filter_clip = true
+	texture.region = Rect2((cell % ITEM_ICON_COLUMNS) * ITEM_ICON_CELL,
+		floori(float(cell) / ITEM_ICON_COLUMNS) * ITEM_ICON_CELL, ITEM_ICON_CELL, ITEM_ICON_CELL)
+	_item_icon_cache[item_id] = texture
+	return texture
 
 
 static func make_icon(icon_name: String, icon_size: float = 22.0, tint: Color = TEXT) -> TextureRect:
@@ -116,13 +119,13 @@ static func make_icon(icon_name: String, icon_size: float = 22.0, tint: Color = 
 	return rect
 
 
-static func make_item_icon(item_id: String, icon_size: float = 24.0, tint: Color = TEXT) -> TextureRect:
+static func make_item_icon(item_id: String, icon_size: float = 24.0) -> TextureRect:
 	var rect := TextureRect.new()
 	rect.texture = item_icon_texture(item_id)
 	rect.custom_minimum_size = Vector2(icon_size, icon_size)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.modulate = tint
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return rect
 

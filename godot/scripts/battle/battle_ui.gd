@@ -50,6 +50,14 @@ func _make_panel(panel_name: String, fill: Color, radius: int, padding: float, s
 	return panel
 
 
+func _make_indigo_panel(panel_name: String, horizontal: float, vertical: float) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = panel_name
+	panel.clip_contents = true
+	panel.add_theme_stylebox_override("panel", UIStyle.indigo_frame(horizontal, vertical))
+	return panel
+
+
 func _make_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -72,11 +80,7 @@ func _make_button(text: String) -> Button:
 	button.add_theme_color_override("font_pressed_color", UIStyle.GOLD)
 	button.add_theme_color_override("font_disabled_color", UIStyle.TEXT_DIM)
 	button.add_theme_font_override("font", UIStyle.get_heading_font())
-	button.add_theme_stylebox_override("normal", UIStyle.button_style(UIStyle.ROW_PRIMARY, Color.TRANSPARENT, 14))
-	button.add_theme_stylebox_override("hover", UIStyle.button_style(Color(1, 1, 1, 0.09), Color.TRANSPARENT, 14))
-	button.add_theme_stylebox_override("pressed", UIStyle.button_style(Color(0.874, 0.741, 0.510, 0.18), Color.TRANSPARENT, 14))
-	button.add_theme_stylebox_override("focus", UIStyle.focus_style())
-	button.add_theme_stylebox_override("disabled", UIStyle.button_style(Color(1, 1, 1, 0.025), Color.TRANSPARENT, 14))
+	UIStyle.indigo_action(button)
 	return button
 
 
@@ -224,16 +228,13 @@ func build_log_panel() -> void:
 
 func build_command_panel() -> void:
 	var b = battle
-	b._command_panel = _make_panel("CommandPanel", Color(UIStyle.BG, 0.80), 16, 8.0, true)
+	b._command_panel = _make_indigo_panel("CommandPanel", 12.0, 9.0)
 	b._ui_layer.add_child(b._command_panel)
 	var command_root := VBoxContainer.new()
 	command_root.add_theme_constant_override("separation", 4)
 	b._command_panel.add_child(command_root)
-	var command_header := HBoxContainer.new()
-	command_header.add_theme_constant_override("separation", 8)
-	command_root.add_child(command_header)
-	b._command_title = _make_label("行动", 16, UIStyle.GOLD)
-	command_header.add_child(b._command_title)
+	b._command_title = _make_label("行动", 17, UIStyle.GOLD_BRIGHT)
+	command_root.add_child(b._command_title)
 	b._command_box = VBoxContainer.new()
 	b._command_box.add_theme_constant_override("separation", 3)
 	b._command_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -253,22 +254,18 @@ func build_result_overlay() -> void:
 	b._result_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b._result_overlay.visible = false
 	b._ui_layer.add_child(b._result_overlay)
-	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.012, 0.03, 0.58)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	b._result_overlay.add_child(dim)
+	b._result_overlay.add_child(UIStyle.make_scrim(0.53))
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b._result_overlay.add_child(center)
-	b._result_panel = _make_panel("ResultPanel", UIStyle.GLASS_ELEVATED, 18, 16.0, true)
-	b._result_panel.custom_minimum_size = Vector2(680.0, 430.0)
+	b._result_panel = _make_indigo_panel("ResultPanel", 24.0, 17.0)
+	b._result_panel.custom_minimum_size = Vector2(640.0, 296.0)
 	center.add_child(b._result_panel)
 	var result_box := VBoxContainer.new()
-	result_box.add_theme_constant_override("separation", 6)
+	result_box.add_theme_constant_override("separation", 8)
 	b._result_panel.add_child(result_box)
-	b._result_kicker = _make_label("", 16, SKY.darkened(0.3))
+	b._result_kicker = _make_label("", 16, HONEY)
 	b._result_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_box.add_child(b._result_kicker)
 	b._result_title = _make_label("", 34, INK)
@@ -277,9 +274,7 @@ func build_result_overlay() -> void:
 	b._result_subtitle = _make_label("", 17, MUTED)
 	b._result_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_box.add_child(b._result_subtitle)
-	var divider := HSeparator.new()
-	divider.add_theme_color_override("separator", Color(1, 1, 1, 0.08))
-	result_box.add_child(divider)
+	result_box.add_child(UIStyle.indigo_rule())
 	b._result_body = RichTextLabel.new()
 	b._result_body.bbcode_enabled = true
 	b._result_body.scroll_active = true
@@ -287,9 +282,13 @@ func build_result_overlay() -> void:
 	b._result_body.add_theme_color_override("default_color", INK)
 	b._result_body.add_theme_font_size_override("normal_font_size", 19)
 	b._result_body.add_theme_font_size_override("bold_font_size", 19)
+	b._result_body.add_theme_constant_override("line_separation", 6)
 	result_box.add_child(b._result_body)
+	result_box.add_child(UIStyle.indigo_rule())
 	b._result_continue = _make_button("继续")
-	b._result_continue.custom_minimum_size = Vector2(0.0, px(48.0, 48.0))
+	b._result_continue.custom_minimum_size = Vector2(136.0, 48.0)
+	b._result_continue.size_flags_horizontal = Control.SIZE_SHRINK_END
+	UIStyle.apply_button_icon(b._result_continue, "arrow", 18)
 	b._result_continue.pressed.connect(b._dismiss_result)
 	result_box.add_child(b._result_continue)
 
@@ -313,12 +312,10 @@ func layout_ui() -> void:
 		b._encounter_panel.configure(Color(UIStyle.BG, 0.78), roundi(14.0 * scale), 5.0 * scale, true)
 		b._turn_panel.configure(Color.TRANSPARENT, roundi(14.0 * scale), 1.0 * scale, false)
 		b._log_panel.configure(Color(UIStyle.BG, 0.36), roundi(16.0 * scale), 6.0 * scale, false)
-		b._command_panel.configure(Color(UIStyle.BG, 0.78), roundi(16.0 * scale), 5.0 * scale, true)
 	else:
 		b._encounter_panel.configure(Color(UIStyle.BG, 0.78), 14, 7.0, true)
 		b._turn_panel.configure(Color.TRANSPARENT, 14, 1.0, false)
 		b._log_panel.configure(Color(UIStyle.BG, 0.36), 16, 6.0, false)
-		b._command_panel.configure(Color(UIStyle.BG, 0.82), 16, 8.0, true)
 
 	if b._compact:
 		b._encounter_panel.position = Vector2(margin, 6.0) * scale
@@ -347,7 +344,7 @@ func layout_ui() -> void:
 		b._log_panel.size = Vector2(300.0, 92.0)
 		layout_command_panel()
 
-	b._result_panel.custom_minimum_size = Vector2(minf(792.0, design_size.x - 24.0) * scale, minf(352.0, design_size.y - 24.0) * scale) if b._compact else Vector2(760.0, 470.0)
+	b._result_panel.custom_minimum_size = Vector2(minf(680.0, design_size.x - 24.0) * scale, minf(290.0, design_size.y - 24.0) * scale) if b._compact else Vector2(680.0, 310.0)
 
 	apply_responsive_fonts()
 	layout_fighters(view_size)
@@ -379,7 +376,8 @@ func apply_responsive_fonts() -> void:
 	b._result_subtitle.add_theme_font_size_override("font_size", font_size(17, 18))
 	b._result_body.add_theme_font_size_override("normal_font_size", font_size(18, 19))
 	b._result_body.add_theme_font_size_override("bold_font_size", font_size(18, 19))
-	b._result_continue.add_theme_font_size_override("font_size", font_size(20, 20))
+	b._result_continue.add_theme_font_size_override("font_size", font_size(20, 19))
+	b._result_continue.custom_minimum_size = Vector2(px(112.0, 136.0), px(40.0, 48.0))
 	b._update_auto_button()
 
 
@@ -525,16 +523,16 @@ func layout_command_panel() -> void:
 		var py_pos: float = ((design_size.y - panel_h) * 0.54) * scale if b._compact else (view_size.y - panel_h) * 0.56
 		b._command_panel.position = Vector2(px_pos, py_pos)
 		b._command_panel.size = Vector2(panel_w, panel_h) * (scale if b._compact else 1.0)
-		b._command_panel.configure(Color(0.06, 0.05, 0.09, 0.94), roundi(px(16.0, 18.0)), px(12.0, 16.0), true)
 	else:
 		var bar_w := minf(640.0, design_size.x - 24.0) if b._compact else minf(680.0, view_size.x - 40.0)
 		var bar_h := 92.0 if b._compact else 102.0
+		if b._command_mode == "target":
+			bar_h += 27.0
 		var margin_b := 10.0 if b._compact else 16.0
 		var px_pos: float = ((design_size.x - bar_w) * 0.5) * scale if b._compact else (view_size.x - bar_w) * 0.5
 		var py_pos: float = (design_size.y - margin_b - bar_h) * scale if b._compact else (view_size.y - margin_b - bar_h)
 		b._command_panel.position = Vector2(px_pos, py_pos)
 		b._command_panel.size = Vector2(bar_w, bar_h) * (scale if b._compact else 1.0)
-		b._command_panel.configure(Color(0.06, 0.05, 0.09, 0.86), roundi(px(14.0, 16.0)), px(8.0, 10.0), true)
 
 
 func refresh_command_menu() -> void:
@@ -588,31 +586,18 @@ func make_command_button(text: String, icon_name: String, disabled: bool) -> But
 	button.add_theme_font_size_override("font_size", font_size(19, 17))
 	button.add_theme_constant_override("h_separation", 5 if b._compact else 7)
 	UIStyle.apply_button_icon(button, icon_name, 16 if b._compact else 18)
-	if b._compact:
-		button.add_theme_stylebox_override("normal", _command_button_style(UIStyle.ROW_PRIMARY))
-		button.add_theme_stylebox_override("hover", _command_button_style(Color(1, 1, 1, 0.09)))
-		button.add_theme_stylebox_override("pressed", _command_button_style(Color(0.874, 0.741, 0.510, 0.18)))
-		button.add_theme_stylebox_override("disabled", _command_button_style(Color(1, 1, 1, 0.025)))
 	button.pressed.connect(UIStyle.haptic_tap)
 	return button
 
 
-func _command_button_style(fill: Color) -> StyleBoxFlat:
-	var style := UIStyle.button_style(fill, Color.TRANSPARENT, 12)
-	style.content_margin_left = 8.0
-	style.content_margin_top = 5.0
-	style.content_margin_right = 8.0
-	style.content_margin_bottom = 5.0
-	return style
-
-
-func _menu_scroll(summary: Label, on_back: Callable) -> ScrollContainer:
+func _menu_scroll(summary: Control, on_back: Callable) -> ScrollContainer:
 	var box: VBoxContainer = battle._command_box
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	box.add_child(header)
 	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if summary is Label:
+		summary.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(summary)
 	var back := _make_button("返回")
 	back.custom_minimum_size = Vector2(px(96.0, 108.0), px(38.0, 40.0))
@@ -620,7 +605,7 @@ func _menu_scroll(summary: Label, on_back: Callable) -> ScrollContainer:
 	UIStyle.apply_button_icon(back, "back", 16)
 	back.pressed.connect(on_back)
 	header.add_child(back)
-	box.add_child(HSeparator.new())
+	box.add_child(UIStyle.indigo_rule())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -629,7 +614,7 @@ func _menu_scroll(summary: Label, on_back: Callable) -> ScrollContainer:
 	return scroll
 
 
-func _item_list(summary: Label, on_back: Callable) -> VBoxContainer:
+func _item_list(summary: Control, on_back: Callable) -> VBoxContainer:
 	var scroll := _menu_scroll(summary, on_back)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -700,7 +685,8 @@ func build_item_menu() -> void:
 		if count <= 0:
 			continue
 		var item: Dictionary = DataDB.items.get(item_id, {})
-		if item.is_empty() or not item.has("use") or str(item.get("category", "")) != "consumable":
+		if (item.is_empty() or not item.has("use") or str(item.get("category", "")) != "consumable"
+				or not b._battle_item_allowed(item)):
 			continue
 		any = true
 		var row_panel := PanelContainer.new()
@@ -709,7 +695,7 @@ func build_item_menu() -> void:
 		var item_row := HBoxContainer.new()
 		item_row.add_theme_constant_override("separation", 10)
 		row_panel.add_child(item_row)
-		var item_icon := UIStyle.make_item_icon(item_id, 28, LEAF_LIGHT)
+		var item_icon := UIStyle.make_item_icon(item_id, 28)
 		item_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		item_row.add_child(item_icon)
 		var info := VBoxContainer.new()
@@ -736,7 +722,11 @@ func build_item_target_menu() -> void:
 	var item: Dictionary = DataDB.items.get(item_id, {})
 	b._command_title.text = "道具  ›  使用 %s" % str(item.get("name", item_id))
 	var desc_lbl := _make_label(str(item.get("description", "")), font_size(15, 14), MUTED)
-	var list := _item_list(desc_lbl, func() -> void:
+	var summary := HBoxContainer.new()
+	summary.add_child(UIStyle.make_item_icon(item_id, 28))
+	desc_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	summary.add_child(desc_lbl)
+	var list := _item_list(summary, func() -> void:
 		b._pending_action.clear()
 		b._command_mode = "items"
 		refresh_command_menu()

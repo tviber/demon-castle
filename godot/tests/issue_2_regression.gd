@@ -75,7 +75,8 @@ func _slot_isolation() -> void:
 	if corrupt != null:
 		corrupt.store_string("{corrupt}")
 		corrupt.close()
-		_check(GameState.load_slot(1) and GameState.gold == 102, "corrupt slot did not recover its own backup")
+		_check(GameState.load_game() and GameState.current_slot == 1 and GameState.gold == 102,
+			"Continue did not prefer the selected slot backup")
 	else:
 		_check(false, "couldn't simulate corruption")
 	var truncated := FileAccess.open(GameState.slot_path(1), FileAccess.WRITE)
@@ -91,6 +92,26 @@ func _slot_isolation() -> void:
 
 	GameState.delete_slot(1)
 	_check(not GameState.load_slot(1) and not bool(GameState.slot_summary(1).get("exists")), "deleted slot still loads")
+
+	# Give the two recoverable legacy slots distinct timestamps; their initial
+	# writes can land in the same second.
+	for slot in [0, 2]:
+		var path := GameState.slot_path(slot)
+		var payload: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		payload["updated_at"] = 100 + slot
+		var fixture := FileAccess.open(path, FileAccess.WRITE)
+		fixture.store_string(JSON.stringify(payload))
+		fixture.close()
+	var original_save := FileAccess.get_file_as_string(old_path)
+	_check(GameState.load_game() and GameState.current_slot == 2 and GameState.gold == 103,
+		"Continue did not recover the newest readable legacy save")
+	_check(FileAccess.get_file_as_string(GameState.SLOT_SELECTION_PATH).strip_edges() == "2",
+		"Continue did not persist the recovered legacy slot")
+	GameState.gold = 777
+	_check(GameState.save_game() and GameState.slot_summary(2).get("gold") == 777,
+		"quick save did not write the recovered journey")
+	_check(FileAccess.get_file_as_string(old_path) == original_save and not FileAccess.file_exists(GameState.slot_path(1)),
+		"recovering a legacy save touched an inactive journey")
 	_check(GameState.load_slot(0) and GameState.gold == 101 and GameState.any_slot_saved(), "deleting slot 1 affected its neighbor")
 
 

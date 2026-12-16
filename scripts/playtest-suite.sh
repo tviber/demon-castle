@@ -13,9 +13,12 @@ python3 scripts/normalize_room_portals.py --check
 python3 scripts/build_missions.py --check
 python3 scripts/build_original_chests.py --check
 python3 scripts/build_original_equipment.py --check
+python3 scripts/build_original_item_icons.py
+python3 scripts/audit_original_dialogue_faces.py
 python3 scripts/build_original_services.py --check --place
 python3 scripts/build_battle_backgrounds.py --check
 python3 scripts/validate_original_portals.py
+python3 scripts/build_final_maze.py --check
 source "$root/scripts/playtest-common.sh"
 playtest_init DCRegression
 playtest_import
@@ -41,11 +44,15 @@ tests/fairy_shutter_smoke FAIRY_SHUTTER_SMOKE_OK
 tests/skill_fx_smoke SKILL_FX_OK
 tests/skill_fx_integration SKILL_FX_INTEGRATION_OK
 tests/portal_traverse_smoke PORTAL_TRAVERSE_OK
+tests/final_maze_smoke FINAL_MAZE_OK
 tests/roam_contact_smoke ROAM_CONTACT_OK
 tests/stage_walk_smoke STAGE_WALK_OK
+tests/story_source_smoke STORY_SOURCE_OK
 tests/save_robustness_probe SAVE_ROBUSTNESS_OK
 scenes/exploration/smoke_test SMOKE_OK
 tests/original_items_smoke ORIGINAL_ITEMS_OK
+tests/item_icon_views_smoke ITEM_ICON_VIEWS_OK
+tests/original_dialogue_faces_smoke ORIGINAL_DIALOGUE_FACES_OK
 tests/issue_2_regression ISSUE_2_REGRESSION_OK
 CASES
 if (( failed != 0 )); then

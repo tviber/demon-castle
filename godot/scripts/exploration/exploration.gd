@@ -5,7 +5,6 @@ signal boss_requested(event_data: Dictionary)
 signal room_entered(room_data: Dictionary)
 signal cutscene_requested(cutscene_id: String)
 signal title_requested
-signal slots_requested
 
 const FOLLOWERS = preload("res://scripts/exploration/party_followers.gd")
 const DOOR_SHUTTER = preload("res://scripts/exploration/door_shutter.gd")
@@ -106,7 +105,7 @@ func _ready() -> void:
 		call_deferred("_ensure_initial_room")
 
 
-func setup(room_id: String, tile: Vector2i, direction: String) -> void:
+func setup(room_id: String, tile: Vector2i, direction: String, autosave: bool = true) -> void:
 	if not _ready_complete:
 		_pending_room_id = room_id
 		_pending_tile = tile
@@ -127,7 +126,7 @@ func setup(room_id: String, tile: Vector2i, direction: String) -> void:
 	var previous_room := GameState.current_room
 	var chosen_tile := _resolve_arrival_tile(chosen_room, tile, previous_room, true)
 	_transitioning = true
-	_activate_room(chosen_room_id, chosen_tile, chosen_direction, true, true, true)
+	_activate_room(chosen_room_id, chosen_tile, chosen_direction, true, autosave, true)
 
 
 func handle_back_request() -> void:
@@ -490,19 +489,12 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 
 
 func _update_boss_marker() -> void:
-	var event_value: Variant = room.get("event", {})
-	if not (event_value is Dictionary):
+	var event_data: Dictionary = room.get("event", {})
+	var hidden_hotspot := bool(event_data.get("hotspot", false)) and not event_data.has("markerTile")
+	if not _boss_event_active() or event_data.get("hiddenMarker", false) or hidden_hotspot:
 		_boss_marker.visible = false
 		return
-	var event_data: Dictionary = event_value
-	if event_data.is_empty():
-		_boss_marker.visible = false
-		return
-	var event_flag := str(event_data.get("flag", ""))
-	if not event_flag.is_empty() and bool(GameState.flags.get(event_flag, false)):
-		_boss_marker.visible = false
-		return
-	var event_tile := _tile_from_array(room.get("event_tile", []), Vector2i(-1, -1))
+	var event_tile := _tile_from_array(event_data.get("markerTile", room.get("event_tile", [])), Vector2i(-1, -1))
 	if event_tile.x < 0:
 		_boss_marker.visible = false
 		return
@@ -605,9 +597,18 @@ func _try_step(direction: String, continuous: bool = false) -> void:
 	_walk_row = _walk_row_for_direction(normalized)
 	var vector := _direction_vector(normalized)
 	var target := player_tile + vector
+	if _show_original_hotspot_dialogue(target, true):
+		_set_walk_column(1)
+		if continuous:
+			_blocked_direction = normalized
+		return
 	# Resolve the intended step before terrain: shelves and counters are solid.
 	var interaction := _interaction_at(target)
-	if not interaction.is_empty() or not _terrain_walkable(room, target) or not _allows_walk_lock(target):
+	if (
+		not interaction.is_empty()
+		or not _terrain_walkable(room, target)
+		or not _allows_walk_lock(target)
+	):
 		_set_walk_column(1)
 		if continuous:
 			_blocked_direction = normalized
@@ -641,7 +642,15 @@ func _finish_step(target: Vector2i, direction: String) -> void:
 	GameState.player_direction = direction
 	GameState.steps_taken += 1
 	_player.position = _tile_center(target)
-	if _handle_exit_at(target, direction) or _check_roam_contact():
+	if _show_original_hotspot_dialogue(target, false) or _handle_exit_at(target, direction):
+		_set_walk_column(1)
+		return
+	var hotspot: Dictionary = _interaction_resolver._interaction_at(room, target, true)
+	if not hotspot.is_empty():
+		_interaction_resolver._execute_interaction(hotspot)
+		_set_walk_column(1)
+		return
+	if _check_roam_contact():
 		_set_walk_column(1)
 		return
 	if _can_accept_world_input():
@@ -650,6 +659,29 @@ func _finish_step(target: Vector2i, direction: String) -> void:
 			_try_step(next_dir, true)
 			return
 	_set_walk_column(1)
+
+
+func _show_original_hotspot_dialogue(tile: Vector2i, before_step: bool) -> bool:
+	var scene := DataDB.active_scene_for_room(current_room_id)
+	# The walkable return tile added by the port is also an exit to scene 5.
+	# Apply the original west threshold's warning there, not after teleporting.
+	var source_tile := tile
+	if scene == 7 and before_step:
+		var exit := _chosen_exit_at(tile, player_direction)
+		if int(exit.get("originalTargetScene", exit.get("target_scene", -1))) == 5:
+			source_tile = Vector2i(0, 20)
+	if scene == 54 and not before_step and source_tile == Vector2i(4, 6):
+		if bool(GameState.flags.get("original-event-70", false)):
+			return false
+		cutscene_requested.emit("william-sighting")
+		return true
+	var pages := MissionDirector.original_hotspot_dialogue(scene, source_tile, before_step)
+	if pages.is_empty():
+		return false
+	_cancel_virtual_stick()
+	_hud.show_dialogue(pages)
+	_refresh_control_state()
+	return true
 
 
 func _check_roam_contact() -> bool:
@@ -886,7 +918,7 @@ func _handle_exit_at(tile: Vector2i, step_direction: String = "") -> bool:
 		return false
 	var target_room_id := str(chosen_exit["room"])
 	var arrival_tile := _tile_from_array(chosen_exit["arrival_tile"], Vector2i(-1, -1))
-	var travel_direction := _exit_step_direction(chosen_exit)
+	var travel_direction := str(chosen_exit.get("arrivalFacing", _exit_step_direction(chosen_exit)))
 	if travel_direction.is_empty():
 		travel_direction = _normalize_direction(str(chosen_exit.get("direction", player_direction)))
 	_transitioning = true
@@ -974,6 +1006,7 @@ func _trigger_battle_interaction(interaction: Dictionary) -> void:
 		"reward": _dictionary_value(data.get("reward", {})),
 		"pre": str(data.get("pre", "")),
 		"post": str(data.get("post", "")),
+		"visit_group": str(data.get("visit_group", "")),
 		"source_scene": DataDB.active_scene_for_room(current_room_id),
 		"source_ref": str(data.get("source_ref", "")),
 	}
@@ -1012,13 +1045,11 @@ func _open_menu() -> void:
 		_close_overlay()
 		_open_map()
 	)
-	menu.slots_requested.connect(func() -> void:
-		_close_overlay()
-		slots_requested.emit()
-	)
 	menu.save_imported.connect(func() -> void:
 		_close_overlay()
-		refresh_room()
+		# Import already wrote the new checkpoint. Run the ordinary room
+		# entry without repeating its generic autosave.
+		setup(GameState.current_room, GameState.player_tile, GameState.player_direction, false)
 	)
 	menu.title_requested.connect(func() -> void:
 		_close_overlay()
@@ -1183,13 +1214,14 @@ func _boss_event_active(room_data: Dictionary = room) -> bool:
 	if not (event_value is Dictionary):
 		return false
 	var event_data: Dictionary = event_value
-	if event_data.is_empty():
-		return false
-	var event_flag := str(event_data.get("flag", ""))
-	if not event_flag.is_empty() and bool(GameState.flags.get(event_flag, false)):
+	if event_data.is_empty() or not _interaction_resolver.encounter_active(event_data):
 		return false
 	var event_tile := _tile_from_array(room_data.get("event_tile", []), Vector2i(-1, -1))
 	return event_tile.x >= 0 and event_tile.y >= 0
+
+
+func _boss_event_tiles(room_data: Dictionary = room) -> Array:
+	return room_data.get("event", {}).get("tiles", [room_data.get("event_tile", [])])
 
 
 func _resolve_arrival_tile(room_data: Dictionary, requested: Vector2i, from_room: String, use_saved_tile: bool = false) -> Vector2i:
@@ -1243,6 +1275,8 @@ func _is_tile_walkable_in(room_data: Dictionary, tile: Vector2i) -> bool:
 
 
 func _terrain_walkable(room_data: Dictionary, tile: Vector2i) -> bool:
+	if room_data.get("scene_blocked", {}).has(tile):
+		return false
 	var width := maxi(int(room_data.get("width", 0)), 0)
 	var height := maxi(int(room_data.get("height", 0)), 0)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= height:

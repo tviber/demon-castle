@@ -13,6 +13,7 @@ func _ready() -> void:
 	_check_legacy_migration()
 	_check_story_skills()
 	_check_import_export_round_trip()
+	await _check_import_enters_scene()
 	_check_load_failures()
 	if _failures.is_empty():
 		GameState.clear_save()
@@ -152,13 +153,97 @@ func _check_import_export_round_trip() -> void:
 	GameState.settings["sfx"] = true
 	GameState.flags.clear()
 	GameState.chapter = 1
+	GameState.visit_flags["test-visit"] = true
+	_check(not GameState.import_save_json("{}").get("ok", false) and GameState.visit_flags.has("test-visit"),
+		"an invalid import changed the current visit")
 	var result: Dictionary = GameState.import_save_json(exported)
+	_check(GameState.visit_flags.is_empty(), "a valid import kept the previous visit flags")
 	_check(bool(result.get("ok", false)), "import_save_json rejected its own export")
 	_check(GameState.gold == 456, "import lost gold")
 	_check(GameState.settings.get("sfx") == false, "import lost sfx setting")
 	_check(GameState.chapter == 7, "import lost chapter progress")
 	_check(bool(GameState.flags.get("asuraJoined", false)), "import lost story flag")
 	_check(GameState.has_save(), "import did not persist the formal save")
+
+
+func _check_import_enters_scene() -> void:
+	var main: Node = preload("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await get_tree().process_frame
+	for scenario in [[92, false, "德古拉大殿，我们终于到了。"], [93, true, "可．．可恶！我德古拉竟然会败在你们几个手里！"]]:
+		GameState.clear_save()
+		GameState.new_game()
+		GameState.enter_room("gate-bailey", Vector2i(11, 35), false, 2)
+		main._start_world()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var world: Node = main.world
+		var arrivals: Array[int] = []
+		world.room_entered.connect(func(_room): arrivals.append(GameState.current_original_scene))
+		var pre_import := FileAccess.get_file_as_string(GameState.slot_path(GameState.current_slot))
+		var payload := GameState._build_save_payload()
+		payload.current_room = "orig-66"
+		payload.current_original_scene = scenario[0]
+		payload.player_tile = [13, 16]
+		payload.player_direction = "up"
+		payload.flags = {"draculaDefeated": bool(scenario[1])}
+		world._open_menu()
+		var menu: Node = world._active_overlay
+		if menu == null:
+			_check(false, "could not open the real system menu")
+			continue
+		menu._nav_buttons["system"].pressed.emit()
+		var transfer: TextEdit = menu.find_child("SaveTransferText", true, false)
+		transfer.text = JSON.stringify(payload)
+		for button in menu.find_children("*", "Button", true, false):
+			if button.text == "导入存档":
+				button.pressed.emit()
+				break
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_check(arrivals == [int(scenario[0])] and world.current_room_id == "orig-66"
+			and world.player_tile == Vector2i(13, 16) and world.player_direction == "up",
+			"import did not enter canonical scene %d exactly once" % scenario[0])
+		var lines: Array = main.cutscene_lines
+		_check(main.overlay_kind == "cutscene" and lines.any(func(line): return line.get("text", "") == scenario[2]),
+			"import omitted the source entry CG for scene %d" % scenario[0])
+		_check(not pre_import.is_empty() and FileAccess.get_file_as_string(GameState.slot_path(GameState.current_slot) + ".bak") == pre_import,
+			"import scene %d wrote the entry checkpoint a second time" % scenario[0])
+	await _check_import_same_room_collision(main)
+	main.queue_free()
+	await get_tree().process_frame
+
+
+func _check_import_same_room_collision(main: Node) -> void:
+	GameState.clear_save()
+	GameState.new_game()
+	GameState.enter_room("throne-antechamber", Vector2i(2, 10), false, 60)
+	main._start_world()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var world: Node = main.world
+	var tile := Vector2i(1, 10)
+	_check(not world._terrain_walkable(world.room, tile), "scene 60 must start with a west wall")
+	var payload := GameState._build_save_payload()
+	payload.current_original_scene = 67
+	payload.player_tile = [tile.x, tile.y]
+	world._open_menu()
+	var menu: Node = world._active_overlay
+	if menu == null:
+		_check(false, "could not open the same-room collision test menu")
+		return
+	menu._nav_buttons["system"].pressed.emit()
+	var transfer: TextEdit = menu.find_child("SaveTransferText", true, false)
+	transfer.text = JSON.stringify(payload)
+	for button in menu.find_children("*", "Button", true, false):
+		if button.text == "导入存档":
+			button.pressed.emit()
+			break
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(GameState.current_original_scene == 67 and world.player_tile == tile and GameState.player_tile == tile
+		and world._terrain_walkable(world.room, tile),
+		"same-room import incorrectly applies the previous scene's wall")
 
 
 func _check_load_failures() -> void:

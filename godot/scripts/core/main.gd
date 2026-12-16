@@ -4,7 +4,6 @@ const DoorShutter = preload("res://scripts/exploration/door_shutter.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const DialogueCard = preload("res://scripts/exploration/dialogue_card.gd")
-const SaveSlots = preload("res://scripts/exploration/save_slots_overlay.gd")
 
 const INK := UIStyle.TEXT
 const WINE := UIStyle.BLOOD_SOFT
@@ -16,8 +15,6 @@ var world: Node
 var battle_scene: Node
 var active_overlay: Control
 var _modal_overlay: Control
-var _slots_ui: Control
-var _slots_prior_pause := false
 var overlay_kind := ""
 var _modal_kind := ""
 var _modal_confirm_callback: Callable
@@ -25,6 +22,7 @@ var cutscene_lines: Array = []
 var cutscene_index := 0
 var cutscene_effects: Array = []
 var cutscene_flag := ""
+var _cutscene_autosave := true
 var cutscene_done: Callable
 var intro_index := 0
 var pending_boss_event: Dictionary = {}
@@ -67,9 +65,6 @@ func _notification(what: int) -> void:
 func _handle_back_request() -> void:
 	if _modal_overlay != null:
 		_close_modal()
-		return
-	if is_instance_valid(_slots_ui):
-		_slots_ui.handle_back()
 		return
 	if active_overlay != null:
 		return
@@ -185,13 +180,8 @@ func _show_title() -> void:
 	quit_button.custom_minimum_size = Vector2(0, 44)
 	UIStyle.apply_button_icon(quit_button, "close", 20)
 	quit_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var slots_button := _make_button("换档", Callable(self, "_open_slots"), 18)
-	slots_button.custom_minimum_size = Vector2(0, 44)
-	slots_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	UIStyle.apply_button_icon(slots_button, "save", 18)
 	column.add_child(new_button)
 	column.add_child(continue_button)
-	column.add_child(slots_button)
 	column.add_child(guide_button)
 	column.add_child(quit_button)
 
@@ -235,38 +225,7 @@ func _continue_game() -> void:
 	if GameState.load_game():
 		_start_world()
 		return
-	if GameState.any_slot_saved():
-		_open_slots()
-		return
-	_show_toast("没有找到可继续的旅途记录。")
-
-
-func _open_slots() -> void:
-	var from_world := is_instance_valid(world)
-	_slots_prior_pause = from_world and bool(world.get("_paused"))
-	_clear_overlay()
-	var canvas := _new_screen()
-	overlay_kind = "save_slots"
-	var slots := SaveSlots.new()
-	_slots_ui = slots
-	slots.in_world = from_world
-	slots.closed.connect(_close_slots)
-	slots.slot_loaded.connect(_start_world)
-	slots.active_slot_deleted.connect(_show_title)
-	slots.new_game_requested.connect(func(slot: int) -> void:
-		if GameState.select_new_game_slot(slot):
-			_begin_new_game()
-	)
-	slots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	canvas.add_child(slots)
-
-
-func _close_slots() -> void:
-	_clear_overlay()
-	if is_instance_valid(world):
-		world.set_world_paused(_slots_prior_pause)
-	else:
-		_show_title()
+	_show_toast("存档无法读取，原文件仍保留。" if GameState.any_slot_saved() else "没有找到可继续的旅途记录。")
 
 
 func _show_intro_slide() -> void:
@@ -419,8 +378,6 @@ func _instantiate_world() -> void:
 		world.connect("cutscene_requested", Callable(self, "_on_cutscene_requested"))
 	if world.has_signal("title_requested"):
 		world.connect("title_requested", Callable(self, "_on_title_requested"))
-	if world.has_signal("slots_requested"):
-		world.connect("slots_requested", Callable(self, "_open_slots"))
 	if world.has_method("setup"):
 		world.setup(GameState.current_room, GameState.player_tile, GameState.player_direction)
 
@@ -467,6 +424,68 @@ func _on_room_entered(room_data: Dictionary) -> void:
 	GameState.sync_chapter_to_progress()
 	GameState.state_changed.emit()
 	AudioManager.play_room(room)
+	var event: Dictionary = room.get("event", {})
+	if _resume_interrupted_victory(event):
+		return
+	var arrival := str(event.get("arrival", ""))
+	if not arrival.is_empty() and not GameState.flags.get(str(event.get("flag", "")), false):
+		_play_cutscene(arrival, Callable(self, "_finish_dracula_arrival").bind(event))
+	elif GameState.current_original_scene == 93 and GameState.flags.get("draculaDefeated", false):
+		if not GameState.flags.get("dracula-aftermath-complete", false):
+			_play_cutscene("dracula-post", Callable(self, "_show_dracula_credits"))
+		elif not GameState.flags.get("dracula-credits-seen", false):
+			_show_dracula_credits()
+
+
+func _resume_interrupted_victory(event: Dictionary) -> bool:
+	# v0.0.3 could save a victory without its progression sigil.
+	# Complete only the missing aftermath, never the fight's reward.
+	var scene := GameState.current_original_scene
+	if int(event.get("originalSourceScene", -1)) != scene or not GameState.flags.get(str(event.get("flag", "")), false):
+		return false
+	var destination := {}
+	match scene:
+		31:
+			if GameState.flags.get("sigilIce", false):
+				return false
+			var post: Dictionary = DataDB.story.get("cutscenes", {}).get(str(event["post"]), {})
+			GameState.apply_story_effects(post.get("effects", []))
+			GameState.save_game()
+			return true
+		38:
+			if GameState.flags.get("sigilFire", false):
+				return false
+			destination = {"destination_scene": 105, "destination_tile": Vector2i(4, 8), "destination_direction": "down"}
+		55:
+			if GameState.flags.get("sigilDawn", false):
+				return false
+			destination = {"destination_scene": 107}
+		_:
+			return false
+	destination["destination_room"] = DataDB.room_for_original_scene(int(destination["destination_scene"]))
+	destination["ok"] = true
+	_play_cutscene(str(event["post"]), Callable(self, "_after_boss_cutscene").bind(str(event["id"]), destination), false)
+	return true
+
+
+func _finish_dracula_arrival(event: Dictionary) -> void:
+	# Old saves could recruit Asura in the basement. Do not take him out of
+	# the roster, reset his build, or grant his starting gear a second time.
+	if GameState.party.has("asura"):
+		GameState.flags["asuraJoined"] = true
+		GameState.flags["original-event-95"] = true
+		_start_dracula_confrontation(event)
+	else:
+		_play_cutscene("dracula-asura-joins", Callable(self, "_start_dracula_confrontation").bind(event))
+
+
+func _start_dracula_confrontation(event: Dictionary) -> void:
+	# Original scene 92 grants these before Dracula speaks. Treat reloading
+	# the encounter checkpoint as a retry, not an unlimited source of items.
+	if not GameState.flags.get("dracula-supplies-granted", false):
+		GameState.flags["dracula-supplies-granted"] = true
+		GameState.apply_loot({"items": {"orig-item-109": 1, "orig-item-110": 1, "golden-potion": 1}})
+	_on_boss_requested(event)
 
 
 func _on_encounter_requested(encounter_id: String) -> void:
@@ -558,7 +577,20 @@ func _on_battle_finished(result: Dictionary) -> void:
 			_reload_world()
 		return
 	if defeat:
+		var boss := pending_boss_event
 		pending_boss_event = {}
+		var defeat_scene := str(boss.get("originalDefeat", ""))
+		if (
+			not defeat_scene.is_empty()
+			and str(boss.get("encounter", "")) == str(result.get("encounter_id", ""))
+			and DataDB.active_scene_for_room(GameState.current_room) == int(boss.get("originalSourceScene", -1))
+			and not GameState.flags.get(str(boss.get("flag", "")), false)
+			and not GameState.flags.get("original-event-%d" % int(boss.get("originalDoneEvent", -1)), false)
+		):
+			# Scene 16's lost battle restores the party and resumes at Alice.
+			GameState.rest_party()
+			_play_cutscene(defeat_scene, Callable(self, "_reload_world"))
+			return
 		AudioManager.play_sfx("defeat")
 		_show_game_over()
 		return
@@ -568,15 +600,28 @@ func _on_battle_finished(result: Dictionary) -> void:
 		var flag := str(event.get("flag", ""))
 		if not flag.is_empty():
 			GameState.flags[flag] = true
+		var visit_group := str(event.get("visit_group", ""))
+		if not visit_group.is_empty():
+			GameState.visit_flags[visit_group] = true
 		var reward: Dictionary = event.get("reward", {})
 		if not reward.is_empty():
 			GameState.apply_loot(reward)
 		var original_result: Dictionary = MissionDirector.resolve_victory(GameState.current_room, event)
-		GameState.save_game()
+		var event_id := str(event.get("id", ""))
+		if event_id == "dracula":
+			# Scene 93 has its own resumable dialogue and credits checkpoint.
+			GameState.enter_room(GameState.current_room, Vector2i(13, 12), false, 93)
+			GameState.player_direction = "up"
+			GameState.save_game()
 		var post_id := str(event.get("post", ""))
-		if not post_id.is_empty() and DataDB.story.get("cutscenes", {}).has(post_id):
-			_play_cutscene(post_id, Callable(self, "_after_boss_cutscene").bind(str(event.get("id", "")), original_result))
+		var post: Dictionary = DataDB.story.get("cutscenes", {}).get(post_id, {})
+		if not post.get("lines", []).is_empty():
+			# Commit victory, aftermath rewards and (when applicable) arrival
+			# together. A quit before then can retry from the pre-fight save.
+			_play_cutscene(post_id, Callable(self, "_after_boss_cutscene").bind(event_id, original_result), false)
 		else:
+			if not post.get("effects", []).is_empty():
+				GameState.apply_story_effects(post["effects"])
 			_after_boss_cutscene(str(event.get("id", "")), original_result)
 		return
 	pending_boss_event = {}
@@ -586,14 +631,16 @@ func _on_battle_finished(result: Dictionary) -> void:
 	_reload_world()
 
 
-func _after_boss_cutscene(_event_id: String, original_result: Dictionary = {}) -> void:
-	GameState.save_game()
-	if GameState.flags.get("draculaDefeated", false):
-		_show_ending()
+func _after_boss_cutscene(event_id: String, original_result: Dictionary = {}) -> void:
+	if event_id == "dracula":
+		GameState.save_game()
+		_show_dracula_credits()
 	elif is_instance_valid(world) and original_result.get("ok", false) and original_result.has("destination_room"):
+		# Exploration owns the arrival checkpoint.
 		world.set_world_paused(false)
 		world._teleport_original_service(original_result)
 	else:
+		GameState.save_game()
 		_reload_world()
 
 
@@ -662,7 +709,8 @@ func _on_cutscene_requested(cutscene_id: String) -> void:
 	_play_cutscene(cutscene_id, Callable(self, "_resume_world"))
 
 
-func _play_cutscene(cutscene_id: String, on_done: Callable = Callable()) -> void:
+func _play_cutscene(cutscene_id: String, on_done: Callable = Callable(), autosave: bool = true) -> void:
+	_cutscene_autosave = autosave
 	var cutscenes: Dictionary = DataDB.story.get("cutscenes", {})
 	if not cutscenes.has(cutscene_id):
 		if on_done.is_valid():
@@ -872,6 +920,8 @@ func _render_cutscene_line() -> void:
 	)
 	if is_beat:
 		_story_dialogue.clear()
+		if line.has("stageReveal"):
+			_play_stage_reveal(line.stageReveal)
 		var beat_time := float(line.get("beat", 0.6))
 		await get_tree().create_timer(maxf(0.15, beat_time)).timeout
 		if screen == active_overlay and overlay_kind == "cutscene" and cutscene_index == my_index:
@@ -884,7 +934,7 @@ func _render_cutscene_line() -> void:
 	var companion := ""
 	if line.get("duet", false):
 		companion = "helen" if right else "kong"
-	_story_dialogue.present(str(line.get("speaker", "")), str(line.get("text", "")), actor,
+	_story_dialogue.present(str(line.get("speaker", "")), str(line.get("text", "")), str(line.get("portrait", actor)),
 		right, _prologue and actor == "helen", companion, WINE if right and actor != "kong" else GOLD)
 	var is_last := cutscene_index >= cutscene_lines.size() - 1
 	_story_hint.text = "%d / %d" % [cutscene_index + 1, maxi(cutscene_lines.size(), 1)]
@@ -926,6 +976,10 @@ func _render_cutscene_stage(line: Dictionary) -> void:
 	_cutscene_stage_world.scale = Vector2(zoom, zoom)
 	var target_screen := Vector2(design.x * 0.5, design.y * 0.40)
 	var bounds := (design - Vector2(map_w, map_h) * zoom).min(Vector2.ZERO)
+	if stage.get("focusAboveDialogue", false):
+		# Let edge scenes pan behind the lower dialogue overlay, so it covers
+		# unused map margin rather than the speaking characters.
+		bounds.y = minf(bounds.y, design.y * 0.64 - focus_px.y * zoom)
 	var desired_pos := (target_screen - focus_px * zoom).clamp(bounds, Vector2.ZERO)
 	if _stage_pan != null and _stage_pan.is_valid():
 		_stage_pan.kill()
@@ -1147,6 +1201,41 @@ func _walk_stage_actor(holder: Node2D, actor: Dictionary, tile_size: int, durati
 		tween.tween_callback(_set_walk_frame.bind(sprite, actor.id, facing, 1))
 
 
+func _play_stage_reveal(cue: Dictionary) -> void:
+	var actor: Node2D = _cutscene_actor_holders.get(str(cue["actor"]))
+	var texture := DataDB.scene_art(str(cue["texture"]))
+	if actor == null or texture == null:
+		return
+	actor.hide()
+	var effect := Node2D.new()
+	effect.name = "StageReveal"
+	effect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_cutscene_stage_actors.add_child(effect)
+	var beams: Array[Sprite2D] = []
+	for tile in cue["tiles"]:
+		var beam := Sprite2D.new()
+		beam.texture = texture
+		beam.hframes = 2
+		beam.vframes = 4
+		beam.scale = Vector2.ONE * (_cutscene_stage_tile_size / 16.0)
+		beam.position = _stage_actor_position({"tile": tile}, _cutscene_stage_tile_size, 0.0, 0.0)
+		effect.add_child(beam)
+		beams.append(beam)
+	# Source scene 38 hotspot:1: four two-cell beams, then the actor blinks.
+	# Frame pairs advance every four ticks in the original 16 Hz loop.
+	var clock := effect.create_tween()
+	for tick in range(31):
+		clock.tween_callback(func():
+			for row in beams.size():
+				beams[row].visible = tick >= row and tick < 18 + row
+				beams[row].frame = 2 * row + ((maxi(0, tick - row) >> 2) & 1)
+			if is_instance_valid(actor):
+				actor.visible = tick >= 22 and ((tick - 22) % 4 < 2)
+		)
+		clock.tween_interval(1.0 / 16.0)
+	clock.tween_callback(effect.queue_free)
+
+
 func _play_dracula_split_fx(line: Dictionary) -> void:
 	if active_overlay == null or _cutscene_stage_actors == null or _cutscene_stage_world == null:
 		return
@@ -1274,6 +1363,8 @@ func _finish_cutscene(skipped: bool = true) -> void:
 	var effects := cutscene_effects.duplicate(true)
 	var flag := cutscene_flag
 	var callback := cutscene_done
+	var autosave := _cutscene_autosave
+	_cutscene_autosave = true
 	var next_battle := cutscene_next_battle.duplicate(true)
 	cutscene_lines = []
 	cutscene_index = 0
@@ -1306,7 +1397,8 @@ func _finish_cutscene(skipped: bool = true) -> void:
 		GameState.event_seen["intro-gate-aftermath"] = true
 		GameState.enter_room("gate-bailey", Vector2i(11, 35), true, 2)
 		GameState.player_direction = "up"
-	GameState.save_game()
+	if autosave:
+		GameState.save_game()
 	_clear_overlay()
 	if enter_castle:
 		_reload_world()
@@ -1333,6 +1425,63 @@ func _show_ending() -> void:
 	_clear_world()
 	AudioManager.play_theme("ending")
 	_build_ending_screen()
+
+
+func _show_dracula_credits() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/ending_credits.json"))
+	if not data is Dictionary or not data.get("commands") is Array or float(data.get("fps", 0)) <= 0:
+		push_error("Missing scene 93 credits data")
+		_show_ending()
+		return
+	_clear_overlay()
+	_clear_world()
+	AudioManager.stop_music()
+	overlay_kind = "ending_credits"
+	var screen := _new_screen()
+	var overlay := active_overlay
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(bg)
+	var card := TextureRect.new()
+	card.name = "CreditsCard"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	card.stretch_mode = TextureRect.STRETCH_SCALE
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(card)
+	var dots := _label("", 30, Color.WHITE)
+	dots.name = "CreditsText"
+	dots.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dots.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(dots)
+	var scale := minf(screen.size.x / 240.0, screen.size.y / 320.0)
+	# Source `black` consumes render ticks and blocks all key input, even
+	# while text or a centered credit image is visible.
+	for command: Dictionary in data.commands:
+		if command.has("music"):
+			AudioManager.play_theme("ending-once", "", true)
+			continue
+		dots.text = str(command.get("text", ""))
+		card.texture = load("res://assets/ui/credits/" + str(command.image)) if command.has("image") else null
+		if card.texture != null:
+			var half := card.texture.get_size() * scale * 0.5
+			card.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+			card.offset_left = -half.x
+			card.offset_right = half.x
+			card.offset_top = -half.y
+			card.offset_bottom = half.y
+		await get_tree().create_timer(float(command.frames) / float(data.fps)).timeout
+		if not is_instance_valid(screen) or active_overlay != overlay:
+			return
+	GameState.flags["dracula-credits-seen"] = true
+	# Scene 93 is theater-only. A completed save resumes on the same hall
+	# tile in its walkable variant, so scene 92's south exit still matches.
+	GameState.enter_room(GameState.current_room, GameState.player_tile, false, 92)
+	GameState.save_game()
+	_return_to_title()
 
 
 func _build_ending_screen() -> void:
@@ -1593,7 +1742,6 @@ func _close_modal() -> void:
 
 
 func _clear_overlay() -> void:
-	_slots_ui = null
 	if _modal_overlay != null and is_instance_valid(_modal_overlay):
 		_modal_overlay.queue_free()
 	_modal_overlay = null
@@ -1710,11 +1858,6 @@ func _fade_in(control: Control) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_instance_valid(_slots_ui):
-		if event.is_action_pressed("cancel") or event.is_action_pressed("menu"):
-			_slots_ui.handle_back()
-			get_viewport().set_input_as_handled()
-		return
 	if _modal_overlay != null:
 		if event.is_action_pressed("cancel"):
 			_close_modal()

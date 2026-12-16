@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections import deque
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any
 
+from normalize_room_portals import has_exact_source_arrival, is_original_time_threshold_return
 from normalize_room_portals import portal_destinations
 from validate_original_portals import validate_source_portals
 
@@ -513,7 +515,14 @@ def validate_navigation(
         if not own:
             report.error(f"{room_id}: exit {index} -> {target} has no trigger tile")
             continue
-        if target == room_id:
+        source_reset = exit_data.get("routeRequired") and any(
+            route.get("room") == room_id
+            and route.get("originalCommand")
+            and route.get("arrivalFacing")
+            and tile_pair(route.get("arrival_tile")) not in [None, *own]
+            for route in exit_data.get("originalRoutes", [])
+        )
+        if target == room_id and not source_reset:
             report.error(
                 f"{room_id}: exit {index} is a self-loop to the same room at {own}; "
                 "stepping on it can never advance the route"
@@ -867,12 +876,14 @@ def validate_exit_reciprocity(
         expected = {tile_pair(back.get("spawn_tile")) for back in back_exits}
         expected.discard(None)
         arrival = tile_pair(raw_exit.get("arrival_tile"))
-        if expected and arrival not in expected:
+        if expected and arrival not in expected and not has_exact_source_arrival(raw_exit):
             report.error(
                 f"{room_id}: exit {index} -> {target} arrival {arrival} must be the return "
                 f"spawn {sorted(expected)}"
             )
-        if arrival is not None and arrival in room_trigger_tiles(target_room):
+        if arrival in room_trigger_tiles(target_room) and not is_original_time_threshold_return(
+            room_id, target, arrival, raw_exit,
+        ):
             report.error(
                 f"{room_id}: exit {index} -> {target} arrives on a door trigger tile "
                 f"{arrival} in {target}; stepping off and back would re-trigger a door"
@@ -1146,29 +1157,82 @@ def progression_reachable(
     return reachable, flags
 
 
-def validate_prologue(cutscenes: dict[str, Any], report: Report) -> None:
+def validate_cinematic_dialogue(cutscenes: dict[str, Any], report: Report) -> None:
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return
     # Compare speaker/portrait/text per battle boundary, not just line counts.
     faces = {0: ("众人", ""), 1: ("箜", "kong"), 2: ("海伦", "helen"), 3: ("威廉", "william"),
              4: ("辛普", "simpe"), 5: ("芭芭拉", "barbara"), 6: ("阿修罗", "asura"), 11: ("魔王德古拉", "boss-dracula")}
+    def spoken(command: dict[str, Any]) -> tuple[str, str, str]:
+        _, _, face, text = command["raw"].split(" ", 3)
+        name, portrait = faces[int(face)]
+        return name, portrait, text.removeprefix(f"({name}：)")
+
     chunks = [[]]
+    finale: dict[str, list[tuple[str, str, str]]] = {
+        key: [] for key in ("dracula-arrival", "dracula-asura-joins", "dracula-pre", "dracula-post")
+    }
     for scene in read_snapshot(ORIGINAL_SCENE_EVENTS_PATH)["scenes"]:
+        if scene["scene"] in (92, 93):
+            if scene["scene"] == 93:
+                validate_original_credits(scene["script"]["commands"], report)
+            for command in scene["script"]["commands"]:
+                if command["op"] != "say":
+                    continue
+                key = (
+                    "dracula-post" if scene["scene"] == 93
+                    else "dracula-asura-joins" if "!event[95]" in command["guards"]
+                    else "dracula-arrival" if command["index"] < 25
+                    else "dracula-pre"
+                )
+                finale[key].append(spoken(command))
         if not 120 <= scene["scene"] <= 125:
             continue
         for command in scene["entry_commands"]:
             if command["op"] == "fight":
                 chunks.append([])
             elif command["op"] == "say":
-                _, _, face, text = command["raw"].split(" ", 3)
-                name, portrait = faces[int(face)]
-                chunks[-1].append((name, portrait, text.removeprefix(f"({name}：)")))
+                chunks[-1].append(spoken(command))
     keys = ("intro-gate", "intro-asura-guide", "intro-dracula-split", "intro-gate-aftermath")
     for key, expected in zip(keys, chunks, strict=True):
         lines = cutscenes.get(key, {}).get("lines", [])
         actual = [(l.get("speaker"), l.get("portrait"), l["text"]) for l in lines if "text" in l]
         if expected != actual:
             report.error(f"{key}: dialogue, speaker or portrait differs from source scenes 120–125")
+    for key, expected in finale.items():
+        lines = cutscenes.get(key, {}).get("lines", [])
+        actual = [(l.get("speaker"), l.get("portrait"), l["text"]) for l in lines if l.get("speaker")]
+        if expected != actual:
+            report.error(f"{key}: dialogue, speaker or portrait differs from source scenes 92–93")
+
+
+def validate_original_credits(commands: list[dict[str, Any]], report: Report) -> None:
+    credits = json.loads((GODOT / "data/ending_credits.json").read_text())
+    current_image = ""
+    expected = []
+    for command in commands[187:]:  # ssound after the last character enters the time gate
+        op, *args = command["args"]
+        if op == "image":
+            current_image = Path(args[0]).name if args else ""
+        elif op == "black":
+            frames, *words = args
+            row: dict[str, Any] = {"frames": int(frames)}
+            if current_image:
+                row["image"] = current_image
+            if words:
+                row["text"] = " ".join(words)
+            expected.append(row)
+        elif op == "psound" and args == ["20.mid", "1"]:
+            expected.append({"music": "ending"})
+    if credits["commands"] != expected or credits["scene"] != 93 or credits["fps"] != 16:
+        report.error("scene 93 credits differ from original cards, timing, or ending cue")
+    images = {row["image"] for row in expected if "image" in row}
+    if set(credits["images_sha256"]) != images:
+        report.error("scene 93 credits image manifest is incomplete")
+    for image, sha in credits["images_sha256"].items():
+        path = GODOT / "assets/ui/credits" / image
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+            report.error(f"scene 93 credits image differs from original: {image}")
 
 
 def validate_cutscene_stages(
@@ -1176,7 +1240,7 @@ def validate_cutscene_stages(
     walk_rooms: dict[str, Any],
     report: Report,
 ) -> None:
-    validate_prologue(cutscenes, report)
+    validate_cinematic_dialogue(cutscenes, report)
     for cutscene_id, scene in cutscenes.items():
         if not isinstance(scene, dict):
             continue
@@ -1215,7 +1279,11 @@ def validate_cutscene_stages(
                     seen_tiles.add(tile)
                 # Sprites are drawn upward from their tile, so a wall directly above
                 # makes the actor's head overlap the wall.
-                if tile is not None and not is_walkable(room, (tile[0], tile[1] - 1)):
+                # Source scene 54 deliberately puts Kong beside the wall.
+                original_wall_pose = (cutscene_id, str(actor.get("id", "")), room_id, tile) == (
+                    "william-sighting", "kong", "orig-54", (4, 6)
+                )
+                if tile is not None and not original_wall_pose and not is_walkable(room, (tile[0], tile[1] - 1)):
                     report.error(
                         f"cutscene {cutscene_id} line {line_index}: actor {actor.get('id', '')!r} at {tile} has a wall directly above in {room_id}"
                     )
@@ -1712,7 +1780,7 @@ def validate_references(
             encounter_id = str(event.get("encounter", ""))
             if encounter_id and encounter_id not in encounters:
                 report.error(f"{room_id}: boss encounter {encounter_id!r} is undefined")
-            for key in ("pre", "post"):
+            for key in ("pre", "post", "originalDefeat"):
                 cutscene_id = str(event.get(key, ""))
                 if cutscene_id and cutscene_id not in cutscenes:
                     report.error(
