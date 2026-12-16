@@ -12,6 +12,7 @@ var _feedback: Label
 var _choices: Array[Button] = []
 var _back: Button
 var _finished := false
+var _pages: Array[Dictionary] = []
 var dialogue: DialogueCard
 
 
@@ -45,21 +46,41 @@ func show_npc(npc: Dictionary) -> void:
 			button.size_flags_horizontal = SIZE_EXPAND_FILL
 		actions.add_child(button)
 		button.pressed.connect(_select.bind(i))
-	_back = _button("返回", true)
-	UIStyle.apply_button_icon(_back, "back", 16)
-	_back.pressed.connect(_close)
+	_back = _button("返回", not _choices.is_empty())
 	dialogue.footer.add_child(_back)
-	if vertical:
-		_link_vertical_focus()
-	var entrance := _intro(npc)
-	var intro: String = entrance.text
-	var actor: String = entrance.actor
-	var speaker := str(npc.get("label", "小精灵")) if actor.is_empty() else Portraits.original_speaker(actor)
-	intro = intro.trim_prefix("(%s：)" % speaker)
-	dialogue.present(speaker, intro, actor)
-	(_back if _choices.is_empty() else _choices[0]).grab_focus()
-	if vertical:
-		dialogue.show_intro.call_deferred()
+	if _choices.is_empty():
+		DialogueCard.use_continue(_back)
+		_back.pressed.connect(_continue)
+		_pages = MissionDirector.passive_dialogue_pages(npc.get("commands", []), str(npc["label"]))
+		if _pages.is_empty() and npc.get("commands", []).is_empty():
+			for text in npc.get("lines", []):
+				_pages.append({"speaker": str(npc["label"]), "text": str(text)})
+		_continue.call_deferred()
+	else:
+		UIStyle.apply_button_icon(_back, "back", 16)
+		_back.pressed.connect(_close)
+		_back.focus_next = _back.get_path_to(_choices[0])
+		if vertical:
+			_link_vertical_focus()
+		else:
+			_back.focus_neighbor_left = _back.get_path_to(_choices[0])
+			_choices[0].focus_neighbor_right = _choices[0].get_path_to(_back)
+		var entrance := _intro(npc)
+		var intro: String = entrance.text
+		var actor: String = entrance.actor
+		var speaker := str(npc["label"]) if actor.is_empty() else Portraits.original_speaker(actor)
+		dialogue.present(speaker, intro.trim_prefix("(%s：)" % speaker), actor)
+		dialogue.body.visible = not intro.is_empty()
+	# Enter immediately after opening a choice list must not buy or consume anything.
+	_back.grab_focus()
+
+
+func _continue() -> void:
+	if _pages.is_empty():
+		_close()
+		return
+	var page := _pages.pop_front() as Dictionary
+	dialogue.present(page["speaker"], page["text"], page.get("portrait", ""))
 
 
 func _link_vertical_focus() -> void:
@@ -70,6 +91,7 @@ func _link_vertical_focus() -> void:
 		var next := _choices[i + 1] if i + 1 < _choices.size() else _back
 		choice.focus_neighbor_bottom = choice.get_path_to(next)
 	_back.focus_neighbor_top = _back.get_path_to(_choices.back())
+	_back.focus_neighbor_bottom = _back.get_path_to(_choices[0])
 
 
 func _intro(npc: Dictionary) -> Dictionary:
@@ -88,11 +110,7 @@ func _intro(npc: Dictionary) -> Dictionary:
 			if lines.is_empty():
 				actor = Portraits.original_actor(int(args[1]))
 			lines.append(str(args[2]))
-	if lines.is_empty() and str(npc.get("service", "")) == "dialogue":
-		for line in npc.get("lines", []):
-			lines.append(str(line))
-	return {"text": "\n".join(lines) if not lines.is_empty() else "请选择。", "actor": actor}
-
+	return {"text": "\n".join(lines), "actor": actor}
 
 
 func _intro_guards_match(raw_guards: Array) -> bool:
@@ -130,23 +148,28 @@ func _select(index: int) -> void:
 		return
 	var message := str(result.get("message", ""))
 	message = message.trim_prefix(dialogue.body.text + "\n")
-	_feedback.show()
-	_feedback.text = message if not message.is_empty() else ("已完成。" if bool(result.get("ok", false)) else "条件不符。")
-	_feedback.add_theme_color_override("font_color", UIStyle.SAGE if bool(result.get("ok", false)) else UIStyle.BLOOD_SOFT)
+	var ok := bool(result.get("ok", false))
+	_feedback.text = message if ok or not message.is_empty() else "无法完成此操作。"
+	_feedback.visible = not _feedback.text.is_empty()
+	_feedback.add_theme_color_override("font_color", UIStyle.SAGE if ok else UIStyle.BLOOD_SOFT)
 	if dialogue.choice_count > 1:
 		dialogue.show_intro.call_deferred()
-	if bool(result.get("ok", false)):
-		if not DataDB.npc_active(GameState.current_room, _npc) or MissionDirector.service_options(npc_id).is_empty():
-			_finished = true
-			dialogue.body.hide()
-			_feedback.text = _feedback.text.replace("\n", "    ")
-			for choice in _choices:
-				choice.disabled = true
-				choice.hide()
-			_back.grab_focus()
+	if ok:
 		AudioManager.play_sfx("confirm")
+		var leave := bool(result.get("saved", false)) or result.has("destination_room")
+		if not leave and (not DataDB.npc_active(GameState.current_room, _npc) or MissionDirector.service_options(npc_id).is_empty()):
+			leave = not _feedback.visible
+			if not leave:
+				_finished = true
+				dialogue.body.hide()
+				DialogueCard.use_continue(_back)
+				UIStyle.indigo_action(_back)
+				for choice in _choices:
+					choice.disabled = true
+					choice.hide()
+				_back.grab_focus()
 		service_committed.emit(result)
-		if result.has("destination_room"):
+		if leave:
 			_close()
 
 

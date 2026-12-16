@@ -98,6 +98,7 @@ var _result_continue: Button
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	resized.connect(_on_resized)
+	get_window().size_changed.connect(_on_resized)
 	set_process_unhandled_input(true)
 	if not _configured and get_tree().current_scene == self:
 		setup("gate-patrol")
@@ -347,11 +348,8 @@ func _update_auto_button() -> void:
 func _on_resized() -> void:
 	if _stage == null:
 		return
-	var next_compact := UILayout.is_compact(self)
-	var next_scale := _layout_scale_for_mode()
-	if next_compact != _compact or not is_equal_approx(next_scale, _ui_scale):
-		_compact = next_compact
-		_ui_scale = next_scale
+	_compact = UILayout.is_compact(self)
+	_ui_scale = _layout_scale_for_mode()
 	_ui.layout_ui()
 
 

@@ -92,6 +92,8 @@ func _interact_npc(interaction: Dictionary) -> void:
 
 
 func _on_npc_service(result: Dictionary) -> void:
+	if bool(result.get("saved", false)):
+		exp._hud.show_toast("进度已保存。", "leaf", 1.8)
 	if bool(result.get("rested", false)):
 		exp._on_prayer_rested()
 	exp._room_renderer._rebuild_markers()

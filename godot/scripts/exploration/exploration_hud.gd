@@ -160,10 +160,6 @@ func show_message(title_value: String, body_value: String, tone: String = "gold"
 
 func _present_message(title_value: String, body_value: String, tone: String, actor: String = "", right: bool = false) -> void:
 	hide_room_banner()
-	var last := _pages.is_empty()
-	_message_close.text = "关闭" if last else "继续"
-	UIStyle.apply_button_icon(_message_close, "close" if last else "selection-diamond", 14)
-	UIStyle.indigo_action(_message_close, last)
 	dialogue.present(title_value, body_value, actor, right, not right, "",
 		UIStyle.GOLD_BRIGHT if tone == "gold" else _toast_text_color(tone))
 	_message_dim.color = Color(UIStyle.SCRIM, 0.0 if dialogue.portrait.visible else 0.13)
@@ -456,11 +452,11 @@ func _build_overlay_layer() -> void:
 	overlay_host.add_child(dialogue)
 	dialogue.hide()
 
-	_message_close = UIStyle.action("关闭")
+	_message_close = UIStyle.action("")
+	DialogueCard.use_continue(_message_close)
 	_message_close.focus_mode = Control.FOCUS_NONE
 	_message_close.custom_minimum_size = Vector2(96, 42)
-	UIStyle.apply_button_icon(_message_close, "close", 18)
-	_message_close.pressed.connect(_on_message_close_pressed)
+	_message_close.pressed.connect(advance_message)
 	dialogue.footer.add_child(_message_close)
 
 
@@ -603,10 +599,6 @@ func _on_menu_pressed() -> void:
 		UIStyle.haptic_tap()
 		AudioManager.play_sfx("confirm")
 		menu_pressed.emit()
-
-
-func _on_message_close_pressed() -> void:
-	advance_message()
 
 
 func _on_message_dim_input(event: InputEvent) -> void:

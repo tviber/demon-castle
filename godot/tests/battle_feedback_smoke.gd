@@ -232,10 +232,31 @@ func _run_battle_ui_checks() -> void:
 					"金币 +%d" % battle.result_data.rewards.gold in battle._result_body.get_parsed_text(),
 					"settlement retains experience and gold amounts")
 		await _capture_battle_ui("battle-opening-settlement" if opening else "battle-main-settlement")
+		if not opening:
+			await _check_settlement_resize(battle)
 		await _tap_key(KEY_ENTER)
 		_check(battle.result_emitted and not battle._result_overlay.visible, "continue emits result")
 		battle.queue_free()
 		await get_tree().process_frame
+
+
+func _check_settlement_resize(battle: Control) -> void:
+	var window := get_window()
+	var original := window.size
+	window.size = Vector2i(640, 360)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var compact_font: int = battle._result_continue.get_theme_font_size("font_size")
+	_check(battle._compact and battle._ui_scale > 1.0 and compact_font == ceili(19 * battle._ui_scale),
+		"settlement fonts use compact scale on first resize")
+	window.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not battle._compact and is_equal_approx(battle._ui_scale, 1.0)
+		and battle._result_continue.get_theme_font_size("font_size") == UIStyle.PRIMARY_ACTION_FONT,
+		"settlement fonts return to desktop size when expanded")
+	window.size = original
+	await get_tree().process_frame
 
 
 func _check_command_buttons(row: Container, disabled: bool) -> void:

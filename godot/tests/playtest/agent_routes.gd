@@ -30,7 +30,8 @@ func _run() -> void:
 		"original-table-book": "run_original_book", "original-foyer": "run_original_foyer",
 		"magic-door-first-open": "run_magic_door",
 		"foyer-portraits": "run_foyer_portraits", "basement-portraits": "run_basement_portraits",
-		"water-rescue": "run_water_rescue", "scenery-portraits": "run_scenery_portraits",
+		"water-rescue": "run_water_rescue", "scenery-portraits": "run_scenery_portraits", "passive-fairy": "run_passive_fairy",
+		"save-fairy": "run_save_fairy",
 	}
 	# The action replay verifies real pointer hit-testing, including clipped scroll controls.
 	if DisplayServer.get_name() != "headless":

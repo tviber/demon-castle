@@ -233,6 +233,11 @@ func _hut(screenshots: String) -> void:
 	await _tap(KEY_UP)
 	if not _expect("left orange vendor opens actual potion stock", _shop_has("scene-50-potions")):
 		return
+	var before_gold := GameState.gold
+	var before_items := GameState.inventory.duplicate()
+	await _tap(KEY_ENTER)
+	_expect("Enter without selecting a product does not buy anything",
+		GameState.gold == before_gold and GameState.inventory == before_items)
 	await _dismiss()
 	if not await _walk("RRRR", "orig-50", 50, 18, 8):
 		return
@@ -428,7 +433,9 @@ func _guide_gift(screenshots: String) -> void:
 			GameState.gold == before and GameState.inventory == items):
 		return
 	await _shot(screenshots, "blue-guide")
-	await _click(_find_button(world._active_overlay, "返回"))
+	var back := _find_button(world._active_overlay, "返回")
+	_expect("the safe footer is focused, not the gift", back != null and back.has_focus())
+	await _tap(KEY_ENTER)
 	if not _expect("cancel preserves the unclaimed gift", await _ready() and GameState.gold == before and GameState.inventory == items):
 		return
 	await _tap(KEY_UP)
@@ -442,7 +449,7 @@ func _guide_gift(screenshots: String) -> void:
 		var id := str(DataDB.original_item_target(original)["target_id"])
 		_expect("one bottle: " + id, GameState.item_count(id) == int(items.get(id, 0)) + 1)
 	await _shot(screenshots, "blue-guide-reward")
-	if not await _choose("返回") or not await _ready():
+	if not await _choose("继续") or not await _ready():
 		return
 	await _tap(KEY_UP)
 	_expect("repeat shows the hut tip without another gift", world._overlay_open and
@@ -461,8 +468,10 @@ func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
 	await _tap(KEY_UP)
 	if _expect("walk from main gate into foyer", await _wait_for_room("gate-hall")):
 		_portrait("kong", "先找哪里")
+		var advance: Button = world._hud._message_close
+		_expect("first dialogue page has a forward action", advance.text == "继续")
 		await _shot(screenshots, "foyer-kong")
-		await _tap(KEY_ENTER)
+		await _click(advance)
 		_portrait("helen", "左边长廊")
 		await _tap(KEY_ENTER)
 		_portrait("helen", "大门入口")
@@ -473,6 +482,7 @@ func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
 		_portrait("helen", "地图")
 		await _tap(KEY_ENTER)
 		_portrait("kong", "出发")
+		_expect("last dialogue page still advances", advance.text == "继续")
 		await _tap(KEY_ENTER)
 		_expect("mission and camera return after the last line", await _ready() and GameState.mission_state("1") == 1 and
 			world._hud.dialogue_focus.x < 0 and not world._hud.dialogue.portrait.visible and not world._overlay_open)
@@ -480,6 +490,66 @@ func run_foyer_portraits(runner: Node, screenshots: String) -> Dictionary:
 	await host.get_tree().process_frame
 	return {"id": "foyer-portraits", "group": "feedback", "fixture": ["gate-bailey", 2, 10, 10],
 		"fixture_flags": [], "steps": rows, "passed": not failed}
+
+
+func run_save_fairy(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.enter_room("orig-50", Vector2i(8, 6), false, 50)
+	await _boot()
+	if _expect("start below original save fairy", await _ready() and _where("orig-50", 50, 8, 6)):
+		await _tap(KEY_UP)
+		if _expect("save fairy dialog opens", world._overlay_open and _contains(world._active_overlay, "保存进度")):
+			await _shot(screenshots, "save-fairy")
+			var target := GameState.slot_path(GameState.current_slot)
+			var before := FileAccess.get_sha256(target)
+			var tmp := ProjectSettings.globalize_path(target + ".tmp")
+			if _expect("simulate a blocked temp write inside isolated profile", DirAccess.make_dir_absolute(tmp) == OK):
+				GameState.gold = 231
+				await _click(_find_button(world._active_overlay, "保存"))
+				_expect("failure leaves retry available without changing the old save", world._overlay_open
+					and _contains(world._active_overlay, "保存失败")
+					and FileAccess.get_sha256(target) == before)
+				DirAccess.remove_absolute(tmp)
+				if world._overlay_open:
+					await _choose("保存")
+				_expect("successful retry saves then closes and briefly confirms", await _ready()
+					and world._hud._toast_label.text == "进度已保存。"
+					and GameState.slot_summary(GameState.current_slot).get("gold") == 231)
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "save-fairy", "group": "feedback", "fixture": ["orig-50", 50, 8, 6],
+		"steps": rows, "passed": not failed}
+
+
+func run_passive_fairy(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.enter_room("gallery-mirror-hall", Vector2i(15, 13), false, 23)
+	await _boot()
+	if _expect("start below the original alchemy-room fairy", await _ready() and _where("gallery-mirror-hall", 23, 15, 13)):
+		for via_click: bool in [true, false]:
+			await _tap(KEY_UP)
+			var overlay: Control = world._active_overlay
+			if not _expect("original text-only fairy opens", world._overlay_open and is_instance_valid(overlay) and
+					_contains(overlay, "强化武器用的水晶石在地下室和塔楼等地方可以找到")):
+				break
+			var forward := _find_button(overlay, "继续")
+			if not _expect("passive fairy has a focused forward action and no Return", forward != null
+					and forward.has_focus() and _find_button(overlay, "返回") == null):
+				break
+			await _shot(screenshots, "passive-fairy")
+			if via_click:
+				await _click(forward)
+			else:
+				await _tap(KEY_ENTER)
+			if not _expect("advancing the only page resumes movement", await _ready()
+					and _where("gallery-mirror-hall", 23, 15, 13)):
+				break
+	main.queue_free()
+	await host.get_tree().process_frame
+	return {"id": "passive-fairy", "group": "feedback", "fixture": ["gallery-mirror-hall", 23, 15, 13],
+		"steps": rows, "passed": not failed}
 
 
 func run_basement_portraits(runner: Node, screenshots: String) -> Dictionary:

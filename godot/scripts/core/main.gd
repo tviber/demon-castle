@@ -853,7 +853,7 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_story_dialogue.footer.add_child(_story_skip)
 	_story_next = UIStyle.make_button("继续", Callable(self, "_advance_cutscene"))
 	_story_next.focus_mode = Control.FOCUS_NONE
-	UIStyle.apply_button_icon(_story_next, "selection-diamond", 13)
+	DialogueCard.use_continue(_story_next)
 	_story_dialogue.footer.add_child(_story_next)
 
 	screen.gui_input.connect(_on_story_input.bind(_advance_cutscene))

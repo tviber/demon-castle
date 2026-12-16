@@ -282,7 +282,7 @@ func build_result_overlay() -> void:
 	b._result_body.add_theme_constant_override("line_separation", 6)
 	result_box.add_child(b._result_body)
 	result_box.add_child(UIStyle.indigo_rule())
-	b._result_continue = _make_button("继续", UIStyle.PRIMARY_ACTION_FONT, 19)
+	b._result_continue = _make_button("继续")
 	b._result_continue.custom_minimum_size = Vector2(136.0, 48.0)
 	b._result_continue.size_flags_horizontal = Control.SIZE_SHRINK_END
 	UIStyle.apply_button_icon(b._result_continue, "arrow", 18)
@@ -373,6 +373,7 @@ func apply_responsive_fonts() -> void:
 	b._result_subtitle.add_theme_font_size_override("font_size", font_size(17, 18))
 	b._result_body.add_theme_font_size_override("normal_font_size", font_size(18, 19))
 	b._result_body.add_theme_font_size_override("bold_font_size", font_size(18, 19))
+	b._result_continue.add_theme_font_size_override("font_size", font_size(UIStyle.PRIMARY_ACTION_FONT, 19))
 	b._result_continue.custom_minimum_size = Vector2(px(112.0, 136.0), px(40.0, 48.0))
 	b._update_auto_button()
 
