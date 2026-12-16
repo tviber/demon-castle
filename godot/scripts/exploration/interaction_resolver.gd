@@ -80,6 +80,11 @@ func _interact_npc(interaction: Dictionary) -> void:
 					_show_find(chest, message)
 			return
 	match str(npc.get("service", "")):
+		"battle":
+			exp._hud.show_message(npc["label"], npc["lines"][0])
+			exp._refresh_control_state()
+			await exp._hud.message_closed
+			exp._trigger_boss({"event": npc["battle"]})
 		"shop":
 			exp._open_shop(npc)
 		"prayer":

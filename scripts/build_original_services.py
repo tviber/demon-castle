@@ -24,7 +24,7 @@ SPECIAL = {
     (44, 0): "gift", (45, 0): "magic", (45, 4): "gift",
     (46, 0): "gift", (46, 2): "synthesis", (46, 3): "exchange",
     (49, 0): "gift", (51, 6): "prayer", (51, 11): "prayer", (51, 13): "gift",
-    (51, 14): "prayer", (51, 16): "teleport", (51, 17): "gift", (51, 18): "gift",
+    (51, 14): "prayer", (51, 16): "battle", (51, 17): "gift", (51, 18): "gift",
     (40, 4): "gift", (53, 0): "gift", (103, 0): "magic", (104, 3): "gift", (105, 1): "magic",
     (113, 0): "task", (113, 1): "task",
 }
@@ -73,7 +73,7 @@ def get_options(scene, p, service):
             target = {31: 8, 32: 104, 53: 106}[scene]
             ops.append({"label": "返回忆之小屋", "action": "teleport", "scene": target, "cost": 0})
         return ops
-    if service in ("shop", "prayer", "dialogue"):
+    if service in ("shop", "prayer", "dialogue", "battle"):
         return []
     choices = []
     for c in p["commands"]:
@@ -152,10 +152,23 @@ def compile_services(source, service_data):
     }
     for room in service_data["rooms"].values():
         room.pop("shop_interactables", None)
+    scenes = {s["scene"]: s for s in source["scenes"]}
     for ref, shop in shops.items():
+        # shop 0 <multiplier> <item ids...> scales purchases only. Always
+        # start from source prices, never from the previous generated stock.
+        listing = next(row for row in scenes[shop["source_scene"]]["shops"]
+                       if row["command_ref"] == shop["source_ref"])
+        shop["stock"] = [{"original_item_id": row["id"], "price": row["item"]["price"] * listing["kind"]}
+                         for row in listing["stock"]]
         shops_by[(shop["source_scene"], shop["source_ref"].rsplit(":", 1)[0])] = ref
     for p in shops["scene-26-main"]["stock"]:
         p["limit"] = 1
+    prayers["scene-51-lottery-100"]["prerequisite_flags"] = ["original-prayer-51-blessing-104"]
+    prayers["scene-51-lottery-1000"]["prerequisite_flags"] = ["original-event-114"]
+    prayers["scene-51-lottery-10000"]["prerequisite_flags"] = ["original-event-113", "original-event-115"]
+    for prayer in prayers.values():
+        if prayer["kind"] == "one_shot" and prayer["source_scene"] == 51:
+            prayer.update(label="普通祈祷", description="每次消耗 100 金币。")
     stone = prayers["scene-39-stone-oracle"]
     stone["enabled"] = True
     stone.pop("unavailable_reason", None)
@@ -230,7 +243,7 @@ def compile_services(source, service_data):
             if pair == (39, 2):
                 model["prayer_refs"] = ["scene-39-stone-oracle"]
             if pair in {(29, 1), (39, 1), (44, 0), (46, 0), (49, 0), (51, 13),
-                        (51, 16), (51, 17), (51, 18), (53, 0), (104, 3), (113, 0), (113, 1)}:
+                        (51, 17), (51, 18), (53, 0), (104, 3), (113, 0), (113, 1)}:
                 model["once"] = True
             if pair == (31, 2):
                 model["requires_event"] = 36
@@ -241,8 +254,20 @@ def compile_services(source, service_data):
                     "flag": "door-iron-37", "originalTrigger": 37,
                 }
                 model["once"] = True
-            if pair == (51, 14):
-                model["requires_event"] = 114
+            if pair in {(51, 13), (51, 17), (51, 18)}:
+                model["label"] = "小精灵"
+                model["options"][0]["label"] = {13: "开启高级祈祷场", 17: "开启终极祈祷场", 18: "领取十万金币"}[p["index"]]
+            if pair == (51, 17):
+                model["requires_event"] = 113
+            if pair == (51, 16):
+                # Scene 126 is an inline fight, not a walkable detour into
+                # the final maze. Resume sprite 16 only on victory.
+                model["battle"] = {"id": "demonAngel", "source_ref": p["source_ref"],
+                                   "encounter": "event-demon-angel", "npc_id": npc_id}
+                model["commands"] = []
+                victories[f"{scene}:{p['source_ref']}"] = commands(
+                    [c for c in scenes[126]["script"]["commands"] if c["op"] == "scene"]
+                    + [c for c in raw if c["op"] == "trigger"])
             if pair == (105, 1):
                 model["once"] = True
             # Legacy guards represent free operator entitlement, not earned progress.

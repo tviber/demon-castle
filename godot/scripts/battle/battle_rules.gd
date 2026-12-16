@@ -6,6 +6,8 @@ const STATUS_NAMES := {
 	"might": "战意",
 	"focus": "魔力",
 	"shield": "护盾",
+	"iron_wall": "铁壁",
+	"crystal_wall": "水晶墙",
 	"haste": "加速",
 	"chill": "霜缓",
 	"sunder": "破防",
@@ -18,6 +20,9 @@ const ELEMENT_NAMES := {
 	"holy": "神圣",
 	"dark": "暗影",
 	"arcane": "奥术",
+	"lightning": "雷电",
+	"neutral": "无属性",
+	"all": "全属性",
 }
 
 
@@ -50,6 +55,8 @@ static func effective_def(unit: Dictionary) -> float:
 	var value := float(unit.get("def", 0))
 	if status_value(unit, "shield") > 0:
 		value *= 1.45
+	if status_value(unit, "iron_wall") > 0:
+		value *= 1.28
 	if status_value(unit, "sunder") > 0:
 		value *= 0.85
 	return value
@@ -59,6 +66,8 @@ static func effective_mdef(unit: Dictionary) -> float:
 	var value := float(unit.get("mdef", unit.get("def", 0)))
 	if status_value(unit, "shield") > 0:
 		value *= 1.45
+	if status_value(unit, "crystal_wall") > 0:
+		value *= 1.28
 	if status_value(unit, "sunder") > 0:
 		value *= 0.85
 	return value
@@ -235,7 +244,9 @@ static func element_color(element: String) -> Color:
 			return Color("#f2cd67")
 		"dark":
 			return Color("#a481d0")
-		"arcane":
+		"arcane", "lightning", "neutral":
 			return Color("#73b9dd")
+		"all":
+			return Color("#f2cd67")
 		_:
 			return Color("#f2b35e")

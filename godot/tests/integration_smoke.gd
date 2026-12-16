@@ -15,6 +15,7 @@ func _ready() -> void:
 	_check(DataDB.encounters.size() >= 36, "expected at least 36 encounters")
 	_check_xp_curve()
 	_check_original_services()
+	_check_shop_prices()
 	_check_art_manifest()
 	_check_boss_routing()
 	_check_battle_stages()
@@ -281,6 +282,38 @@ func _check_battle_stages() -> void:
 	_check(DataDB.battle_map_background(109) == DataDB.rooms_walk["orig-66"].background, "throne must use the hall's own art")
 
 
+func _check_shop_prices() -> void:
+	var shop = SHOP_OVERLAY.new()
+	add_child(shop)
+	var expected := {
+		39: {41:411600, 52:357000, 84:567000, 80:420000, 81:462000, 89:336000, 88:525000, 14:231000, 15:231000},
+		51: {151:750000, 152:720000, 83:840000, 153:525000, 154:510000, 82:504000, 150:900000, 17:540000},
+	}
+	for scene in expected:
+		var room := "orig-%d" % scene
+		var ref := "scene-%d-main" % scene
+		shop.open_shop(room, "all", "", ref)
+		var stock := DataDB.shop_stock_for_room(room, scene, ref)
+		_check(stock.resolved_stock_count == expected[scene].size(), "incorrect stock: " + ref)
+		for original_id in expected[scene]:
+			var target := DataDB.original_item_target(original_id)
+			var id: String = target.target_id
+			var price: int = expected[scene][original_id]
+			var bag := GameState.equipment_bag if target.kind == "equipment" else GameState.inventory
+			var before := int(bag.get(id, 0))
+			_check(shop._stock_list.find_children("*", "Label", true, false).any(
+				func(l): return l.text == "%d G" % price), "incorrect displayed price: " + id)
+			GameState.gold = price - 1
+			shop._buy(target.kind, id)
+			_check(GameState.gold == price - 1 and int(bag.get(id, 0)) == before, "underfunded sale: " + id)
+			GameState.gold = price
+			shop._buy(target.kind, id)
+			_check(GameState.gold == 0 and int(bag.get(id, 0)) == before + 1, "wrong purchase price: " + id)
+	_check(shop._sell_price(DataDB.equipment["orig-item-82"]) == 8400, "buy multiplier leaked into resales")
+	shop.queue_free()
+	GameState.new_game()
+
+
 func _check_original_services() -> void:
 	_check(not DataDB.original_services.is_empty(), "original service data did not load")
 	var shops: Dictionary = DataDB.original_services.get("shops", {})
@@ -367,6 +400,10 @@ func _check_original_services() -> void:
 	add_child(prayer)
 	prayer.open_prayer("orig-51")
 	GameState.flags.erase("original-prayer-51-blessing-102")
+	GameState.gold = 10000
+	for price in [100, 1000, 10000]:
+		_check(not prayer._perform_prayer("scene-51-lottery-%d" % price, [0]).ok and GameState.gold == 10000,
+			"lottery bypassed the original counter's gate")
 	GameState.gold = 500
 	var blessing: Dictionary = prayer.call(
 		"_perform_prayer",
@@ -405,6 +442,18 @@ func _check_original_services() -> void:
 	_check(not bool(prayer.call("_perform_prayer", "scene-51-blessing-104").get("ok", false))
 		and GameState.gold == before_third + 1400, "third blessing repeated after reloading")
 
+	GameState.flags["original-event-114"] = true
+	GameState.gold = 10000
+	_check(not prayer._perform_prayer("scene-51-lottery-10000", [0]).ok, "114 unlocked the wrong counter")
+	_check(prayer._perform_prayer("scene-51-lottery-1000", [4, 4, 14]).ok and GameState.gold == 9000
+		and GameState.owns_equipment(DataDB.original_item_target(80).target_id), "advanced prayer did not grant its last prize")
+	GameState.flags["original-event-113"] = true
+	GameState.gold = 10000
+	_check(not prayer._perform_prayer("scene-51-lottery-10000", [0]).ok, "defeating the guard bypassed 115")
+	GameState.flags["original-event-115"] = true
+	var pair_before := GameState.item_count(fruit)
+	_check(prayer._perform_prayer("scene-51-lottery-10000", [4, 4, 8]).ok and GameState.gold == 0
+		and GameState.item_count(fruit) == pair_before + 1, "ultimate prayer did not grant its last prize")
 	GameState.gold = 100
 	var insufficient: Dictionary = prayer.call(
 		"_perform_prayer",

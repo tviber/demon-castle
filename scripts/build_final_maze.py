@@ -92,7 +92,7 @@ def apply_final_maze(data, snapshot):
                     or room_id == "orig-66" and door["room"] != "orig-65"):
                 retained.append(door)
             if room_id == "orig-63" and door["room"] == "orig-51":
-                retained.append(dict(door, sceneSpecific=True, originalSourceScene=126, one_way=False))
+                retained.append(dict(door, sceneSpecific=True, originalSourceScene=126, one_way=True))
         saved_locks = {
             next((r["originalTargetScene"] for r in door.get("originalRoutes", [])),
                  door.get("target_scene")): {

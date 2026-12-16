@@ -991,7 +991,9 @@ func _resolve_heal_skill(actor: Dictionary, skill: Dictionary, target_uid: Strin
 	var targets := _support_targets(actor, str(skill.get("target", "ally")), target_uid)
 	var animation := str(skill.get("animation", ""))
 	var element_color := BattleRules.element_color(str(skill.get("element", "holy")))
-	var heal_power := roundi(float(actor.get("mag", 0)) * float(skill.get("power", 1.0)) + float(actor.get("level", 1)) * 2.0 + 24.0)
+	var heal_power := int(skill["power"]) if bool(skill.get("flat", false)) else roundi(
+		float(actor.get("mag", 0)) * float(skill.get("power", 1.0)) + float(actor.get("level", 1)) * 2.0 + 24.0
+	)
 	for target in targets:
 		var actual := _heal_unit(target, heal_power)
 		if bool(skill.get("cleanse", false)):

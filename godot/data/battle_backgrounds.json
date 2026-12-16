@@ -7515,9 +7515,38 @@
     },
     "event-maid-alice": {
       "original_enemy_ids": [
-        67
+        69
       ],
-      "rooms": {}
+      "rooms": {
+        "catacomb-vault": {
+          "battle_map_id": 104,
+          "evidence": [
+            {
+              "kind": "fight",
+              "scene": 16,
+              "source_map": 16,
+              "ref": "sprite:0:2",
+              "battle_map_id": 104,
+              "enemies": [
+                69
+              ]
+            }
+          ]
+        }
+      },
+      "battle_map_id": 104,
+      "evidence": [
+        {
+          "kind": "fight",
+          "scene": 16,
+          "source_map": 16,
+          "ref": "sprite:0:2",
+          "battle_map_id": 104,
+          "enemies": [
+            69
+          ]
+        }
+      ]
     },
     "event-ice-demons": {
       "original_enemy_ids": [
@@ -8277,13 +8306,6 @@
       "fallback": "scene-local battle map, options.background, room, then area",
       "reason": "no source fight/roster explicitly matches every known room",
       "rooms_without_match": []
-    },
-    "event-maid-alice": {
-      "fallback": "scene-local battle map, options.background, room, then area",
-      "reason": "no source fight/roster explicitly matches every known room",
-      "rooms_without_match": [
-        "catacomb-vault"
-      ]
     },
     "event-time-gate-guardians": {
       "fallback": "scene-local battle map, options.background, room, then area",

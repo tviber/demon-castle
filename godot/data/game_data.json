@@ -2450,7 +2450,7 @@
       "mp": 9,
       "kind": "magic",
       "target": "all-enemies",
-      "element": "arcane",
+      "element": "lightning",
       "power": 0.9,
       "animation": "star",
       "magic": true,
@@ -2463,7 +2463,7 @@
       "mp": 15,
       "kind": "magic",
       "target": "all-enemies",
-      "element": "arcane",
+      "element": "lightning",
       "power": 1.18,
       "animation": "star",
       "magic": true,
@@ -2503,9 +2503,10 @@
       "kind": "heal",
       "target": "ally",
       "element": "star",
-      "power": 0.9,
+      "power": 90,
       "animation": "star",
-      "originalSkillId": 103
+      "originalSkillId": 103,
+      "flat": true
     },
     "holy-orb": {
       "id": "holy-orb",
@@ -2528,18 +2529,19 @@
       "kind": "heal",
       "target": "ally",
       "element": "star",
-      "power": 0.45,
+      "power": 45,
       "animation": "star",
-      "originalSkillId": 102
+      "originalSkillId": 102,
+      "flat": true
     },
     "blood-summon": {
       "id": "blood-summon",
       "name": "血之召唤",
-      "description": "以血之召唤醒暗影，攻击全体敌人。",
+      "description": "全属性魔法，攻击全体敌人。",
       "mp": 40,
       "kind": "magic",
       "target": "all-enemies",
-      "element": "holy",
+      "element": "all",
       "power": 3.3,
       "animation": "dark",
       "magic": true,
@@ -2578,7 +2580,7 @@
       "mp": 5,
       "kind": "magic",
       "target": "all-enemies",
-      "element": "arcane",
+      "element": "lightning",
       "power": 0.68,
       "animation": "star",
       "magic": true,
@@ -2587,11 +2589,11 @@
     "aurora": {
       "id": "aurora",
       "name": "极光",
-      "description": "召来极光，攻击全体敌人。",
+      "description": "全属性魔法，攻击全体敌人。",
       "mp": 40,
       "kind": "magic",
       "target": "all-enemies",
-      "element": "holy",
+      "element": "all",
       "power": 2.4,
       "animation": "holy",
       "magic": true,
@@ -2606,7 +2608,7 @@
       "target": "ally",
       "element": "arcane",
       "power": 0,
-      "status": "shield",
+      "status": "crystal_wall",
       "statusTurns": 2,
       "animation": "star",
       "originalSkillId": 106
@@ -2618,7 +2620,7 @@
       "mp": 20,
       "kind": "magic",
       "target": "all-enemies",
-      "element": "arcane",
+      "element": "neutral",
       "power": 1.5,
       "animation": "thrust",
       "magic": true,
@@ -2633,7 +2635,7 @@
       "target": "ally",
       "element": "physical",
       "power": 0,
-      "status": "shield",
+      "status": "iron_wall",
       "statusTurns": 2,
       "animation": "axe",
       "originalSkillId": 105
@@ -2645,7 +2647,7 @@
       "mp": 15,
       "kind": "magic",
       "target": "enemy",
-      "element": "arcane",
+      "element": "neutral",
       "power": 2.8,
       "animation": "axe",
       "magic": true,
@@ -2659,9 +2661,10 @@
       "kind": "heal",
       "target": "all-allies",
       "element": "holy",
-      "power": 1.2,
+      "power": 120,
       "animation": "holy",
-      "originalSkillId": 104
+      "originalSkillId": 104,
+      "flat": true
     },
     "blessing": {
       "id": "blessing",
@@ -2692,11 +2695,11 @@
     "asura-flash": {
       "id": "asura-flash",
       "name": "斩魔狂舞",
-      "description": "阿修罗的终极魔法，攻击全体敌人。",
+      "description": "全属性魔法，攻击全体敌人。",
       "mp": 50,
       "kind": "magic",
       "target": "all-enemies",
-      "element": "holy",
+      "element": "all",
       "power": 2.7,
       "animation": "slash",
       "magic": true,
@@ -3088,7 +3091,14 @@
         0,
         133
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "drops": [
+        {
+          "item": "orig-item-86",
+          "chance": 1.0,
+          "amount": 1
+        }
+      ]
     },
     "boss-ice-apostle": {
       "id": "boss-ice-apostle",
@@ -4607,7 +4617,14 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "drops": [
+        {
+          "item": "golden-potion",
+          "chance": 0.05,
+          "amount": 1
+        }
+      ]
     },
     "orig-dancing-coffin": {
       "id": "orig-dancing-coffin",
@@ -4750,7 +4767,14 @@
         130,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "drops": [
+        {
+          "item": "relic-moon",
+          "chance": 0.03,
+          "amount": 1
+        }
+      ]
     },
     "orig-fire-medusa": {
       "id": "orig-fire-medusa",
@@ -5602,13 +5626,6 @@
           "magic": true,
           "target": "all",
           "originalSkillId": 148
-        },
-        {
-          "name": "逃跑",
-          "kind": "flee",
-          "power": 0,
-          "weight": 1,
-          "element": "physical"
         }
       ],
       "luck": 99,
@@ -5616,21 +5633,48 @@
       "ai": {
         "sequence": [
           "热血",
-          "热血",
+          "攻击",
           "攻击",
           "凤凰烈焰",
-          "逃跑"
+          "攻击"
         ]
       },
-      "originalFighterId": 67,
+      "originalFighterId": 69,
       "originalAi": [
         146,
-        146,
+        0,
         0,
         148,
-        -1
+        0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "drops": [
+        {
+          "item": "life-fruit",
+          "chance": 0.05,
+          "amount": 1
+        },
+        {
+          "item": "magic-fruit",
+          "chance": 0.05,
+          "amount": 1
+        },
+        {
+          "item": "power-fruit",
+          "chance": 0.05,
+          "amount": 1
+        },
+        {
+          "item": "wisdom-fruit",
+          "chance": 0.05,
+          "amount": 1
+        },
+        {
+          "item": "speed-fruit",
+          "chance": 0.05,
+          "amount": 1
+        }
+      ]
     },
     "event-ice-demon": {
       "id": "event-ice-demon",
@@ -5810,7 +5854,14 @@
         122,
         122
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "drops": [
+        {
+          "item": "orig-material-31",
+          "chance": 0.99,
+          "amount": 1
+        }
+      ]
     },
     "event-dark-duke": {
       "id": "event-dark-duke",
@@ -5873,6 +5924,11 @@
       "luck": 5,
       "exp": 1600,
       "drops": [
+        {
+          "item": "orig-material-26",
+          "chance": 1.0,
+          "amount": 1
+        },
         {
           "item": "weapon-simpe-lion",
           "chance": 1.0,
@@ -6003,7 +6059,19 @@
         138,
         138
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "drops": [
+        {
+          "item": "orig-material-26",
+          "chance": 1.0,
+          "amount": 1
+        },
+        {
+          "item": "orig-item-156",
+          "chance": 1.0,
+          "amount": 1
+        }
+      ]
     },
     "dracula-fake": {
       "id": "dracula-fake",
@@ -6542,12 +6610,12 @@
           "amount": 1
         },
         {
-          "item": "orig-item-80",
+          "item": "relic-bloodstone",
           "chance": 0.05,
           "amount": 1
         },
         {
-          "item": "orig-item-81",
+          "item": "relic-rose-mirror",
           "chance": 0.05,
           "amount": 1
         },
@@ -9246,10 +9314,6 @@
           {
             "type": "chapter",
             "amount": 3
-          },
-          {
-            "type": "equipment",
-            "id": "armor-helen-aurora"
           }
         ]
       },
@@ -9383,10 +9447,6 @@
           {
             "type": "chapter",
             "amount": 4
-          },
-          {
-            "type": "equipment",
-            "id": "weapon-simpe-lion"
           }
         ],
         "stage": {
@@ -13336,69 +13396,6 @@
             "text": "这里的宝箱由我们看守，不许靠近。"
           }
         ]
-      },
-      "event-demon-angel-entry": {
-        "id": "event-demon-angel-entry",
-        "title": "恶魔天使",
-        "subtitle": "最终迷宫",
-        "background": "/assets/backdrops/bg-maze.webp",
-        "stage": {
-          "room": "orig-63",
-          "label": "最终迷宫",
-          "focus": [
-            9,
-            12
-          ],
-          "actors": [
-            {
-              "id": "orig-demon-angel",
-              "kind": "enemy",
-              "tile": [
-                9,
-                11
-              ],
-              "dir": "down"
-            },
-            {
-              "id": "kong",
-              "kind": "hero",
-              "tile": [
-                9,
-                13
-              ],
-              "dir": "up"
-            },
-            {
-              "id": "helen",
-              "kind": "hero",
-              "tile": [
-                8,
-                13
-              ],
-              "dir": "up"
-            }
-          ]
-        },
-        "lines": [
-          {
-            "speaker": "恶魔天使",
-            "portrait": "orig-demon-angel",
-            "text": "想要通过这里，就先过我这一关。"
-          },
-          {
-            "speaker": "箜",
-            "portrait": "kong",
-            "text": "让开，我们没有时间和你纠缠。"
-          },
-          {
-            "speaker": "恶魔天使",
-            "portrait": "orig-demon-angel",
-            "text": "那就让我看看圣之血源战士的本事。"
-          }
-        ],
-        "next_battle": {
-          "encounter": "event-demon-angel"
-        }
       },
       "event-maid-alice-defeat": {
         "id": "event-maid-alice-defeat",

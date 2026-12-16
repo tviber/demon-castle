@@ -1506,9 +1506,9 @@ def original_party_skill_grants() -> dict[str, set[int]]:
         if not isinstance(scene, dict):
             continue
         commands: list[Any] = list(scene.get("entry_commands", []) or [])
-        for hotspot in scene.get("hotspots", []) or []:
-            if isinstance(hotspot, dict):
-                commands.extend(hotspot.get("commands", []) or [])
+        for source in [*scene.get("hotspots", []), *scene.get("sprites", [])]:
+            if isinstance(source, dict):
+                commands.extend(source.get("commands", []) or [])
         for command in commands:
             if not isinstance(command, dict) or command.get("op") != "magic":
                 continue
@@ -1556,6 +1556,8 @@ def validate_party_skill_record(
     effect = int(properties[4])
     power = int(properties[5])
     mp_cost = int(properties[2])
+    if skill.get("name") != name:
+        report.error(f"hero {hero_id}: original skill {skill_id!r} must be named {name!r}")
     if int(skill.get("mp", -1)) != mp_cost:
         report.error(
             f"hero {hero_id}: skill {skill_id!r} {name!r} costs {mp_cost} MP in "
@@ -1573,14 +1575,20 @@ def validate_party_skill_record(
                 f"hero {hero_id}: original skill {skill_id} {name!r} revives at "
                 f"{int(ratio * 100)}% HP; data says {skill.get('healRatio')}"
             )
-        return
-    if effect == 2:
-        if str(skill.get("kind", "")) != "magic":
+    elif effect == 2:
+        if skill.get("kind") != "magic" or not skill.get("magic"):
             report.error(
                 f"hero {hero_id}: original skill {skill_id} {name!r} deals magic "
                 f"damage (the original engine always uses MAG); kind must be "
                 f"'magic', found {skill.get('kind')!r}"
             )
+        source_text = str(record.get("description") or "")
+        element = next((key for marker, key in (
+            ("全属性", "all"), ("无属性", "neutral"), ("光属性", "holy"),
+            ("光系", "holy"), ("雷系", "lightning"), ("冰系", "ice"), ("炎系", "fire"),
+        ) if marker in source_text), None)
+        if element is not None and skill.get("element") != element:
+            report.error(f"hero {hero_id}: original skill {name!r} must describe element {element!r}")
         expected_power = round(power / 100.0, 3)
         if abs(float(skill.get("power", 0.0)) - expected_power) > 0.011:
             report.error(
@@ -1593,11 +1601,9 @@ def validate_party_skill_record(
                 f"hero {hero_id}: original skill {skill_id} {name!r} heals; kind "
                 f"must be 'heal', found {skill.get('kind')!r}"
             )
-        expected_power = round(power / 100.0, 3)
-        if abs(float(skill.get("power", 0.0)) - expected_power) > 0.011:
+        if not bool(skill.get("flat")) or skill.get("power") != power:
             report.error(
-                f"hero {hero_id}: original skill {skill_id} {name!r} heals with "
-                f"power {expected_power}; data says {skill.get('power')}"
+                f"hero {hero_id}: original skill {name!r} must restore {power} HP flat"
             )
     else:
         if str(skill.get("kind", "")) != "buff":
@@ -1605,6 +1611,14 @@ def validate_party_skill_record(
                 f"hero {hero_id}: original skill {skill_id} {name!r} is a buff; "
                 f"kind must be 'buff', found {skill.get('kind')!r}"
             )
+        effects = record.get("effects") or []
+        if effects in ([8, 2, 28, 2], [9, 2, 28, 2]):
+            status = "iron_wall" if effects[0] == 8 else "crystal_wall"
+            if skill.get("status") != status or skill.get("statusTurns") != effects[3]:
+                report.error(
+                    f"hero {hero_id}: original skill {name!r} must use {status} "
+                    f"for {effects[3]} turns"
+                )
     target = str(skill.get("target", ""))
     expected = expected_skill_target(skill_type)
     if target != expected:
@@ -1627,7 +1641,9 @@ def validate_hero_skill_grants(
         return
     grants = original_party_skill_grants()
     scripted: dict[str, set[int]] = {}
-    for commands in load_json(GODOT / "data" / "original_services.json")["entry_scripts"].values():
+    services = load_json(GODOT / "data" / "original_services.json")
+    for commands in [*services["entry_scripts"].values(),
+                     *(npc.get("commands", []) for npc in services["npcs"].values())]:
         for command in commands:
             args = command["args"]
             if command["op"] == "magic" and len(args) == 3 and args[0] == "1":
@@ -1672,10 +1688,13 @@ def validate_hero_skill_grants(
                 )
         for original_id in scripted.get(hero_id, set()):
             if original_id in owned:
-                report.error(f"hero {hero_id}: story spell {original_id} also granted by level")
+                # The free finale and early recruit give the same Asura spells.
+                if hero_id != "asura" or original_id not in (104, 107, 114):
+                    report.error(f"hero {hero_id}: story spell {original_id} also granted by level")
+                continue
             matches = [(k, v) for k, v in skills.items() if v.get("originalSkillId") == original_id]
             if len(matches) != 1 or original_id not in grants.get(hero_id, set()):
-                report.error(f"hero {hero_id}: invalid entry spell {original_id}")
+                report.error(f"hero {hero_id}: invalid script grant {original_id}")
                 continue
             skill_id, skill = matches[0]
             owned[original_id] = skill
