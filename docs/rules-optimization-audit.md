@@ -85,3 +85,7 @@
 
 `scripts/ci.sh` 仍须通过内容校验、18 场景、39 按键路线、手工启动与三平台数据包检查。平台原生启动、签名和哈希检查不在此次清理范围内。
 
+
+## 反查微基准
+
+Godot 4.7.2 headless，Linux x86_64（Xeon Platinum 8573C），使用同一隔离项目、同一 `game_data.json`（Git blob `74bf49a32de60305254939cb296fb631a4cd4650`）。用 `--headless --path <隔离项目> --script <测试脚本>` 启动；脚本就绪后依次枚举 37 个物品和 57 个装备的 `originalItemId`，循环 100 次，将每次 `DataDB.original_item_target(id).target_id` 追加到数组。以 `Time.get_ticks_usec()` 仅测循环，比较 `f5f53c0` 与优化版各七次中位数：每 9,400 次查找 **167,612 → 10,447 μs**，输出数组哈希均为 `2410047084`。这是目录反查的微基准，不是游戏帧率、加载速度或 CI 耗时。

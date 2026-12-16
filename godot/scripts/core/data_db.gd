@@ -152,7 +152,7 @@ func _load_json(path: String) -> Dictionary:
 
 func room(room_id: String, scene := -1) -> Dictionary:
 	var raw: Variant = rooms_walk.get(room_id, {})
-	if not (raw is Dictionary):
+	if not raw is Dictionary or raw.is_empty():
 		return {}
 	var room_data: Dictionary = raw.duplicate(true)
 	if scene < 0 and room_id != GameState.current_room:

@@ -45,6 +45,8 @@ func _route() -> bool:
 	if not await _walk(Vector2i(2, 10)):
 		return false
 	_check(not _world._terrain_walkable(_world.room, Vector2i(1, 10)), "source wall missing")
+	_check(DataDB.room("missing-room-for-probe", 60).is_empty() and GameState.current_original_scene == 60,
+		"unknown target with explicit source scene is not a room")
 	var other := DataDB.room(_world.current_room_id, 67)
 	_check(_world._terrain_walkable(other, Vector2i(1, 10)) and not _world._terrain_walkable(other, Vector2i(17, 10))
 		and GameState.current_original_scene == 60, "destination collision leaked from active scene")
