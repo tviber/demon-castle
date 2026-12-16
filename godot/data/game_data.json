@@ -3498,7 +3498,7 @@
     },
     "blood-bat": {
       "id": "blood-bat",
-      "sprite_id": "wraith",
+      "sprite_id": "orig-blood-bat",
       "name": "吸血蝙蝠",
       "english": "BLOOD BAT",
       "title": "",
@@ -5521,7 +5521,7 @@
       "element": "dark",
       "boss": true,
       "skills": [],
-      "sprite_id": "gargoyle",
+      "sprite_id": "event-demon-cross",
       "moves": [
         {
           "name": "攻击",
@@ -5598,7 +5598,7 @@
       "element": "dark",
       "boss": true,
       "skills": [],
-      "sprite_id": "orig-demon-maid",
+      "sprite_id": "event-maid-alice",
       "moves": [
         {
           "name": "热血",
@@ -5879,7 +5879,7 @@
       "element": "dark",
       "boss": true,
       "skills": [],
-      "sprite_id": "boss-william",
+      "sprite_id": "event-dark-duke",
       "moves": [
         {
           "name": "攻击",
@@ -5988,7 +5988,7 @@
       "element": "dark",
       "boss": true,
       "skills": [],
-      "sprite_id": "boss-fire-apostle",
+      "sprite_id": "event-dark-dragon-knight",
       "moves": [
         {
           "name": "攻击",
@@ -6729,7 +6729,7 @@
       "id": "orig-demon-angel",
       "name": "恶魔天使",
       "title": "",
-      "sprite_id": "orig-demon-angel",
+      "sprite_id": "orig-night-angel",
       "level": 22,
       "hp": 1500,
       "mp": 9,

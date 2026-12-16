@@ -392,16 +392,29 @@ func _add_fairy(root: Node2D, art: int, phase: float) -> void:
 	})
 
 
+# The generated HD strips contain the source's front-facing row only.
+# Other source orientations keep their existing original sprite sheets.
+const HD_MAP_NPC_ART := [12, 13]
+const ORIGINAL_MAP_NPC_CELL := Vector2(18, 30)
+const HD_MAP_NPC_SCALE := 6.0
+
+
 func _add_map_npc(root: Node2D, data: Dictionary, art: int, phase: float) -> void:
 	var npc := DataDB.original_npc(data["id"])
 	var sheet: Dictionary = npc.get("map_sheet", {})
-	var path := "res://assets/characters/npc/source_sprites/%d.png" % art
-	if sheet.is_empty() or not ResourceLoader.exists(path):
+	if sheet.is_empty():
+		push_error("Missing NPC sprite layout for %s (art %d)" % [data["id"], art])
+		return
+	var row := int(sheet["row"])
+	var hd := art in HD_MAP_NPC_ART and row == 2
+	var cell := ORIGINAL_MAP_NPC_CELL * (HD_MAP_NPC_SCALE if hd else 1.0)
+	var path := "res://assets/characters/npc/source_sprites/%d%s" % [art, "-hd.webp" if hd else ".png"]
+	if not ResourceLoader.exists(path):
 		push_error("Missing NPC sprite for %s (art %d)" % [data["id"], art])
 		return
 	var texture := load(path) as Texture2D
 	var columns := int(sheet["columns"])
-	if texture == null or texture.get_size() != Vector2(columns * 18, 120):
+	if texture == null or texture.get_size() != Vector2(columns * cell.x, cell.y * (1 if hd else 4)):
 		push_error("Invalid NPC sprite sheet: " + path)
 		return
 	# Source sprites use 18×30 cells on a 16×16 tile grid. Anchor the
@@ -411,11 +424,11 @@ func _add_map_npc(root: Node2D, data: Dictionary, art: int, phase: float) -> voi
 	actor.texture = texture
 	actor.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	actor.region_enabled = true
-	actor.scale = Vector2.ONE * (exp.tile_size / 16.0)
-	actor.position.y = (exp.tile_size - 30.0 * actor.scale.y) * 0.5
+	actor.scale = Vector2.ONE * (exp.tile_size / 16.0) * (ORIGINAL_MAP_NPC_CELL.y / cell.y)
+	actor.position.y = (exp.tile_size - cell.y * actor.scale.y) * 0.5
 	var frames := []
 	for col in columns:
-		frames.append(Rect2(col * 18, int(sheet["row"]) * 30, 18, 30))
+		frames.append(Rect2(Vector2(col * cell.x, 0.0 if hd else row * cell.y), cell))
 	actor.region_rect = frames[0]
 	root.add_child(actor)
 	if sheet["animated"]:

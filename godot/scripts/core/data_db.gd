@@ -585,7 +585,8 @@ func enemy_art(enemy_id: String) -> String:
 
 # Preserve the former 1024px portrait's minimum drawn height for the shared animation frame.
 func enemy_scale(tex: Texture2D, height: float, minimum: float, maximum: float) -> float:
-	var ratio := 1024.0 / tex.get_height() if tex is AtlasTexture else 1.0
+	var legacy_atlas: bool = tex is AtlasTexture and not bool(tex.get_meta("native_enemy_scale", false))
+	var ratio := 1024.0 / tex.get_height() if legacy_atlas else 1.0
 	return clampf(height / maxf(tex.get_height(), 1.0), minimum * ratio, maximum * ratio)
 
 
