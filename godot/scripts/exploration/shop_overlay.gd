@@ -272,7 +272,7 @@ func _sell_price(definition: Dictionary) -> int:
 
 
 func _sell(kind: String, id: String) -> void:
-	if not visible:
+	if not visible or not _selling:
 		return
 	if _shop_stock().is_empty() or DataDB.shop_scene_for_room(_room_id) != _scene_id:
 		return

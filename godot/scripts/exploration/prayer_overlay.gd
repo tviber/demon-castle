@@ -252,8 +252,8 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 		branch = _resolve_prayer_branch(prayer.get("tree", {}), rolls, cursor, roll_path)
 		if branch.is_empty():
 			return _prayer_failure("这份祝福暂时无法领取。", "invalid_branch")
-	var effects_value: Variant = branch.get("effects", [])
-	if not (effects_value is Array):
+	var effects_value: Variant = branch.get("effects")
+	if not effects_value is Array or effects_value.is_empty():
 		return _prayer_failure("这份祝福暂时无法领取。", "invalid_effect")
 	var effects: Array = effects_value
 	var validation := _resolve_prayer_rewards(effects)

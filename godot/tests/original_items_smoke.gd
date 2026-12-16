@@ -22,6 +22,9 @@ func _ready() -> void:
 
 
 func _check_source_ids_and_drops() -> void:
+	# Required source IDs independently of what happens to be in the catalog.
+	for source in [6, 7, 8, 9, 10, 11, 18, 20, 21, 22, 37, 38, 39, 108]:
+		_check(not DataDB.original_item_target(source).is_empty(), "Missing original item ID " + str(source))
 	var seen := {}
 	for kind in ["item", "equipment"]:
 		var catalog := DataDB.items if kind == "item" else DataDB.equipment

@@ -387,10 +387,21 @@ func _check_original_services() -> void:
 		GameState.item_count("potion") == potions_before + 1,
 		"orig-50 purchase did not add the potion"
 	)
-	shop.close_shop()
 	var balance := GameState.gold
+	var quantity := GameState.item_count("potion")
+	shop._sell("item", "potion")
+	_check(GameState.gold == balance and GameState.item_count("potion") == quantity, "stale sale in buy mode")
+	shop._mode_button.pressed.emit()
 	shop._buy("item", "potion")
-	_check(GameState.gold == balance, "stale purchase after closing the shop")
+	_check(GameState.gold == balance and GameState.item_count("potion") == quantity, "stale buy in sell mode")
+	shop._sell("item", "potion")
+	balance += shop._sell_price(DataDB.items["potion"])
+	quantity -= 1
+	_check(GameState.gold == balance and GameState.item_count("potion") == quantity, "valid sale rejected")
+	shop.close_shop()
+	shop._buy("item", "potion")
+	shop._sell("item", "potion")
+	_check(GameState.gold == balance and GameState.item_count("potion") == quantity, "stale callback after closing shop")
 	shop.open_shop("library-atrium")
 	gold_before = GameState.gold
 	shop.call("_buy_item", "potion")
@@ -513,6 +524,21 @@ func _check_original_services() -> void:
 		"split costs overdrew one stone")
 	_check(not prayer._resolve_prayer_rewards([{"type": "item", "target_id": "potion", "quantity": -1}]).ok,
 		"negative quantity turned into a reward")
+	var oracle: Dictionary = prayers["scene-39-stone-oracle"]
+	var valid_tree: Dictionary = oracle["tree"]
+	var had_cost := oracle.has("cost")
+	var old_cost: Variant = oracle.get("cost")
+	oracle["cost"] = 40
+	for malformed in [{"choices": []}, {"choices": [{"label": "broken"}]}, {"effects": []}]:
+		oracle["tree"] = malformed
+		var bad: Dictionary = prayer._perform_prayer("scene-39-stone-oracle", [0])
+		_check(not bad.ok and GameState.gold == 500 and GameState.item_count(stone) == 1,
+			"invalid prayer leaf charged money or consumed a stone")
+	oracle["tree"] = valid_tree
+	if had_cost:
+		oracle["cost"] = old_cost
+	else:
+		oracle.erase("cost")
 	var first: Dictionary = prayer._perform_prayer("scene-39-stone-oracle", [0])
 	_check(first.ok and GameState.item_count(stone) == 0 and first.message == prayer._feedback.text,
 		"stone debit or reward display failed")
