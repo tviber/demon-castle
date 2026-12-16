@@ -189,7 +189,7 @@ func _add_stock_row(icon_id: String, title_value: String, description: String, p
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row_panel.add_child(row)
-	row.add_child(UIStyle.make_item_icon(icon_id, 28, UIStyle.TEXT))
+	row.add_child(UIStyle.make_item_icon(icon_id, 28))
 	var text_content := VBoxContainer.new()
 	text_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text_content.add_theme_constant_override("separation", 1)

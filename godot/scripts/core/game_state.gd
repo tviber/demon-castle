@@ -30,6 +30,7 @@ const MAX_LEVEL := 25
 # l.java adds the whole party to a fight, so six is the roster ceiling.
 const MAX_PARTY_MEMBERS := 6
 const STAT_KEYS := ["hp", "mp", "atk", "def", "mag", "mdef", "spd", "luck"]
+const FRUIT_STATS := {"hp": "生命上限", "mp": "魔力上限", "atk": "物攻", "mag": "魔攻", "spd": "速度"}
 
 var current_room := "gate-approach"
 var current_original_scene := -1
@@ -157,6 +158,10 @@ func effective_hero_stats_for(character_id: String, hero: Dictionary) -> Diction
 		var offset: int = maxi(0, level - start_level)
 		for stat in STAT_KEYS:
 			stats[stat] = roundi(float(base.get(stat, 0)) + float(growth.get(stat, 0)) * offset)
+	# Original fruits raise the base stat before equipment bonuses are applied.
+	var fruit_bonus: Dictionary = hero.get("fruit_bonus", {})
+	for stat in FRUIT_STATS:
+		stats[stat] = int(stats[stat]) + int(fruit_bonus.get(stat, 0))
 	var equipped: Dictionary = hero.get("equipment", {})
 	for slot in ["weapon", "armor", "relic"]:
 		var equipment_id: String = str(equipped.get(slot, ""))
@@ -507,6 +512,23 @@ func _use_party_item(item_id: String, item: Dictionary, use: Dictionary) -> Dict
 	return {"ok": true, "message": "全体同伴恢复了生命与魔力。"}
 
 
+func _use_fruit(item_id: String, hero: Dictionary, hero_name: String, bonus: Dictionary) -> Dictionary:
+	if int(hero.get("hp", 0)) <= 0:
+		return {"ok": false, "message": "%s 已倒下，请先使用复活道具。" % hero_name}
+	var permanent: Dictionary = hero.get("fruit_bonus", {}).duplicate()
+	var changes: Array[String] = []
+	for stat in FRUIT_STATS:
+		var amount := int(bonus.get(stat, 0))
+		if amount > 0:
+			permanent[stat] = int(permanent.get(stat, 0)) + amount
+			changes.append("%s +%d" % [FRUIT_STATS[stat], amount])
+	if changes.is_empty():
+		return {"ok": false, "message": "该道具无法在这里直接使用。"}
+	hero["fruit_bonus"] = permanent
+	spend_item(item_id)
+	return {"ok": true, "message": "%s 的%s（永久）。" % [hero_name, "、".join(changes)]}
+
+
 func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 	item_id = DataDB.canonical_item_id(item_id)
 	if item_count(item_id) < 1:
@@ -521,6 +543,8 @@ func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 		return _use_party_item(item_id, item, use)
 	var hero: Dictionary = party[character_id]
 	var hero_name := str(DataDB.characters.get(character_id, {}).get("name", character_id))
+	if use.get("kind") == "fruit":
+		return _use_fruit(item_id, hero, hero_name, use.get("bonus", {}))
 	var stats := effective_hero_stats_for(character_id, hero)
 	var max_hp := maxi(1, int(stats.get("hp", 1)))
 	var max_mp := maxi(0, int(stats.get("mp", 0)))
@@ -859,6 +883,13 @@ func _valid_save_data(value: Dictionary) -> bool:
 	for hero in heroes.values():
 		if not hero is Dictionary or not hero.get("equipment") is Dictionary:
 			return false
+		if hero.has("fruit_bonus"):
+			if not hero["fruit_bonus"] is Dictionary:
+				return false
+			for stat in hero["fruit_bonus"]:
+				var amount: Variant = hero["fruit_bonus"][stat]
+				if not FRUIT_STATS.has(stat) or not (amount is int or amount is float) or amount < 0 or amount != int(amount):
+					return false
 		for key in ["level", "hp", "mp", "xp"]:
 			var field: Variant = hero.get(key)
 			if not (field is int or field is float):

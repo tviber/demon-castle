@@ -2213,48 +2213,94 @@
       "id": "life-fruit",
       "name": "生命果实",
       "description": "生命值上限+3。",
-      "category": "treasure",
+      "category": "consumable",
       "price": 1000,
+      "use": {
+        "kind": "fruit",
+        "target": "ally",
+        "bonus": {
+          "hp": 3
+        }
+      },
       "originalItemId": 12
     },
     "magic-fruit": {
       "id": "magic-fruit",
       "name": "魔法果实",
       "description": "魔法值上限+2。",
-      "category": "treasure",
+      "category": "consumable",
       "price": 1000,
+      "use": {
+        "kind": "fruit",
+        "target": "ally",
+        "bonus": {
+          "mp": 2
+        }
+      },
       "originalItemId": 13
     },
     "power-fruit": {
       "id": "power-fruit",
       "name": "力量果实",
       "description": "物理攻击上限+3。",
-      "category": "treasure",
+      "category": "consumable",
       "price": 5500,
+      "use": {
+        "kind": "fruit",
+        "target": "ally",
+        "bonus": {
+          "atk": 3
+        }
+      },
       "originalItemId": 14
     },
     "wisdom-fruit": {
       "id": "wisdom-fruit",
       "name": "智慧果实",
       "description": "魔法攻击上限+2。",
-      "category": "treasure",
+      "category": "consumable",
       "price": 5500,
+      "use": {
+        "kind": "fruit",
+        "target": "ally",
+        "bonus": {
+          "mag": 2
+        }
+      },
       "originalItemId": 15
     },
     "speed-fruit": {
       "id": "speed-fruit",
       "name": "速度果实",
       "description": "速度上限+2。",
-      "category": "treasure",
+      "category": "consumable",
       "price": 1000,
+      "use": {
+        "kind": "fruit",
+        "target": "ally",
+        "bonus": {
+          "spd": 2
+        }
+      },
       "originalItemId": 16
     },
     "courage-fruit": {
       "id": "courage-fruit",
       "name": "勇气果实",
-      "description": "全属性上限提升。",
-      "category": "treasure",
+      "description": "生命、魔力、物攻、魔攻和速度各+2。",
+      "category": "consumable",
       "price": 18000,
+      "use": {
+        "kind": "fruit",
+        "target": "ally",
+        "bonus": {
+          "hp": 2,
+          "mp": 2,
+          "atk": 2,
+          "mag": 2,
+          "spd": 2
+        }
+      },
       "originalItemId": 17
     },
     "orig-book-27": {

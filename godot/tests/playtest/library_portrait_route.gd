@@ -19,13 +19,10 @@ func _talk(rescued: bool, screenshots: String) -> void:
 	var before := GameState.inventory.duplicate()
 	await _tap(KEY_RIGHT)
 	var panel: Node = world._active_overlay if world._overlay_open else world._hud
-	var has_portrait := false
-	for bust in panel.find_children("*", "TextureRect", true, false):
-		if bust.is_visible_in_tree() and bust.texture == load("res://assets/characters/npc/fairy-guide-portrait.png") and bust.size.x > 0 and bust.size.y > 0:
-			has_portrait = true
+	var card: Control = world._active_overlay.dialogue if world._overlay_open else world._hud.dialogue
 	var missing := "我的同伴不见了"
 	var thanks := "谢谢你救了我的同伴，长桌子上有一本(魔法书)"
-	_expect("visible blue fairy portrait and only the correct branch", has_portrait and not world._can_accept_world_input() and
+	_expect("blue fairy displays only the correct branch without a portrait", _without_portrait(card) and not world._can_accept_world_input() and
 		_contains(panel, thanks if rescued else missing) and not _contains(panel, missing if rescued else thanks))
 	await _shot(screenshots, "library-thanks" if rescued else "library-missing")
 	await _dismiss()

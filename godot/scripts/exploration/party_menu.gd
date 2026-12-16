@@ -51,12 +51,15 @@ var _selected_id := ""
 var _layer := LAYER_MAIN
 var _pending_item_id := ""
 
-var _breadcrumb_label: Label
+var _page_title: Label
 var _header_meta: Label
 var _nav_buttons: Dictionary = {}
 var _content_box: VBoxContainer
 var _feedback_label: Label
 var _back_button: Button
+var _nav_panel: PanelContainer
+var _frame_panel: PanelContainer
+var _menu_body: VBoxContainer
 
 # View builder split out of this file; state/logic stay here.
 var _menu_views
@@ -108,56 +111,54 @@ func handle_back() -> bool:
 
 
 func _build_interface() -> void:
-	var compact := UILayout.is_compact(self)
-	var design := UILayout.design_size(self)
-	var minimum := Vector2(
-		minf(1040.0, design.x - 24.0) if compact else minf(980.0, design.x - 64.0),
-		minf(640.0, design.y - 24.0) if compact else minf(594.0, design.y - 72.0)
-	)
-	var root := UIStyle.add_centered_panel(self, minimum, 10, 0.16, not compact)
+	var root := UIStyle.add_centered_panel(self, Vector2.ZERO, 12, 0.30)
+	_frame_panel = root.get_parent() as PanelContainer
+	_menu_body = root
 
-	# Top bar: breadcrumb + gold/location meta
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
 	root.add_child(header)
-	header.add_child(UIStyle.make_icon("crown", 22, UIStyle.GOLD))
-	_breadcrumb_label = UIStyle.make_heading("主菜单", 26, UIStyle.TEXT)
-	_breadcrumb_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_breadcrumb_label)
-	_header_meta = UIStyle.make_label("", 16, UIStyle.GOLD)
+	var crest := UIStyle.make_icon("crown", 25, UIStyle.GOLD)
+	crest.size_flags_vertical = SIZE_SHRINK_CENTER
+	header.add_child(crest)
+	_page_title = UIStyle.make_heading("队伍总览", 28, UIStyle.TEXT)
+	_page_title.size_flags_horizontal = SIZE_EXPAND_FILL
+	_page_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header.add_child(_page_title)
+	_header_meta = UIStyle.make_label("", 17, UIStyle.TEXT_MUTED)
 	_header_meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_header_meta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_header_meta)
 
 	root.add_child(UIStyle.indigo_rule())
 
-	# Detail workspace + right-side command rail
 	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 14)
+	body.size_flags_vertical = SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 16)
 	root.add_child(body)
 
-	var sidebar_panel := PanelContainer.new()
-	sidebar_panel.custom_minimum_size = Vector2(168.0 if compact else 192.0, 0.0)
-	sidebar_panel.add_theme_stylebox_override("panel", UIStyle.indigo_frame(10, 12))
-	body.add_child(sidebar_panel)
+	_nav_panel = PanelContainer.new()
+	var rail := UIStyle.row_style(false, Color("182137"), 14)
+	rail.set_content_margin_all(6)
+	_nav_panel.add_theme_stylebox_override("panel", rail)
+	body.add_child(_nav_panel)
 
 	var sidebar := VBoxContainer.new()
-	sidebar.add_theme_constant_override("separation", 3)
+	sidebar.add_theme_constant_override("separation", 2)
 	var nav_scroll := ScrollContainer.new()
 	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	nav_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	UIStyle.apply_scroll_theme(nav_scroll)
 	UIStyle.enable_touch_scroll(nav_scroll)
 	sidebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sidebar_panel.add_child(nav_scroll)
+	_nav_panel.add_child(nav_scroll)
 	nav_scroll.add_child(sidebar)
 
 	var nav_defs := [
 		[LAYER_MAIN, "队伍总览", "crown"],
 		[LAYER_ITEMS, "道具", "flask"],
 		[LAYER_EQUIPMENT, "装备", "sword"],
-		[LAYER_STATUS, "状态技能", "scroll"],
+		[LAYER_STATUS, "状态与技能", "book-open"],
 		[LAYER_FORMATION, "编队", "shield"],
 		[LAYER_MISSIONS, "任务", "scroll"],
 		[LAYER_SYSTEM, "系统", "settings"],
@@ -166,20 +167,22 @@ func _build_interface() -> void:
 		var key := str(entry[0])
 		var button := Button.new()
 		button.text = str(entry[1])
-		button.custom_minimum_size = Vector2(0, 44)
+		button.custom_minimum_size.y = 40
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 18)
-		button.set_meta("nav_icon", str(entry[2]))
-		UIStyle.indigo_action(button, true)
+		UIStyle.apply_button_icon(button, str(entry[2]), 17)
+		button.add_theme_constant_override("h_separation", 8)
 		button.pressed.connect(_select_layer.bind(key))
 		sidebar.add_child(button)
 		_nav_buttons[key] = button
 
 	var map_button := UIStyle.make_button("地图", func() -> void: map_requested.emit(), 17)
-	map_button.custom_minimum_size.y = 44
+	map_button.custom_minimum_size.y = 38
 	map_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	UIStyle.indigo_action(map_button, true)
+	UIStyle.apply_button_icon(map_button, "book-open", 17)
+	map_button.add_theme_constant_override("h_separation", 8)
+	_style_nav(map_button, false)
 	sidebar.add_child(map_button)
 
 	# Workspace scroll
@@ -194,15 +197,15 @@ func _build_interface() -> void:
 	body.move_child(scroll, 0)
 
 	_content_box = VBoxContainer.new()
-	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content_box.add_theme_constant_override("separation", 10)
+	_content_box.size_flags_horizontal = SIZE_EXPAND_FILL
+	_content_box.add_theme_constant_override("separation", 13)
 	scroll.add_child(_content_box)
 
 	root.add_child(UIStyle.indigo_rule())
 
 	# Footer: feedback + contextual Back/Close button
 	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 10)
+	footer.add_theme_constant_override("separation", 6)
 	root.add_child(footer)
 	_feedback_label = UIStyle.make_label("", 16, UIStyle.SAGE_SOFT)
 	_feedback_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -212,27 +215,47 @@ func _build_interface() -> void:
 
 	# Save actions stay reachable even when the compact command rail scrolls.
 	var slot_button := UIStyle.make_button("换档", func() -> void: slots_requested.emit(), 17)
-	slot_button.custom_minimum_size.y = 44
+	slot_button.custom_minimum_size.y = 40
+	UIStyle.apply_button_icon(slot_button, "rotate-ccw", 16)
 	UIStyle.indigo_action(slot_button, true)
 	footer.add_child(slot_button)
 	var quick_save := Button.new()
 	quick_save.text = "快速保存"
-	quick_save.custom_minimum_size.y = 44
+	quick_save.custom_minimum_size.y = 40
 	quick_save.focus_mode = Control.FOCUS_NONE
 	quick_save.add_theme_font_size_override("font_size", 17)
 	UIStyle.apply_button_icon(quick_save, "save", 16)
+	UIStyle.indigo_action(quick_save, true)
 	quick_save.pressed.connect(_save_game)
 	footer.add_child(quick_save)
 
 	_back_button = Button.new()
 	_back_button.text = "返回探索"
-	_back_button.custom_minimum_size = Vector2(150, 44)
+	_back_button.custom_minimum_size.y = 40
 	_back_button.focus_mode = Control.FOCUS_NONE
 	_back_button.add_theme_font_size_override("font_size", 18)
 	UIStyle.apply_button_icon(_back_button, "back", 18)
-	UIStyle.indigo_action(_back_button, true)
+	UIStyle.indigo_action(_back_button)
 	_back_button.pressed.connect(_on_back_pressed)
 	footer.add_child(_back_button)
+
+	resized.connect(_resize_frame)
+	_resize_frame()
+
+
+func _resize_frame() -> void:
+	var compact := UILayout.is_compact(self)
+	_frame_panel.custom_minimum_size = Vector2(
+		minf(1000.0, maxf(0.0, size.x - (24.0 if compact else 64.0))),
+		minf(603.0, maxf(0.0, size.y - (24.0 if compact else 76.0)))
+	)
+	_frame_panel.add_theme_stylebox_override("panel", UIStyle.indigo_frame(16 if compact else 20, 8 if compact else 14))
+	_menu_body.add_theme_constant_override("separation", 7 if compact else 12)
+	_content_box.add_theme_constant_override("separation", 8 if compact else 13)
+	_nav_panel.custom_minimum_size.x = 136.0 if compact else 168.0
+	for button: Button in _nav_buttons.values():
+		button.custom_minimum_size.y = 35 if compact else 40
+	_page_title.add_theme_font_size_override("font_size", 25 if compact else 29)
 
 
 func _select_layer(next_layer: String) -> void:
@@ -263,7 +286,7 @@ func _refresh() -> void:
 		GameState.visited.size(),
 	]
 	_update_nav_styles()
-	_update_breadcrumb_and_back()
+	_update_title_and_back()
 	UIStyle.clear_children(_content_box)
 	match _layer:
 		LAYER_ITEMS:
@@ -289,38 +312,55 @@ func _update_nav_styles() -> void:
 	for key in _nav_buttons.keys():
 		var button: Button = _nav_buttons[key]
 		var selected := str(key) == active_nav
-		var normal := UIStyle.indigo_button("hover" if selected else "normal", true)
-		button.add_theme_stylebox_override("normal", normal)
-		UIStyle.apply_button_icon(button, "selection-diamond" if selected else str(button.get_meta("nav_icon")), 18)
-		button.add_theme_color_override("font_color", UIStyle.GOLD_BRIGHT if selected else UIStyle.TEXT)
+		_style_nav(button, selected)
 
 
-func _update_breadcrumb_and_back() -> void:
+func _style_nav(button: Button, selected: bool) -> void:
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var tone := Color.TRANSPARENT
+		if state != "normal" or selected:
+			tone = Color("34486a") if state != "normal" else Color("2e405f")
+		var accent := UIStyle.GOLD if selected else Color.TRANSPARENT
+		var style := UIStyle.button_style(tone, Color.TRANSPARENT)
+		style.border_color = accent
+		style.border_width_left = 2 if selected else 0
+		style.content_margin_left = 11
+		style.content_margin_right = 10
+		style.content_margin_top = 5
+		style.content_margin_bottom = 5
+		button.add_theme_stylebox_override(state, style)
+	var ink := UIStyle.GOLD_BRIGHT if selected else UIStyle.TEXT
+	button.add_theme_font_override("font", UIStyle.get_heading_font() if selected else UIStyle.get_medium_font())
+	button.add_theme_color_override("font_color", ink)
+	button.add_theme_color_override("icon_normal_color", UIStyle.GOLD if selected else UIStyle.TEXT_MUTED)
+
+
+func _update_title_and_back() -> void:
 	match _layer:
 		LAYER_MAIN:
-			_breadcrumb_label.text = "队伍总览"
+			_page_title.text = "队伍总览"
 			_back_button.text = "返回探索"
 		LAYER_ITEMS:
-			_breadcrumb_label.text = "主菜单  ›  道具"
+			_page_title.text = "道具"
 			_back_button.text = "返回主菜单"
 		LAYER_ITEM_TARGET:
 			var item_name := str(DataDB.items.get(_pending_item_id, {}).get("name", "道具"))
-			_breadcrumb_label.text = "主菜单  ›  道具  ›  使用 %s" % item_name
+			_page_title.text = "使用 %s" % item_name
 			_back_button.text = "返回道具栏"
 		LAYER_EQUIPMENT:
-			_breadcrumb_label.text = "主菜单  ›  装备"
+			_page_title.text = "装备"
 			_back_button.text = "返回主菜单"
 		LAYER_STATUS:
-			_breadcrumb_label.text = "主菜单  ›  状态与技能"
+			_page_title.text = "状态与技能"
 			_back_button.text = "返回主菜单"
 		LAYER_FORMATION:
-			_breadcrumb_label.text = "主菜单  ›  编队"
+			_page_title.text = "编队"
 			_back_button.text = "返回主菜单"
 		LAYER_MISSIONS:
-			_breadcrumb_label.text = "主菜单  ›  任务"
+			_page_title.text = "任务"
 			_back_button.text = "返回主菜单"
 		LAYER_SYSTEM:
-			_breadcrumb_label.text = "主菜单  ›  系统"
+			_page_title.text = "系统"
 			_back_button.text = "返回主菜单"
 
 
@@ -439,24 +479,19 @@ func _make_volume_control_row(title_text: String, initial_volume: float, on_chan
 	return card
 
 
-func _make_hero_selector_bar() -> HBoxContainer:
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 8)
+func _make_hero_selector_bar() -> HFlowContainer:
+	var bar := HFlowContainer.new()
+	bar.add_theme_constant_override("h_separation", 6)
+	bar.add_theme_constant_override("v_separation", 6)
 	for raw_id in GameState.party_heroes():
 		var hero_id := str(raw_id)
 		var def: Dictionary = DataDB.characters.get(hero_id, {})
 		var btn := Button.new()
 		btn.text = str(def.get("name", hero_id))
-		btn.custom_minimum_size = Vector2(96, 40)
+		btn.custom_minimum_size = Vector2(86, 34 if UILayout.is_compact(self) else 38)
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 17)
-		var selected := hero_id == _selected_id
-		btn.add_theme_stylebox_override("normal", UIStyle.button_style(
-			Color(0.874, 0.741, 0.510, 0.22) if selected else UIStyle.ROW_SOFT,
-			Color(UIStyle.GOLD, 0.45) if selected else Color.TRANSPARENT,
-			12
-		))
-		btn.add_theme_color_override("font_color", UIStyle.GOLD_BRIGHT if selected else UIStyle.TEXT)
+		btn.add_theme_font_size_override("font_size", 18)
+		_style_nav(btn, hero_id == _selected_id)
 		btn.pressed.connect(func() -> void:
 			_selected_id = hero_id
 			_refresh()
@@ -548,27 +583,27 @@ func _make_bar_block(tag: String, value: int, maximum: int, color: Color) -> HBo
 	return row
 
 
-func _stat_diff_preview(hero_id: String, equipment_id: String, current_stats: Dictionary) -> String:
+func _stat_changes(hero_id: String, equipment_id: String, current_stats: Dictionary) -> Array[Dictionary]:
 	var hero: Dictionary = GameState.party.get(hero_id, {}).duplicate(true)
 	var piece: Dictionary = DataDB.equipment.get(equipment_id, {})
 	if hero.is_empty() or piece.is_empty():
-		return ""
+		return []
 	var slot := str(piece.get("slot", ""))
 	if slot.is_empty():
-		return ""
+		return []
 	hero["equipment"][slot] = equipment_id
 	var next_stats := GameState.effective_hero_stats_for(hero_id, hero)
-	var parts: Array[String] = []
+	var parts: Array[Dictionary] = []
 	for stat in ["atk", "def", "mag", "mdef", "spd", "hp", "mp"]:
 		var diff := int(next_stats.get(stat, 0)) - int(current_stats.get(stat, 0))
 		if diff != 0:
-			parts.append("%s %+d" % [str(STAT_LABELS.get(stat, stat)), diff])
+			parts.append({"label": str(STAT_LABELS.get(stat, stat)), "value": diff})
 	for h_pair in [["crit_bonus", "暴击率"], ["dodge_bonus", "闪避率"], ["flee_bonus", "逃跑率"]]:
 		var hkey := str(h_pair[0])
 		var diff := int(next_stats.get(hkey, 0)) - int(current_stats.get(hkey, 0))
 		if diff != 0:
-			parts.append("%s %+d%%" % [str(h_pair[1]), diff])
-	return "  ".join(parts)
+			parts.append({"label": str(h_pair[1]), "value": diff, "suffix": "%"})
+	return parts
 
 
 func _bonus_summary(bonus: Dictionary, slot: String = "") -> String:
