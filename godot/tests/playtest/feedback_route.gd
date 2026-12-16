@@ -1044,10 +1044,13 @@ func run_map_npcs(runner: Node, screenshots: String) -> Dictionary:
 			if _expect(id + " visible source sheet", actor != null and actor.is_visible_in_tree() and actor.texture != null):
 				var region := actor.region_rect
 				var bounds := actor.texture.get_image().get_region(Rect2i(region)).get_used_rect()
-				_expect(id + " correct sheet, facing and pixels", actor.texture.resource_path.ends_with("/%d.png" % f[3])
-					and region.size == Vector2(18, 30) and region.position.y == (90 if f[3] == 16 else 60)
-					and bounds.size.x >= 8 and bounds.size.y >= 12)
-				_expect(id + " feet on interaction tile", actor.global_position + Vector2(0, 15 * actor.scale.y)
+				var hd: bool = f[3] in [12, 13]
+				var cell := Vector2(108, 180) if hd else Vector2(18, 30)
+				var suffix := "-hd.webp" if hd else ".png"
+				_expect(id + " correct sheet, facing and pixels", actor.texture.resource_path.ends_with("/%d%s" % [f[3], suffix])
+					and region.size == cell and region.position.y == (0 if hd else (90 if f[3] == 16 else 60))
+					and bounds.size.x >= cell.x * 0.4 and bounds.size.y >= cell.y * 0.4)
+				_expect(id + " feet on interaction tile", actor.global_position + Vector2(0, cell.y * 0.5 * actor.scale.y)
 					== world._tile_center(f[4]) + Vector2(0, world.tile_size * 0.5))
 				_expect(id + " source idle mode", world._animated_props.any(func(p): return p.node == actor)
 					== (f[1] == 39 and f[2] in [0, 1]))

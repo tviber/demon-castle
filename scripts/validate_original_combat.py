@@ -22,12 +22,18 @@ def main():
     enemies = game["enemies"]
     cutscenes = game["story"]["cutscenes"]
     checked = 0
+    art_by_source = {}
+    source_by_art = {}
 
     for enemy_id, enemy in enemies.items():
         if "originalFighterId" not in enemy:
             continue
         fighter = fighters[str(enemy["originalFighterId"])]
         values = fighter["values"]
+        source_sprite = values[0]
+        art = enemy.get("sprite_id", enemy_id)
+        assert art_by_source.setdefault(source_sprite, art) == art, (enemy_id, source_sprite, art)
+        assert source_by_art.setdefault(art, source_sprite) == source_sprite, (enemy_id, source_sprite, art)
         assert (enemy["hp"], enemy["xp"], enemy["gold"]) == (values[4], values[3], values[20]), enemy_id
         assert enemy["originalAi"] == fighter["arrays"][1], enemy_id
         loot = fighter["arrays"][2]
@@ -90,7 +96,7 @@ def main():
         return_command, victory_trigger,
     ], "angel victory must preserve the source return and event trigger"
 
-    print(f"ORIGINAL_COMBAT_OK fighters={checked}")
+    print(f"ORIGINAL_COMBAT_OK fighters={checked} unique_sprite_art={len(art_by_source)}")
 
 
 if __name__ == "__main__":
