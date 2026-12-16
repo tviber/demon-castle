@@ -1,5 +1,6 @@
 extends VBoxContainer
 
+const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 
 var _music: HSlider
@@ -39,6 +40,15 @@ func _add_channel(caption: String, volume: float, change: Callable, preview: boo
 	value.custom_minimum_size.x = 60
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(value)
+	var adapt := func() -> void:
+		var portrait := UILayout.is_portrait(self)
+		label.custom_minimum_size.x = 58 if portrait else 78
+		label.add_theme_font_size_override("font_size", 15 if portrait else 18)
+		value.custom_minimum_size.x = 44 if portrait else 60
+		value.add_theme_font_size_override("font_size", 15 if portrait else 18)
+		slider.custom_minimum_size.x = 36 if portrait else 64
+	get_viewport().size_changed.connect(adapt)
+	adapt.call()
 	slider.value_changed.connect(func(percent: float) -> void:
 		value.text = _percent(percent)
 		change.call(percent / 100)

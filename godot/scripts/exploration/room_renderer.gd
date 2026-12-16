@@ -1,5 +1,6 @@
 extends RefCounted
 
+const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const EXPLORATION_HUD = preload("res://scripts/exploration/exploration_hud.gd")
 
@@ -127,6 +128,7 @@ func _build_world() -> void:
 	exp._camera.limit_smoothed = true
 	exp.add_child(exp._camera)
 	exp._camera.make_current()
+	exp.get_viewport().size_changed.connect(_resize_camera)
 
 	exp._hud = EXPLORATION_HUD.new()
 	exp._hud.name = "ExplorationHUD"
@@ -202,9 +204,23 @@ func _rebuild_maze_tiles() -> void:
 		_maze_tiles.add_child(overlay)
 
 
+func _resize_camera() -> void:
+	if exp._map_frame == null or exp._map_frame.points.size() < 3:
+		return
+	var bounds: Vector2 = exp._map_frame.points[2]
+	_configure_camera(roundi(bounds.x), roundi(bounds.y))
+
+
 func _configure_camera(map_width: int, map_height: int) -> void:
 	var viewport_size = exp.get_viewport_rect().size
 	exp._camera.zoom = Vector2.ONE
+	exp._camera.offset = Vector2.ZERO
+	var visible_height: float = viewport_size.y
+	if UILayout.is_portrait(exp):
+		var dock := UILayout.portrait_dock(exp, viewport_size)
+		var safe := UILayout.portrait_safe_rect(exp, viewport_size)
+		exp._camera.offset.y = (viewport_size.y - safe.position.y - dock.position.y) * 0.5
+		visible_height = dock.position.y - safe.position.y
 	if float(map_width) < viewport_size.x:
 		var pad_x := int(round((viewport_size.x - float(map_width)) * 0.5))
 		exp._camera.limit_left = -pad_x
@@ -212,13 +228,10 @@ func _configure_camera(map_width: int, map_height: int) -> void:
 	else:
 		exp._camera.limit_left = 0
 		exp._camera.limit_right = map_width
-	if float(map_height) < viewport_size.y:
-		var pad_y := int(round((viewport_size.y - float(map_height)) * 0.5))
-		exp._camera.limit_top = -pad_y
-		exp._camera.limit_bottom = map_height + pad_y
-	else:
-		exp._camera.limit_top = 0
-		exp._camera.limit_bottom = map_height
+	# Camera2D clamps the full viewport; the effective view ends at the dock.
+	var pad_y := roundi((maxf(visible_height, map_height) - map_height + viewport_size.y - visible_height) * 0.5)
+	exp._camera.limit_top = -pad_y
+	exp._camera.limit_bottom = map_height + pad_y
 	if exp._map_frame != null:
 		exp._map_frame.points = PackedVector2Array([
 			Vector2(0.0, 0.0),

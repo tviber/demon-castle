@@ -148,6 +148,17 @@ func _layout() -> void:
 	# The footer stays outside the content scroll, including in short windows.
 	height = minf(size.y - 2.0 * inset, maxf(height, footer.get_combined_minimum_size().y + 100.0))
 	var frame := Rect2((size.x - width) * 0.5, size.y - height - inset, width, height)
+	if UILayout.is_portrait(self):
+		var safe := UILayout.portrait_safe_rect(self, size)
+		var dock := UILayout.portrait_dock(self, size)
+		frame.size.x = safe.size.x - 2.0 * inset
+		frame.position.x = safe.position.x + inset
+		if choice_count > 1:
+			height = maxf(height, 185.0 + 59.0 * choice_count)
+		frame.size.y = minf(safe.size.y * 0.71, maxf(height, dock.size.y - 2.0 * inset))
+		frame.position.y = safe.end.y - frame.size.y - inset
+		width = frame.size.x
+		height = frame.size.y
 	var inline := inlay and portrait.visible and width >= 560
 	var dim := clampf(minf(width * 0.25, 280.0 if story else 246.0), 32.0, maxf(32.0, frame.position.y + 18.0))
 	if inline:

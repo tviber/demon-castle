@@ -1,5 +1,6 @@
 extends Node
 
+const DisplaySettings = preload("res://scripts/core/display_settings.gd")
 const AudioSettings = preload("res://scripts/core/audio_settings.gd")
 const DoorShutter = preload("res://scripts/exploration/door_shutter.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
@@ -53,6 +54,7 @@ var _cutscene_actor_room := ""
 
 
 func _ready() -> void:
+	DisplaySettings.restore(get_window())
 	_walk_sheets = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/walk/walk_frames.json"))
 	set_process_unhandled_input(true)
 	_show_title()
@@ -215,6 +217,7 @@ func _show_settings() -> void:
 	column.add_child(UIStyle.indigo_rule())
 	var audio := AudioSettings.new()
 	column.add_child(audio)
+	column.add_child(DisplaySettings.new())
 	column.add_child(_modal_back_button())
 	audio.focus_music()
 	_fade_in(screen)

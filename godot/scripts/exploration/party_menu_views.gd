@@ -5,6 +5,7 @@ extends RefCounted
 # stays on the party menu host; this module reads/writes it through the host
 # reference and calls back into the host's handlers.
 
+const DisplaySettings = preload("res://scripts/core/display_settings.gd")
 const AudioSettings = preload("res://scripts/core/audio_settings.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
@@ -472,6 +473,7 @@ func _build_system_view() -> void:
 	exp._content_box.add_child(quit_btn)
 
 	exp._content_box.add_child(AudioSettings.new())
+	exp._content_box.add_child(DisplaySettings.new())
 
 	exp._content_box.add_child(UIStyle.make_label("存档导入 / 导出（JSON 文本）", 15, UIStyle.GOLD))
 	var transfer_card := PanelContainer.new()
