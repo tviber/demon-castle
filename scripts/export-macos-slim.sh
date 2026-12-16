@@ -35,6 +35,18 @@ else
     stock="$local_share/godot/export_templates/4.7.2.stable/macos.zip"
 fi
 [[ -f "$stock" ]] || { echo "Install the official 4.7.2 export templates in Godot (Editor → Manage Export Templates), or set STOCK_MACOS_TEMPLATE." >&2; exit 2; }
+# Guard both symlink aliases and existing hard links before writing any output.
+if ! python3 - "$stock" "$dest" <<'PYGUARD'
+from pathlib import Path
+import sys
+
+stock, dest = map(Path, sys.argv[1:])
+if dest.resolve() == stock.resolve() or (dest.exists() and dest.samefile(stock)):
+    raise SystemExit("Output ZIP must not replace the stock macOS export template.")
+PYGUARD
+then
+    exit 2
+fi
 sha256() { shasum -a 256 -- "$1" | awk '{print $1}'; }
 [[ $(sha256 "$stock") == 88df5e2e6fee99088699be66e6d42e4da4fb0c5619d054297d755a49558a4792 ]] \
     || { echo 'Official macos.zip SHA256 mismatch; aborting.' >&2; exit 1; }
