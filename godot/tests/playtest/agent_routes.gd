@@ -26,12 +26,13 @@ func _run() -> void:
 		ok = bool(result["passed"]) and ok
 	var feedback_cases := {
 		"escort-library-wood-door": "run", "hut-vendors": "run_hut", "hidden-reward": "run_hidden_reward",
-		"healing-light": "run_healing_light",
+		"healing-light": "run_healing_light", "stone-merchant": "run_stone_merchant",
 		"original-table-book": "run_original_book", "original-foyer": "run_original_foyer",
 		"magic-door-first-open": "run_magic_door",
 		"foyer-portraits": "run_foyer_portraits", "basement-portraits": "run_basement_portraits",
 		"water-rescue": "run_water_rescue", "scenery-portraits": "run_scenery_portraits", "passive-fairy": "run_passive_fairy",
 		"save-fairy": "run_save_fairy", "compact-party-menu": "run_compact_party_menu",
+		"map-npcs": "run_map_npcs",
 	}
 	# The action replay verifies real pointer hit-testing, including clipped scroll controls.
 	if DisplayServer.get_name() != "headless":

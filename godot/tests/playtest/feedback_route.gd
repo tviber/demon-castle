@@ -204,6 +204,54 @@ func _shot(path: String, name: String) -> void:
 	var image := host.get_viewport().get_texture().get_image()
 	_expect("screenshot " + name, image != null and image.save_png(file) == OK, {"screenshot": file})
 
+func run_stone_merchant(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.gold = 0
+	GameState.flags["door-wood-9"] = true
+	GameState.enter_room("orig-39", Vector2i(12, 11), false, 39)
+	await _boot()
+	if _expect("merchant fixture", await _ready()):
+		await _tap(KEY_UP)
+		await _dismiss()
+		_expect("cancel takes nothing", await _ready() and GameState.item_count("divine-stone") == 0)
+		await _claim_stones(2)
+		await _shot(screenshots, "stone-merchant")
+		await _dismiss()
+		if not failed and await _walk("DLLLL" + "D".repeat(11), "orig-21", 21, 6, 6):
+			if await _walk("U".repeat(11) + "RRRRU", "orig-39", 39, 12, 11):
+				await _claim_stones(1)
+	main.queue_free()
+	await host.get_tree().process_frame
+	if not failed and _expect("merchant autosaves all three stones", GameState.load_game()
+			and GameState.item_count("divine-stone") == 3 and not GameState.flags.has("npc-used:npc-s039-01")):
+		# An old save may already contain this obsolete once-only flag.
+		GameState.flags["npc-used:npc-s039-01"] = true
+		if _expect("load legacy purchase", GameState.save_game() and GameState.load_game()):
+			await _boot()
+			if _expect("legacy fixture", await _ready() and _where("orig-39", 39, 12, 11)):
+				await _claim_stones(1)
+				await _dismiss()
+				if not failed and await _walk("DLLLLUUUU", "orig-39", 39, 8, 8):
+					await _tap(KEY_UP)
+					if await _choose("祈愿"):
+						_expect("the altar still consumes exactly one stone", GameState.item_count("divine-stone") == 3)
+			main.queue_free()
+			await host.get_tree().process_frame
+	return {"id": "stone-merchant", "group": "feedback", "fixture": ["orig-39", 39, 12, 11],
+		"fixture_flags": ["door-wood-9"], "steps": rows, "passed": not failed}
+
+
+func _claim_stones(count: int) -> void:
+	var before := GameState.item_count("divine-stone")
+	await _tap(KEY_UP)
+	for i in range(count):
+		if not await _choose("领取神石"):
+			return
+		_expect("one stone per confirmation at zero gold", GameState.item_count("divine-stone") == before + i + 1
+			and GameState.gold == 0 and _contains(world._active_overlay, "获得神石"))
+
+
 func run_hut(runner: Node, screenshots: String) -> Dictionary:
 	host = runner
 	seed(20261214)
@@ -734,19 +782,51 @@ func run_scenery_portraits(runner: Node, screenshots: String) -> Dictionary:
 			and not GameState.flags.get("original-event-57", false))
 	main.queue_free()
 	await host.get_tree().process_frame
-	await _prayer_guard()
+	await _prayer_guard(screenshots)
 	return {"id": "scenery-portraits", "group": "feedback", "fixture": ["throne-hall", "orig-74", "orig-51", "orig-50"],
 		"fixture_items": {"cross": [0, 1]}, "steps": rows, "passed": not failed}
 
 
 # Directional walk and real fight startup; inject only the three outcomes.
-func _prayer_guard() -> void:
+func _prayer_guard(screenshots: String) -> void:
 	GameState.new_game()
-	GameState.enter_room("orig-51", Vector2i(5, 13), false, 51)
+	GameState.gold = 500
+	GameState.enter_room("orig-51", Vector2i(5, 8), false, 51)
 	await _boot()
-	await _guard_route()
+	await _first_prayers(screenshots)
+	if not failed and await _walk("DDDDD", "orig-51", 51, 5, 13):
+		await _guard_route()
 	main.queue_free()
 	await host.get_tree().process_frame
+
+
+func _first_prayers(screenshots: String) -> void:
+	await _tap(KEY_UP)
+	if not _expect("walk towards first prayer altar", world._overlay_open
+		and _find_button(world._active_overlay, "100 G") != null):
+		return
+	var prayer = world._active_overlay
+	var feedback: Label = prayer._feedback
+	if not _expect("no award preview before prayer", feedback.text.is_empty()):
+		return
+	var expected := [
+		"获得：200 金币。",
+		"获得：100 金币。",
+		"获得：1500 金币、紫宝石 ×1、力量果实 ×1。",
+	]
+	var next_ids := ["scene-51-blessing-103", "scene-51-blessing-104", "scene-51-lottery-100"]
+	var golds := [600, 600, 2000]
+	for index in range(expected.size()):
+		await _click(_find_button(prayer, "100 G"))
+		var visible_prayers: Array = prayer._available_prayers()
+		if not _expect("prayer %d shows reward after refreshing the next offer" % (index + 1),
+			feedback.is_visible_in_tree() and feedback.text == expected[index] and GameState.gold == golds[index]
+			and feedback.get_visible_line_count() == feedback.get_line_count()
+			and visible_prayers.size() == 1 and visible_prayers[0].id == next_ids[index]):
+			return
+	await _shot(screenshots, "feedback-prayer-rewards")
+	await _click(_find_button(prayer, "离开"))
+	_expect("dismiss reward and still walk", await _ready())
 
 
 func _guard_route() -> void:
@@ -939,3 +1019,45 @@ func _reveal_by_wheel(button: Button) -> void:
 			Input.parse_input_event(event.duplicate())
 			Input.flush_buffered_events()
 		await host.get_tree().process_frame
+
+
+func run_map_npcs(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	# Independent source placements. The two angels share a sheet but have
+	# different idle behaviour, and the altar itself is not a third angel.
+	var fixtures := [
+		["orig-39", 39, 0, 12, Vector2i(7, 15), Vector2i.RIGHT, KEY_LEFT],
+		["orig-39", 39, 1, 13, Vector2i(12, 10), Vector2i.DOWN, KEY_UP],
+		["orig-39", 39, 3, 12, Vector2i(4, 5), Vector2i.DOWN, KEY_UP],
+		["gallery-sanctum", 26, 1, 14, Vector2i(4, 7), Vector2i.DOWN, KEY_UP],
+		["orig-45", 45, 0, 15, Vector2i(12, 8), Vector2i.RIGHT, KEY_LEFT],
+		["orig-51", 51, 16, 16, Vector2i(18, 12), Vector2i.LEFT, KEY_RIGHT],
+	]
+	for f in fixtures:
+		var id := "npc-s%03d-%02d" % [f[1], f[2]]
+		var start: Vector2i = f[4] + f[5]
+		GameState.new_game()
+		GameState.enter_room(f[0], start, false, f[1])
+		await _boot()
+		if _expect(id + " fixture", await _ready() and _where(f[0], f[1], start.x, start.y)):
+			var actor := world._marker_layer.find_child(id, true, false) as Sprite2D
+			if _expect(id + " visible source sheet", actor != null and actor.is_visible_in_tree() and actor.texture != null):
+				var region := actor.region_rect
+				var bounds := actor.texture.get_image().get_region(Rect2i(region)).get_used_rect()
+				_expect(id + " correct sheet, facing and pixels", actor.texture.resource_path.ends_with("/%d.png" % f[3])
+					and region.size == Vector2(18, 30) and region.position.y == (90 if f[3] == 16 else 60)
+					and bounds.size.x >= 8 and bounds.size.y >= 12)
+				_expect(id + " feet on interaction tile", actor.global_position + Vector2(0, 15 * actor.scale.y)
+					== world._tile_center(f[4]) + Vector2(0, world.tile_size * 0.5))
+				_expect(id + " source idle mode", world._animated_props.any(func(p): return p.node == actor)
+					== (f[1] == 39 and f[2] in [0, 1]))
+			await _shot(screenshots, id)
+			await _tap(f[6])
+			_expect(id + " directional interaction", (world._overlay_open or world._hud.is_message_open())
+				and _where(f[0], f[1], start.x, start.y))
+			if id == "npc-s039-00":
+				_expect("prayer guide text", _contains(world._active_overlay, "在神像前祈祷"))
+				await _shot(screenshots, "prayer-guide")
+		main.queue_free()
+		await host.get_tree().process_frame
+	return {"id": "map-npcs", "group": "feedback", "steps": rows, "passed": not failed}

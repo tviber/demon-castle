@@ -4574,7 +4574,12 @@
           ],
           "raw": "shop 0 1 108 109 111 110"
         }
-      ]
+      ],
+      "map_sheet": {
+        "row": 2,
+        "columns": 3,
+        "animated": false
+      }
     },
     "npc-s029-00": {
       "id": "npc-s029-00",
@@ -5195,7 +5200,12 @@
           "guards": [],
           "raw": "say 1 0 在神像前祈祷，可以获得神赐予的各种(神器)，装备上能拥有无尽的神奇力量。(神器)也可以直接找神像左边的天使购买。"
         }
-      ]
+      ],
+      "map_sheet": {
+        "row": 2,
+        "columns": 3,
+        "animated": true
+      }
     },
     "npc-s039-01": {
       "id": "npc-s039-01",
@@ -5216,7 +5226,7 @@
       "prayer_refs": [],
       "options": [
         {
-          "label": "确定",
+          "label": "领取神石",
           "action": "script",
           "choice": 0
         }
@@ -5282,7 +5292,11 @@
           "raw": "asave"
         }
       ],
-      "once": true,
+      "map_sheet": {
+        "row": 2,
+        "columns": 3,
+        "animated": true
+      },
       "free_payment": true
     },
     "npc-s039-02": {
@@ -5690,7 +5704,12 @@
           ],
           "raw": "shop 0 42 41 52 84 80 81 89 88 14 15"
         }
-      ]
+      ],
+      "map_sheet": {
+        "row": 2,
+        "columns": 3,
+        "animated": false
+      }
     },
     "npc-s040-04": {
       "id": "npc-s040-04",
@@ -6338,7 +6357,12 @@
           ],
           "raw": "halt"
         }
-      ]
+      ],
+      "map_sheet": {
+        "row": 2,
+        "columns": 3,
+        "animated": false
+      }
     },
     "npc-s045-02": {
       "id": "npc-s045-02",
@@ -12524,6 +12548,11 @@
       "prayer_refs": [],
       "options": [],
       "commands": [],
+      "map_sheet": {
+        "row": 3,
+        "columns": 2,
+        "animated": false
+      },
       "hide_if_event": 113,
       "battle": {
         "id": "demonAngel",

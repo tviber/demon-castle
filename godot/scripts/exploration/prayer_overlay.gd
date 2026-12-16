@@ -103,6 +103,7 @@ func _build_interface() -> void:
 	service_list.add_child(scroll_safe)
 
 	_feedback = UIStyle.add_service_footer(content, "离开", close_prayer)
+	_feedback.max_lines_visible = -1
 
 
 func _refresh() -> void:
@@ -255,10 +256,10 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 	if not (effects_value is Array):
 		return _prayer_failure("这份祝福暂时无法领取。", "invalid_effect")
 	var effects: Array = effects_value
-	var validation := _validate_prayer_effects(effects)
+	var validation := _resolve_prayer_rewards(effects)
 	if not bool(validation.get("ok", false)):
 		return _prayer_failure(
-			str(validation.get("message", "本次结果包含尚未迁移的奖励。")),
+			"这次未能领取奖励。",
 			str(validation.get("reason", "unresolved_reward"))
 		)
 
@@ -269,19 +270,16 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 		var item_id := str(target.get("target_id", ""))
 		GameState.inventory[item_id] = GameState.item_count(item_id) - int(requirement.get("quantity", 1))
 	var messages: Array[String] = []
-	for raw_effect in effects:
-		if raw_effect is Dictionary:
-			_apply_prayer_effect(raw_effect, messages)
+	for reward in validation["rewards"]:
+		messages.append(_grant_prayer_reward(reward))
 	var once_flag := str(prayer.get("once_flag", ""))
 	if not once_flag.is_empty():
 		GameState.flags[once_flag] = true
 	GameState.state_changed.emit()
 	GameState.save_game()
-	var message := "祈祷应验。"
-	if not messages.is_empty():
-		message += " " + " ".join(messages)
-	_set_feedback(message, true)
+	var message := "未获得奖励。" if messages.is_empty() else "获得：%s。" % "、".join(messages)
 	_refresh()
+	_set_feedback(message, true)
 	return {
 		"ok": true,
 		"prayer_id": prayer_id,
@@ -354,83 +352,49 @@ func _resolve_prayer_branch(
 	return leaf
 
 
-func _validate_prayer_effects(effects: Array) -> Dictionary:
+func _resolve_prayer_rewards(effects: Array) -> Dictionary:
+	var rewards: Array[Dictionary] = []
 	for raw_effect in effects:
 		if not (raw_effect is Dictionary):
-			return {"ok": false, "message": "这份祝福暂时无法领取。", "reason": "invalid_effect"}
+			return {"ok": false, "reason": "invalid_effect"}
 		var effect: Dictionary = raw_effect
-		var effect_type := str(effect.get("type", ""))
-		match effect_type:
-			"gold":
-				continue
-			"item":
-				if not DataDB.items.has(str(effect.get("target_id", ""))):
-					return {
-						"ok": false,
-						"message": "这份祝福暂时无法领取。",
-						"reason": "unresolved_item",
-					}
-			"equipment":
-				if not DataDB.equipment.has(str(effect.get("target_id", ""))):
-					return {
-						"ok": false,
-						"message": "这份祝福暂时无法领取。",
-						"reason": "unresolved_equipment",
-					}
-			"original_item":
-				var mapping := DataDB.original_item_target(
-					effect.get("original_item_id", "")
-				)
-				if mapping.is_empty():
-					return {
-						"ok": false,
-						"message": "这份祝福暂时无法领取。",
-						"reason": "unresolved_reward",
-					}
-			_:
-				return {
-					"ok": false,
-					"message": "这份祝福暂时无法领取。",
-					"reason": "invalid_effect",
-				}
-	return {"ok": true}
-
-
-func _apply_prayer_effect(effect: Dictionary, messages: Array[String]) -> void:
-	match str(effect.get("type", "")):
-		"gold":
-			var amount := int(effect.get("amount", 0))
-			GameState.gold += amount
-			messages.append("金币 %+d。" % amount)
-		"item":
-			var item_id := str(effect.get("target_id", ""))
-			var quantity := maxi(int(effect.get("quantity", 1)), 1)
-			GameState.inventory[item_id] = GameState.item_count(item_id) + quantity
-			messages.append("%s ×%d。" % [
-				str(DataDB.items.get(item_id, {}).get("name", item_id)),
-				quantity,
-			])
-		"equipment":
-			var equipment_id := str(effect.get("target_id", ""))
-			GameState.equipment_bag[equipment_id] = int(
-				GameState.equipment_bag.get(equipment_id, 0)
-			) + 1
-			messages.append("装备：%s。" % str(
-				DataDB.equipment.get(equipment_id, {}).get("name", equipment_id)
-			))
-		"original_item":
-			var mapping := DataDB.original_item_target(
-				effect.get("original_item_id", "")
-			)
+		var kind := str(effect.get("type", ""))
+		if kind == "gold":
+			rewards.append({"kind": "gold", "amount": int(effect.get("amount", 0))})
+			continue
+		var target_id := str(effect.get("target_id", ""))
+		if kind == "original_item":
+			var mapping := DataDB.original_item_target(effect.get("original_item_id", ""))
 			if mapping.is_empty():
-				return
-			var target_id := str(mapping.get("target_id", ""))
-			if str(mapping.get("kind", "")) == "equipment":
-				GameState.equipment_bag[target_id] = int(
-					GameState.equipment_bag.get(target_id, 0)
-				) + 1
-			else:
-				GameState.inventory[target_id] = GameState.item_count(target_id) + 1
+				return {"ok": false, "reason": "unresolved_reward"}
+			kind = str(mapping["kind"])
+			target_id = str(mapping["target_id"])
+		if kind != "item" and kind != "equipment":
+			return {"ok": false, "reason": "invalid_effect"}
+		var definitions := DataDB.items if kind == "item" else DataDB.equipment
+		if not definitions.has(target_id):
+			return {"ok": false, "reason": "unresolved_" + kind}
+		rewards.append({
+			"kind": kind,
+			"id": target_id,
+			"name": str(definitions[target_id].get("name", target_id)),
+			"quantity": maxi(int(effect.get("quantity", 1)), 1),
+		})
+	return {"ok": true, "rewards": rewards}
+
+
+func _grant_prayer_reward(reward: Dictionary) -> String:
+	if reward["kind"] == "gold":
+		var amount := int(reward["amount"])
+		GameState.gold += amount
+		return "%d 金币" % amount
+	var target_id := str(reward["id"])
+	var quantity := int(reward["quantity"])
+	if reward["kind"] == "equipment":
+		GameState.equipment_bag[target_id] = int(GameState.equipment_bag.get(target_id, 0)) + quantity
+	else:
+		GameState.inventory[target_id] = GameState.item_count(target_id) + quantity
+	return "%s ×%d" % [reward["name"], quantity]
 
 
 func _prayer_failure(message: String, reason: String) -> Dictionary:

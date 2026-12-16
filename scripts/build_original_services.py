@@ -97,6 +97,15 @@ def get_options(scene, p, service):
 def sprite_page(scene, sprite, service):
     """Map sprite IDs (one-based in script commands) to the visible event page."""
     page = {}
+    art = int(sprite["sprite"])
+    if 12 <= art <= 16:
+        rows, _, columns = map(int, sprite["animation"].split("*"))
+        row = sprite["binary_fields"][0]
+        if rows != 4 or columns not in (2, 3) or not 0 <= row < rows:
+            raise ValueError(f"Unknown map sprite layout: {art}, {sprite['animation']}, row {row}")
+        page["map_sheet"] = {"row": row, "columns": columns, "animated": sprite["mode"] == "auto"}
+    elif art not in {1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 30, 42}:
+        raise ValueError(f"No map renderer for NPC art {art} in scene {scene['scene']}")
     for cmd in scene["script"]["commands"]:
         args = cmd["args"]
         if len(args) < 2 or args[1] != str(sprite["index"] + 1):
@@ -240,9 +249,12 @@ def compile_services(source, service_data):
                 model["hide_if_event"] = 97  # the switch has only its !event[97] page
             if pair == (15, 1):
                 model["options"][1]["action"] = "decline"
+            if pair == (39, 1):
+                # Each confirmation grants one stone. No trigger removes this vendor.
+                model["options"][0]["label"] = "领取神石"
             if pair == (39, 2):
                 model["prayer_refs"] = ["scene-39-stone-oracle"]
-            if pair in {(29, 1), (39, 1), (44, 0), (46, 0), (49, 0), (51, 13),
+            if pair in {(29, 1), (44, 0), (46, 0), (49, 0), (51, 13),
                         (51, 17), (51, 18), (53, 0), (104, 3), (113, 0), (113, 1)}:
                 model["once"] = True
             if pair == (31, 2):
