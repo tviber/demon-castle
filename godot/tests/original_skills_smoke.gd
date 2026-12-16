@@ -149,7 +149,7 @@ func _check_equipment_ui() -> void:
 		var shop := SHOP.new()
 		add_child(shop)
 		shop.visible = true
-		shop._add_equipment_row(id)
+		shop._add_purchase_row({"kind": "equipment", "target_id": id, "price": 0})
 		await get_tree().process_frame
 		for panel in [menu._content_box, shop._stock_list]:
 			var labels: Array[Node] = panel.find_children("*", "Label", true, false)

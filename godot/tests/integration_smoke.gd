@@ -387,6 +387,10 @@ func _check_original_services() -> void:
 		GameState.item_count("potion") == potions_before + 1,
 		"orig-50 purchase did not add the potion"
 	)
+	shop.close_shop()
+	var balance := GameState.gold
+	shop._buy("item", "potion")
+	_check(GameState.gold == balance, "stale purchase after closing the shop")
 	shop.open_shop("library-atrium")
 	gold_before = GameState.gold
 	shop.call("_buy_item", "potion")
@@ -502,6 +506,20 @@ func _check_original_services() -> void:
 	)
 	_check(not bool(stone_oracle.get("ok", false)), "stone oracle ran without its item")
 	_check(GameState.gold == 500, "unavailable stone oracle deducted gold")
+	var stone: String = DataDB.original_item_target(18).target_id
+	GameState.inventory[stone] = 1
+	var cost := {"original_item_id": 18, "quantity": 1}
+	_check(not prayer._prayer_availability({"consume_original_items": [cost, cost]}).ok,
+		"split costs overdrew one stone")
+	_check(not prayer._resolve_prayer_rewards([{"type": "item", "target_id": "potion", "quantity": -1}]).ok,
+		"negative quantity turned into a reward")
+	var first: Dictionary = prayer._perform_prayer("scene-39-stone-oracle", [0])
+	_check(first.ok and GameState.item_count(stone) == 0 and first.message == prayer._feedback.text,
+		"stone debit or reward display failed")
+	prayer.close_prayer()
+	var before_close := GameState.gold
+	_check(not prayer._perform_prayer("scene-39-stone-oracle", [0]).ok and GameState.gold == before_close,
+		"stale prayer callback")
 	prayer.queue_free()
 
 

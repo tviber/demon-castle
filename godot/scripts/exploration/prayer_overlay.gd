@@ -231,6 +231,8 @@ func _prayer_availability(prayer: Dictionary) -> Dictionary:
 
 
 func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
+	if not visible:
+		return {"ok": false, "reason": "closed"}
 	var prayer := _find_prayer(prayer_id)
 	if prayer.is_empty():
 		return _prayer_failure("祭坛没有回应。", "unknown_prayer")
@@ -429,7 +431,7 @@ func _save_game() -> void:
 
 
 func _teleport(room_id: String) -> void:
-	if room_id == GameState.current_room:
+	if not visible or room_id == GameState.current_room:
 		return
 	if room_id not in DataDB.data.get("prayerRooms", []) or not GameState.visited.get(room_id, false) or not GameState.chapter_unlocked_for(room_id):
 		_set_feedback("这个圣坛尚未与你共鸣。", false)

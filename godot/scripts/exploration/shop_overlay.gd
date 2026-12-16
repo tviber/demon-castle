@@ -225,6 +225,8 @@ func _buy_equipment(equipment_id: String) -> void:
 
 
 func _buy(kind: String, id: String) -> void:
+	if not visible or _selling:
+		return
 	var entry := _entry(kind, id)
 	if entry.is_empty() or DataDB.shop_scene_for_room(_room_id) != _scene_id:
 		return
@@ -270,6 +272,8 @@ func _sell_price(definition: Dictionary) -> int:
 
 
 func _sell(kind: String, id: String) -> void:
+	if not visible:
+		return
 	if _shop_stock().is_empty() or DataDB.shop_scene_for_room(_room_id) != _scene_id:
 		return
 	var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory

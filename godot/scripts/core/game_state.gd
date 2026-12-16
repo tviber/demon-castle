@@ -66,9 +66,7 @@ func _ready() -> void:
 	save_exists = _has_slot_files(current_slot)
 	# Use the old save's audio defaults on the title without loading the journey.
 	if save_exists:
-		var legacy := _read_save_data(slot_path(current_slot))
-		if legacy.is_empty():
-			legacy = _read_save_data(_slot_bak_path(current_slot))
+		var legacy := _read_slot_data(current_slot)
 		_apply_saved_audio(legacy.get("settings", {}))
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
