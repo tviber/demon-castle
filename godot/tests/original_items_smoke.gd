@@ -22,8 +22,22 @@ func _ready() -> void:
 
 
 func _check_source_ids_and_drops() -> void:
-	for id in [6, 7, 8, 9, 10, 11, 18, 20, 21, 22, 37, 38, 39, 108]:
-		_check(not DataDB.original_item_target(id).is_empty(), "Missing original item ID " + str(id))
+	# Required source IDs independently of what happens to be in the catalog.
+	for source in [6, 7, 8, 9, 10, 11, 18, 20, 21, 22, 37, 38, 39, 108]:
+		_check(not DataDB.original_item_target(source).is_empty(), "Missing original item ID " + str(source))
+	var seen := {}
+	for kind in ["item", "equipment"]:
+		var catalog := DataDB.items if kind == "item" else DataDB.equipment
+		for id in catalog:
+			var source := int(catalog[id].get("originalItemId", 0))
+			if source <= 0 or seen.has(source):
+				continue
+			seen[source] = true
+			var target := DataDB.original_item_target(source)
+			_check(target.get("target_id") == id and target.get("kind") == kind, "wrong original ID " + str(source))
+			target.clear()
+			_check(not DataDB.original_item_target(source).is_empty(), "mutable catalog result")
+	_check(not seen.is_empty(), "missing source inventory")
 	_check(DataDB.original_item_target(11).get("target_id") == "golden-potion", "ID 11 must not resolve to holy water")
 	_check(DataDB.original_item_target(108).get("target_id") == "holy-water", "ID 108 did not resolve to holy water")
 	for source in [["boss-ice-apostle", "bone-key"], ["boss-fire-apostle", "candle-flame"], ["event-demon-cross", "cross"]]:

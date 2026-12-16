@@ -4,21 +4,24 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 project="$root/godot"
 if [[ $# -gt 1 ]]; then
-    echo "Usage: $0 [Godot export preset, default: Windows Desktop]" >&2
+    echo "Usage: $0 [Godot export preset or --all, default: Windows Desktop]" >&2
     exit 2
 fi
-preset=${1:-Windows Desktop}
+presets=("${1:-Windows Desktop}")
+if [[ ${1:-} == --all ]]; then presets=("Windows Desktop" macOS Android); fi
 source "$root/scripts/playtest-common.sh"
 playtest_init
 playtest_import
 # Godot stages every ZIP at a fixed name in its temp directory.
 mkdir -p "$profile/export-tmp"
+check_export() {
+local preset=$1
 if ! TMPDIR="$profile/export-tmp" TEMP="$profile/export-tmp" TMP="$profile/export-tmp" \
-    playtest_run 150 --headless --path "$test_project" --export-pack "$preset" "$profile/release.zip" >"$profile/export.log" 2>&1; then
+    playtest_run 150 --headless --path "$test_project" --export-pack "$preset" "$profile/$preset.zip" >"$profile/export.log" 2>&1; then
     cat "$profile/export.log" >&2
     exit 1
 fi
-python3 - "$profile/release.zip" "$preset" <<'PY'
+python3 - "$profile/$preset.zip" "$preset" <<'PY'
 import sys
 from zipfile import ZipFile
 
@@ -37,3 +40,7 @@ assert "data/rooms_walk.json" in names, "Pack is missing room data"
 assert "data/final_maze_geometry.json" in names, "Pack is missing final maze scene geometry"
 print(f"PLAYTEST_EXPORT_OK preset={sys.argv[2]} files={len(names)}")
 PY
+}
+for preset in "${presets[@]}"; do
+    check_export "$preset"
+done

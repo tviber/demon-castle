@@ -1,5 +1,6 @@
 extends Node2D
 
+const Rules = preload("res://scripts/exploration/world_rules.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 signal encounter_requested(encounter_id: String)
 signal boss_requested(event_data: Dictionary)
@@ -33,6 +34,8 @@ var _ready_complete := false
 var _pending_room_id := ""
 var _pending_tile := Vector2i(-1, -1)
 var _pending_direction := ""
+var _pending_autosave := true
+var _room_epoch := 0
 
 var _walk_manifest: Dictionary = {}
 var _walk_rows: Array[String] = ["up", "left", "down", "right"]
@@ -68,7 +71,9 @@ var _interaction_resolver = INTERACTION_RESOLVER.new(self)
 var _encounter_director
 
 var _paused := false
-var _moving := false
+var _rules := Rules.new(GameState, DataDB, MissionDirector)
+var _moving: bool:
+	get: return _rules.moving()
 var _transitioning := false
 var _overlay_open := false
 var _active_overlay: Control
@@ -99,7 +104,7 @@ func _ready() -> void:
 	_hud.map_requested.connect(_open_map)
 	_ready_complete = true
 	if not _pending_room_id.is_empty():
-		setup(_pending_room_id, _pending_tile, _pending_direction)
+		setup(_pending_room_id, _pending_tile, _pending_direction, _pending_autosave)
 	else:
 		call_deferred("_ensure_initial_room")
 
@@ -109,6 +114,7 @@ func setup(room_id: String, tile: Vector2i, direction: String, autosave: bool = 
 		_pending_room_id = room_id
 		_pending_tile = tile
 		_pending_direction = direction
+		_pending_autosave = autosave
 		return
 	var chosen_room_id := room_id
 	if not DataDB.rooms_walk.has(chosen_room_id):
@@ -119,11 +125,11 @@ func setup(room_id: String, tile: Vector2i, direction: String, autosave: bool = 
 		return
 	var chosen_direction := player_direction
 	if not direction.is_empty():
-		chosen_direction = _normalize_direction(direction)
+		chosen_direction = _rules.normalize_direction(direction)
 	else:
-		chosen_direction = _normalize_direction(GameState.player_direction)
+		chosen_direction = _rules.normalize_direction(GameState.player_direction)
 	var previous_room := GameState.current_room
-	var chosen_tile := _resolve_arrival_tile(chosen_room, tile, previous_room, true)
+	var chosen_tile := _rules.resolve_arrival_tile(chosen_room, tile, previous_room, true)
 	_transitioning = true
 	_activate_room(chosen_room_id, chosen_tile, chosen_direction, true, autosave, true)
 
@@ -161,27 +167,24 @@ func refresh_room() -> void:
 		_hud.close_message(false)
 	if _active_overlay != null:
 		_close_overlay()
-	if _step_tween != null and _step_tween.is_valid():
-		_step_tween.kill()
-	_moving = false
+	_halt_step_motion()
 	_transitioning = false
 	_encounter_locked = false
 	_encounter_emitted = false
 	var target_room_id := GameState.current_room
-	if DataDB.room(target_room_id).is_empty():
+	if not DataDB.rooms_walk.has(target_room_id):
 		target_room_id = current_room_id if not current_room_id.is_empty() else "gate-approach"
 	var target_tile := GameState.player_tile
-	var target_direction := _normalize_direction(GameState.player_direction)
-	var room_data: Dictionary = DataDB.room(target_room_id)
-	if not _is_tile_walkable_in(room_data, target_tile):
-		target_tile = _default_spawn_for_room(room_data)
-	var same_room := target_room_id == current_room_id
+	var target_direction := _rules.normalize_direction(GameState.player_direction)
+	var same_room := target_room_id == current_room_id and int(room.get("_source_scene", -1)) == DataDB.active_scene_for_room(target_room_id)
 	_roam_grace_timer = 2.2
-	_room_renderer._rebuild_room(target_room_id, target_tile, target_direction, same_room)
+	_display_room(target_room_id, target_tile, target_direction, same_room)
 	_refresh_control_state()
 
 
 func _process(delta: float) -> void:
+	if _paused and not is_visible_in_tree():
+		return
 	_clock += delta
 	var held := _held_move_direction()
 	if held != _blocked_direction:
@@ -201,9 +204,10 @@ func _process(delta: float) -> void:
 		if _boss_sprite != null:
 			_boss_sprite.position = Vector2(0.0, -24.0 + bob)
 		if _boss_aura != null:
-			var pulse := 1.0 + sin(_clock * 3.4) * 0.08
+			var phase_wave := sin(_clock * 3.4)
+			var pulse := 1.0 + phase_wave * 0.08
 			_boss_aura.scale = Vector2(pulse, pulse)
-			_boss_aura.modulate.a = 0.55 + sin(_clock * 3.4) * 0.18
+			_boss_aura.modulate.a = 0.55 + phase_wave * 0.18
 	for prop in _animated_props:
 		var node: Node2D = prop.get("node")
 		if node == null or not is_instance_valid(node):
@@ -364,10 +368,10 @@ func _ensure_initial_room() -> void:
 	if not current_room_id.is_empty() or not _ready_complete:
 		return
 	var room_id := GameState.current_room
-	if DataDB.room(room_id).is_empty():
+	if not DataDB.rooms_walk.has(room_id):
 		room_id = "gate-approach"
 	var tile := GameState.player_tile
-	var direction := _normalize_direction(GameState.player_direction)
+	var direction := _rules.normalize_direction(GameState.player_direction)
 	setup(room_id, tile, direction)
 
 
@@ -382,23 +386,22 @@ func _activate_room(
 	original_scene: int = -1
 ) -> void:
 	_cancel_virtual_stick()
-	var room_data: Dictionary = DataDB.room(room_id)
+	var room_data: Dictionary = DataDB.room(room_id, original_scene)
 	if room_data.is_empty():
 		push_error("Cannot activate unknown room: " + room_id)
 		_transitioning = false
 		return
-	var resolved_tile := _resolve_arrival_tile(room_data, tile, current_room_id)
-	var normalized_direction := _normalize_direction(direction)
+	_halt_step_motion()
+	var normalized_direction := _rules.normalize_direction(direction)
 	var previous_room := current_room_id
-	GameState.enter_room(room_id, resolved_tile, allow_chapter_advance, original_scene)
-	GameState.player_direction = normalized_direction
+	_rules.enter(room_data, tile, normalized_direction, allow_chapter_advance, original_scene)
 	_notify_mission_enter_room(room_id)
-	_room_renderer._rebuild_room(room_id, resolved_tile, normalized_direction)
+	_display_room(room_id, GameState.player_tile, normalized_direction)
 	_refresh_control_state()
 	if announce:
 		call_deferred(
 			"_announce_room_entry",
-			room_data.duplicate(true),
+			_room_epoch,
 			autosave,
 			trigger_on_enter,
 			previous_room
@@ -407,18 +410,31 @@ func _activate_room(
 		_transitioning = false
 
 
+func _display_room(room_id: String, target: Vector2i, direction: String, preserve_roamers: bool = false) -> void:
+	# Re-read after entry scripts: same room ID can represent a different scene.
+	_room_epoch += 1
+	room = DataDB.room(room_id)
+	_rules.bind_room(room, target, direction)
+	current_room_id = room_id
+	tile_size = maxi(int(room.get("tile_size", 64)), 1)
+	player_tile = GameState.player_tile
+	player_direction = GameState.player_direction
+	_room_renderer._rebuild_room(preserve_roamers)
+
+
 func _announce_room_entry(
-	room_snapshot: Dictionary,
+	epoch: int,
 	autosave: bool,
 	trigger_on_enter: bool,
 	previous_room: String
 ) -> void:
-	if not is_inside_tree():
+	if epoch != _room_epoch or not is_inside_tree():
 		return
 	_gameState_autosave_if_needed(autosave)
+	var room_snapshot := room.duplicate(true)
 	_hud.show_room_banner(room_snapshot)
 	room_entered.emit(room_snapshot)
-	if not is_inside_tree():
+	if epoch != _room_epoch or not is_inside_tree():
 		return
 	if trigger_on_enter:
 		_emit_on_enter_cutscene_if_needed(previous_room)
@@ -431,6 +447,7 @@ func _transition_to_room(room_id: String, tile: Vector2i, direction: String, ori
 	if _shutter != null or not is_inside_tree():
 		return
 	_transitioning = true
+	_halt_step_motion()
 	_cancel_virtual_stick()
 	_refresh_control_state()
 	_shutter = DOOR_SHUTTER.new()
@@ -453,7 +470,8 @@ func _gameState_autosave_if_needed(enabled: bool) -> void:
 		return
 	if GameState.party.is_empty():
 		return
-	GameState.save_game()
+	if not GameState.save_game():
+		_hud.show_toast("自动保存失败。")
 
 
 func _emit_on_enter_cutscene_if_needed(previous_room: String) -> void:
@@ -480,10 +498,10 @@ func _emit_on_enter_cutscene_if_needed(previous_room: String) -> void:
 func _update_boss_marker() -> void:
 	var event_data: Dictionary = room.get("event", {})
 	var hidden_hotspot := bool(event_data.get("hotspot", false)) and not event_data.has("markerTile")
-	if not _boss_event_active() or event_data.get("hiddenMarker", false) or hidden_hotspot:
+	if not _rules.boss_event_active() or event_data.get("hiddenMarker", false) or hidden_hotspot:
 		_boss_marker.visible = false
 		return
-	var event_tile := _tile_from_array(event_data.get("markerTile", room.get("event_tile", [])), Vector2i(-1, -1))
+	var event_tile := _rules.tile_from_array(event_data.get("markerTile", room.get("event_tile", [])), Vector2i(-1, -1))
 	if event_tile.x < 0:
 		_boss_marker.visible = false
 		return
@@ -558,12 +576,12 @@ func _select_leader_id() -> String:
 
 
 func _walk_entry_for_character(character_id: String) -> Dictionary:
-	var entry := _dictionary_value(_walk_manifest.get(character_id, {}))
-	return entry if not entry.is_empty() else _dictionary_value(_walk_manifest.get("kong", {}))
+	var entry := _rules.dictionary_value(_walk_manifest.get(character_id, {}))
+	return entry if not entry.is_empty() else _rules.dictionary_value(_walk_manifest.get("kong", {}))
 
 
 func _walk_row_for_direction(direction: String) -> int:
-	var normalized := _normalize_direction(direction)
+	var normalized := _rules.normalize_direction(direction)
 	var index := _walk_rows.find(normalized)
 	return index if index >= 0 else DIRECTION_ORDER.find(normalized)
 
@@ -572,40 +590,27 @@ func _set_walk_column(column: int) -> void:
 	if _player_sprite == null:
 		return
 	var clamped_column := clampi(column, 0, 2)
-	_player_sprite.frame = _walk_row * 3 + clamped_column
+	var frame := _walk_row * 3 + clamped_column
+	if _player_sprite.frame != frame:
+		_player_sprite.frame = frame
 
 
 func _try_step(direction: String, continuous: bool = false) -> void:
 	if not _can_accept_world_input():
 		return
-	var normalized := _normalize_direction(direction)
+	var normalized := _rules.normalize_direction(direction)
 	if continuous and normalized == _blocked_direction:
 		return
-	player_direction = normalized
-	GameState.player_direction = normalized
+	var action := _rules.step(normalized)
+	player_direction = GameState.player_direction
 	_walk_row = _walk_row_for_direction(normalized)
-	var vector := _direction_vector(normalized)
-	var target := player_tile + vector
-	if _show_original_hotspot_dialogue(target, true):
+	if action.kind != "move":
 		_set_walk_column(1)
 		if continuous:
 			_blocked_direction = normalized
+		_present_action(action)
 		return
-	# Resolve the intended step before terrain: shelves and counters are solid.
-	var interaction := _interaction_at(target)
-	if (
-		not interaction.is_empty()
-		or not _terrain_walkable(room, target)
-		or not _allows_walk_lock(target)
-	):
-		_set_walk_column(1)
-		if continuous:
-			_blocked_direction = normalized
-		if not interaction.is_empty():
-			_cancel_virtual_stick()
-			_interaction_resolver._execute_interaction(interaction)
-		return
-	_moving = true
+	var target: Vector2i = action.to
 	_step_parity = (_step_parity + 1) % 2
 	_walk_clock = 0.0
 	_set_walk_column(0 if (_step_parity % 2 == 0) else 2)
@@ -616,26 +621,21 @@ func _try_step(direction: String, continuous: bool = false) -> void:
 		_step_tween.set_trans(Tween.TRANS_SINE)
 		_step_tween.set_ease(Tween.EASE_IN_OUT)
 	_step_tween.tween_property(_player, "position", _tile_center(target), STEP_DURATION)
-	_step_tween.tween_callback(_finish_step.bind(target, normalized))
+	_step_tween.tween_callback(_finish_step.bind(action.ticket))
 
 
-func _finish_step(target: Vector2i, direction: String) -> void:
+func _finish_step(ticket: int) -> void:
 	if not is_inside_tree():
 		return
-	_moving = false
-	player_tile = target
-	player_direction = direction
-	GameState.player_tile = target
-	GameState.player_direction = direction
-	GameState.steps_taken += 1
-	_player.position = _tile_center(target)
-	if _show_original_hotspot_dialogue(target, false) or _handle_exit_at(target, direction):
-		_set_walk_column(1)
+	var action := _rules.finish(ticket)
+	if action.kind == "stale":
 		return
-	var hotspot: Dictionary = _interaction_resolver._interaction_at(room, target, true)
-	if not hotspot.is_empty():
-		_interaction_resolver._execute_interaction(hotspot)
+	player_tile = GameState.player_tile
+	player_direction = GameState.player_direction
+	_player.position = _tile_center(player_tile)
+	if action.kind != "landed":
 		_set_walk_column(1)
+		_present_action(action)
 		return
 	if _check_roam_contact():
 		_set_walk_column(1)
@@ -648,27 +648,32 @@ func _finish_step(target: Vector2i, direction: String) -> void:
 	_set_walk_column(1)
 
 
-func _show_original_hotspot_dialogue(tile: Vector2i, before_step: bool) -> bool:
-	var scene := DataDB.active_scene_for_room(current_room_id)
-	# The walkable return tile added by the port is also an exit to scene 5.
-	# Apply the original west threshold's warning there, not after teleporting.
-	var source_tile := tile
-	if scene == 7 and before_step:
-		var exit := _chosen_exit_at(tile, player_direction)
-		if int(exit.get("originalTargetScene", exit.get("target_scene", -1))) == 5:
-			source_tile = Vector2i(0, 20)
-	if scene == 54 and not before_step and source_tile == Vector2i(4, 6):
-		if bool(GameState.flags.get("original-event-70", false)):
-			return false
-		cutscene_requested.emit("william-sighting")
-		return true
-	var pages := MissionDirector.original_hotspot_dialogue(scene, source_tile, before_step)
-	if pages.is_empty():
-		return false
-	_cancel_virtual_stick()
-	_hud.show_dialogue(pages)
-	_refresh_control_state()
-	return true
+func _present_action(action: Dictionary) -> void:
+	match action.kind:
+		"interaction":
+			_cancel_virtual_stick()
+			_interaction_resolver._execute_interaction(action.hit)
+		"reward":
+			_cancel_virtual_stick()
+			_interaction_resolver.show_reward(action)
+		"missing":
+			_hud.show_toast(action.message, "sky", 1.6)
+		"dialogue":
+			_cancel_virtual_stick()
+			_hud.show_dialogue(action.pages)
+			_refresh_control_state()
+		"cutscene":
+			cutscene_requested.emit(action.id)
+		"locked":
+			_hud.show_toast(action.message, "rose", 2.8)
+		"opened":
+			GameState.state_changed.emit()
+			_gameState_autosave_if_needed(true)
+			_opening_door = action.flag
+			_hud.show_message(DataDB.room_display_name(current_room_id), action.message, "gold")
+			_refresh_control_state()
+		"travel":
+			_transition_to_room(action.room, action.tile, action.direction, action.scene)
 
 
 func _check_roam_contact() -> bool:
@@ -681,247 +686,33 @@ func _halt_step_motion() -> void:
 	if _step_tween != null and _step_tween.is_valid():
 		_step_tween.kill()
 	_step_tween = null
-	_moving = false
+	_rules.cancel()
 	if _player != null:
 		_player.position = _tile_center(player_tile)
 	_set_walk_column(1)
 
 
-func _exit_matches_tile(exit_data: Dictionary, tile: Vector2i) -> bool:
-	var exit_tile := _tile_from_array(exit_data.get("tile", []), Vector2i(-1, -1))
-	if exit_tile == tile:
-		return true
-	var tiles_val: Variant = exit_data.get("tiles", [])
-	if tiles_val is Array:
-		for raw_t in (tiles_val as Array):
-			if _tile_from_array(raw_t, Vector2i(-1, -1)) == tile:
-				return true
-	return false
-
-
 func _exit_step_direction(exit_data: Dictionary) -> String:
-	# The door geometry is the source of truth: walking from the inside tile
-	# onto the door tile is the direction that uses this exit.  Falls back to
-	# the stored label only for malformed data.
-	var exit_tile := _tile_from_array(exit_data.get("tile", []), Vector2i(-1, -1))
-	var inside_tile := _tile_from_array(exit_data.get("spawn_tile", []), Vector2i(-1, -1))
-	var delta := exit_tile - inside_tile
-	if exit_tile.x >= 0 and inside_tile.x >= 0 and absi(delta.x) + absi(delta.y) == 1:
-		if absi(delta.x) >= absi(delta.y):
-			return "right" if delta.x > 0 else "left"
-		return "down" if delta.y > 0 else "up"
-	return _normalize_direction(str(exit_data.get("direction", "")))
-
-
-func _is_reverse_exit_step(exit_data: Dictionary, tile: Vector2i, step_direction: String) -> bool:
-	if step_direction.is_empty():
-		return false
-	var exit_direction := _exit_step_direction(exit_data)
-	if _normalize_direction(step_direction) != _opposite_direction(exit_direction):
-		return false
-	var inside_tile := tile - _direction_vector(exit_direction)
-	return _is_tile_walkable_in(room, inside_tile)
-
-
-func _opposite_direction(direction: String) -> String:
-	match _normalize_direction(direction):
-		"up":
-			return "down"
-		"down":
-			return "up"
-		"left":
-			return "right"
-		_:
-			return "left"
-
-
-func _allows_walk_lock(tile: Vector2i) -> bool:
-	# Check the route before spending anything. A first unlock consumes the
-	# attempted step, not the threshold tile; landing occurs on the next input.
-	var portal := _chosen_exit_at(tile, player_direction)
-	if not portal.is_empty() and not _portal_passable(portal):
-		return false
-	for raw_lock in room.get("walk_locks", []):
-		var lock := _dictionary_value(raw_lock)
-		if _exit_matches_tile(lock, tile):
-			if not _lock_passable(lock):
-				return false
-	return true
-
-
-func _door_is_open(unlock: Dictionary) -> bool:
-	var flag := str(unlock.get("flag", ""))
-	var trigger := int(unlock.get("originalTrigger", -1))
-	return (
-		(not flag.is_empty() and bool(GameState.flags.get(flag, false)))
-		or (trigger >= 0 and bool(GameState.flags.get("original-event-%d" % trigger, false)))
-	)
-
-
-func _lock_passable(unlock: Dictionary) -> bool:
-	if unlock.is_empty() or _door_is_open(unlock):
-		return true
-	var unlock_requirement := _dictionary_value(unlock.get("requires", {}))
-	var unlock_result: Dictionary = GameState.meets_requirement(unlock_requirement)
-	var costs := {}
-	for raw_item_id in unlock.get("consumeItems", []):
-		var item_id := str(raw_item_id)
-		costs[item_id] = int(costs.get(item_id, 0)) + 1
-	for item_id in costs:
-		if GameState.item_count(str(item_id)) < int(costs[item_id]):
-			unlock_result = {"ok": false, "message": "缺少必要的钥匙或物品。"}
-	if not bool(unlock_result.get("ok", false)):
-		_hud.show_toast(
-			str(unlock.get("lockedMessage", unlock_result.get("message", "门被锁住了。"))),
-			"rose", 2.8
-		)
-		return false
-	var unlock_flag := str(unlock.get("flag", ""))
-	# Darkness and the broken bridge are conditions, not one-time doors.
-	if unlock_flag.is_empty():
-		return true
-	var trigger := int(unlock.get("originalTrigger", -1))
-	var event_flag := "original-event-%d" % trigger if trigger >= 0 else ""
-	var director := _mission_director()
-	if trigger >= 0 and director != null and director.has_method("resolve_unlock"):
-		director.call("resolve_unlock", current_room_id, trigger)
-	for item_id in costs:
-		var remaining := GameState.item_count(str(item_id)) - int(costs[item_id])
-		if remaining <= 0:
-			GameState.inventory.erase(item_id)
-		else:
-			GameState.inventory[item_id] = remaining
-	if not unlock_flag.is_empty():
-		GameState.flags[unlock_flag] = true
-	if not event_flag.is_empty():
-		GameState.flags[event_flag] = true
-	GameState.state_changed.emit()
-	_gameState_autosave_if_needed(true)
-	_opening_door = unlock_flag
-	var message := str(unlock.get("message", "门已打开。"))
-	_hud.show_message(DataDB.room_display_name(current_room_id), message, "gold")
-	_refresh_control_state()
-	return false
+	return _rules.exit_step_direction(exit_data)
 
 
 func _portal_guards_match(guards: Array) -> bool:
-	for guard in guards:
-		for raw_term in str(guard).split("&", false):
-			var term := raw_term.strip_edges()
-			var negated := term.begins_with("!")
-			if negated:
-				term = term.substr(1)
-			if not term.begins_with("event[") or not term.ends_with("]"):
-				return false
-			var number := term.substr(6, term.length() - 7)
-			if not number.is_valid_int():
-				return false
-			var present := bool(GameState.flags.get("original-event-%d" % int(number), false))
-			if present == negated:
-				return false
-	return true
+	return _rules.portal_guards_match(guards)
 
 
 func _resolve_original_portal(exit_data: Dictionary) -> Dictionary:
-	var active := GameState.current_original_scene
-	if active <= 0 and DataDB.has_method("active_scene_for_room"):
-		active = int(DataDB.call("active_scene_for_room", current_room_id))
-	if active <= 0:
-		active = int(room.get("primary_scene", -1))
-	if bool(exit_data.get("sceneSpecific", false)) and int(exit_data.get("originalSourceScene", -1)) != active:
-		return {}
-	for raw_route in exit_data.get("originalRoutes", []):
-		var route := _dictionary_value(raw_route)
-		if int(route.get("originalSourceScene", -1)) != active:
-			continue
-		var guards: Array = route.get("guards", [])
-		if _portal_guards_match(guards):
-			var selected := exit_data.duplicate()
-			selected.merge(route, true)
-			return selected
-	if bool(exit_data.get("routeRequired", false)):
-		return {}
-	return exit_data
-
-
-func _chosen_exit_at(tile: Vector2i, step_direction: String) -> Dictionary:
-	var exits_value: Variant = room.get("exits", [])
-	if not (exits_value is Array):
-		return {}
-	var exits: Array = exits_value
-	var matching: Array = []
-	for raw_exit in exits:
-		if not (raw_exit is Dictionary):
-			continue
-		var exit_data: Dictionary = raw_exit
-		if _exit_matches_tile(exit_data, tile):
-			var resolved_exit := _resolve_original_portal(exit_data)
-			if not resolved_exit.is_empty():
-				matching.append(resolved_exit)
-	if matching.is_empty():
-		return {}
-	var chosen_exit: Dictionary = {}
-	for raw_exit in matching:
-		var candidate: Dictionary = raw_exit
-		if _is_reverse_exit_step(candidate, tile, step_direction):
-			continue
-		chosen_exit = candidate
-		if _exit_step_direction(candidate) == _normalize_direction(step_direction):
-			break
-	return chosen_exit
-
-
-func _exit_requirements_met(chosen_exit: Dictionary) -> bool:
-	var requirement := _dictionary_value(chosen_exit.get("requires", {}))
-	var requirement_result: Dictionary = GameState.meets_requirement(requirement)
-	if not bool(requirement_result.get("ok", false)):
-		var locked_message := str(
-			chosen_exit.get(
-				"lockedMessage",
-				requirement_result.get("message", "道路被神圣的封印挡住了。")
-			)
-		)
-		_hud.show_toast(locked_message, "rose", 2.8)
-		return false
-	return true
-
-
-func _portal_passable(portal: Dictionary) -> bool:
-	if not _exit_requirements_met(portal):
-		return false
-	var destination := DataDB.room(str(portal.get("room", "")))
-	var arrival := _tile_from_array(portal.get("arrival_tile", []), Vector2i(-1, -1))
-	if destination.is_empty() or not _is_tile_walkable_in(destination, arrival):
-		_hud.show_toast("这条道路暂时无法通行。", "rose", 2.2)
-		return false
-	return _lock_passable(_dictionary_value(portal.get("unlock", {})))
+	return _rules.resolve_original_portal(exit_data)
 
 
 func _handle_exit_at(tile: Vector2i, step_direction: String = "") -> bool:
-	if _transitioning or _hud.is_message_open():
+	if _moving or _transitioning or _hud.is_message_open():
 		return false
-	var chosen_exit := _chosen_exit_at(tile, step_direction)
-	if chosen_exit.is_empty() or not _portal_passable(chosen_exit):
+	var portal := _rules.chosen_exit_at(tile, step_direction)
+	if portal.is_empty():
 		return false
-	var target_room_id := str(chosen_exit["room"])
-	var arrival_tile := _tile_from_array(chosen_exit["arrival_tile"], Vector2i(-1, -1))
-	var travel_direction := str(chosen_exit.get("arrivalFacing", _exit_step_direction(chosen_exit)))
-	if travel_direction.is_empty():
-		travel_direction = _normalize_direction(str(chosen_exit.get("direction", player_direction)))
-	_transitioning = true
-	var original_scene := int(chosen_exit.get(
-		"originalTargetScene", chosen_exit.get("target_scene", -1)
-	))
-	var destination_data := DataDB.room(target_room_id)
-	var scene_matches := false
-	for source_scene in destination_data.get("source_scenes", []):
-		if int(source_scene) == original_scene:
-			scene_matches = true
-			break
-	if not scene_matches:
-		original_scene = int(destination_data.get("primary_scene", -1))
-	_transition_to_room(target_room_id, arrival_tile, travel_direction, original_scene)
-	return true
+	var result := _rules.check_portal(portal)
+	_present_action(result)
+	return result.kind == "travel"
 
 
 var debug_suppress_wandering := false
@@ -946,18 +737,15 @@ func _update_roam_monsters(delta: float) -> void:
 
 
 func _is_exit_tile(tile: Vector2i) -> bool:
-	for ex in room.get("exits", []):
-		if ex is Dictionary and _exit_matches_tile(ex, tile):
-			return true
-	return false
+	return _rules.is_exit_tile(tile)
 
 
 func _interaction_at(tile: Vector2i) -> Dictionary:
-	return _interaction_resolver._interaction_at(room, tile)
+	return _rules.interaction_at(room, tile)
 
 
 func _trigger_boss(interaction: Dictionary) -> void:
-	var event_data := _dictionary_value(interaction.get("event", {}))
+	var event_data := _rules.dictionary_value(interaction.get("event", {}))
 	if event_data.is_empty():
 		return
 	_cancel_virtual_stick()
@@ -974,7 +762,7 @@ func _trigger_boss(interaction: Dictionary) -> void:
 
 
 func _trigger_battle_interaction(interaction: Dictionary) -> void:
-	var data := _dictionary_value(interaction.get("data", {}))
+	var data := _rules.dictionary_value(interaction.get("data", {}))
 	var encounter_id := str(data.get("encounter", ""))
 	if encounter_id.is_empty() or not DataDB.encounters.has(encounter_id):
 		_hud.show_toast("这里没有反应。", "sky", 1.2)
@@ -990,7 +778,7 @@ func _trigger_battle_interaction(interaction: Dictionary) -> void:
 		"id": str(data.get("id", encounter_id)),
 		"encounter": encounter_id,
 		"flag": flag,
-		"reward": _dictionary_value(data.get("reward", {})),
+		"reward": _rules.dictionary_value(data.get("reward", {})),
 		"pre": str(data.get("pre", "")),
 		"post": str(data.get("post", "")),
 		"visit_group": str(data.get("visit_group", "")),
@@ -1119,17 +907,18 @@ func _begin_rescue(npc: Dictionary) -> void:
 
 func _teleport_original_service(result: Dictionary) -> void:
 	var room_id := str(result.get("destination_room", ""))
-	var destination := DataDB.room(room_id)
+	var scene := int(result.get("destination_scene", -1))
+	var destination := DataDB.room(room_id, scene)
 	if destination.is_empty():
 		return
 	_close_overlay()
 	_transitioning = true
-	var target: Vector2i = result.get("destination_tile", _default_spawn_for_room(destination))
+	var target: Vector2i = result.get("destination_tile", Vector2i(-1, -1))
 	if target.x < 0 or target.y < 0:
-		target = _default_spawn_for_room(destination)
+		target = _rules.default_spawn_for_room(destination)
 	_activate_room(
 		room_id, target, str(result.get("destination_direction", "down")),
-		true, true, false, false, int(result.get("destination_scene", -1))
+		true, true, false, false, scene
 	)
 	if result.has("arrival_dialogue"):
 		_hud.show_dialogue(result["arrival_dialogue"])
@@ -1137,12 +926,12 @@ func _teleport_original_service(result: Dictionary) -> void:
 
 
 func _on_prayer_teleport(room_id: String) -> void:
-	if DataDB.room(room_id).is_empty():
+	if not DataDB.rooms_walk.has(room_id):
 		return
 	_close_overlay()
 	_transitioning = true
 	var destination: Dictionary = DataDB.room(room_id)
-	var destination_tile := _default_spawn_for_room(destination)
+	var destination_tile := _rules.default_spawn_for_room(destination)
 	_activate_room(room_id, destination_tile, "down", true, true, false, false)
 
 
@@ -1197,92 +986,12 @@ func _refresh_control_state() -> void:
 	_hud.set_controls_enabled(enabled)
 
 
-func _boss_event_active(room_data: Dictionary = room) -> bool:
-	var event_value: Variant = room_data.get("event", {})
-	if not (event_value is Dictionary):
-		return false
-	var event_data: Dictionary = event_value
-	if event_data.is_empty() or not _interaction_resolver.encounter_active(event_data):
-		return false
-	var event_tile := _tile_from_array(room_data.get("event_tile", []), Vector2i(-1, -1))
-	return event_tile.x >= 0 and event_tile.y >= 0
-
-
-func _boss_event_tiles(room_data: Dictionary = room) -> Array:
-	return room_data.get("event", {}).get("tiles", [room_data.get("event_tile", [])])
-
-
-func _resolve_arrival_tile(room_data: Dictionary, requested: Vector2i, from_room: String, use_saved_tile: bool = false) -> Vector2i:
-	var room_id: String = room_data["id"]
-	if _is_tile_walkable_in(room_data, requested):
-		return requested
-	if use_saved_tile and GameState.current_room == room_id and _is_tile_walkable_in(room_data, GameState.player_tile):
-		return GameState.player_tile
-	if not from_room.is_empty() and from_room != room_id:
-		var reciprocal := _reverse_exit_spawn(from_room, room_data)
-		if reciprocal.x >= 0:
-			return reciprocal
-	return _default_spawn_for_room(room_data)
-
-
-func _reverse_exit_spawn(from_room_id: String, target_room: Dictionary) -> Vector2i:
-	# Inside tile of the target room's door back to the room we came from.
-	var exits_value: Variant = target_room.get("exits", [])
-	if exits_value is Array:
-		for raw_exit in (exits_value as Array):
-			if not (raw_exit is Dictionary):
-				continue
-			var exit_data: Dictionary = raw_exit
-			if str(exit_data.get("room", "")) != from_room_id:
-				continue
-			var spawn_tile := _tile_from_array(
-				exit_data.get("spawn_tile", []),
-				Vector2i(-1, -1)
-			)
-			if _is_tile_walkable_in(target_room, spawn_tile):
-				return spawn_tile
-	return Vector2i(-1, -1)
-
-
-func _default_spawn_for_room(room_data: Dictionary) -> Vector2i:
-	var spawn_tile := _tile_from_array(room_data.get("spawn_tile", []), Vector2i(-1, -1))
-	if _is_tile_walkable_in(room_data, spawn_tile):
-		return spawn_tile
-	var width := maxi(int(room_data.get("width", 0)), 0)
-	var height := maxi(int(room_data.get("height", 0)), 0)
-	for y in range(height):
-		for x in range(width):
-			var candidate := Vector2i(x, y)
-			if _is_tile_walkable_in(room_data, candidate):
-				return candidate
-	return Vector2i.ZERO
-
-
 func _is_tile_walkable_in(room_data: Dictionary, tile: Vector2i) -> bool:
-	return _terrain_walkable(room_data, tile) and _interaction_resolver._interaction_at(room_data, tile).is_empty()
+	return _rules.is_tile_walkable_in(room_data, tile)
 
 
 func _terrain_walkable(room_data: Dictionary, tile: Vector2i) -> bool:
-	if room_data.has("tile_switch"):
-		var gate: Dictionary = room_data["tile_switch"]
-		var blocked: Array = gate["closes"] if GameState.flags.get(gate["flag"], false) else gate["opens"]
-		if tile == Vector2i(int(blocked[0]), int(blocked[1])):
-			return false
-	if room_data.get("scene_blocked", {}).has(tile):
-		return false
-	var width := maxi(int(room_data.get("width", 0)), 0)
-	var height := maxi(int(room_data.get("height", 0)), 0)
-	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= height:
-		return false
-	var solid_value: Variant = room_data.get("solid", [])
-	if not (solid_value is Array):
-		return false
-	var solid_rows: Array = solid_value
-	if tile.y >= solid_rows.size():
-		return false
-	var row_value: Variant = solid_rows[tile.y]
-	var row := str(row_value)
-	return tile.x < row.length() and row.substr(tile.x, 1) != "1"
+	return _rules.terrain_walkable(room_data, tile)
 
 
 func _tile_center(tile: Vector2i) -> Vector2:
@@ -1290,47 +999,6 @@ func _tile_center(tile: Vector2i) -> Vector2:
 		float(tile.x * tile_size) + float(tile_size) * 0.5,
 		float(tile.y * tile_size) + float(tile_size) * 0.5
 	)
-
-
-func _direction_vector(direction: String) -> Vector2i:
-	match _normalize_direction(direction):
-		"up":
-			return Vector2i.UP
-		"left":
-			return Vector2i.LEFT
-		"right":
-			return Vector2i.RIGHT
-		_:
-			return Vector2i.DOWN
-
-
-func _normalize_direction(direction: String) -> String:
-	match direction.to_lower():
-		"north", "up", "n":
-			return "up"
-		"south", "down", "s":
-			return "down"
-		"east", "right", "e":
-			return "right"
-		"west", "left", "w":
-			return "left"
-		_:
-			return "down"
-
-
-func _tile_from_array(value: Variant, fallback: Vector2i) -> Vector2i:
-	if value is Array:
-		var values: Array = value
-		if values.size() >= 2:
-			return Vector2i(int(values[0]), int(values[1]))
-	return fallback
-
-
-func _dictionary_value(value: Variant) -> Dictionary:
-	if value is Dictionary:
-		var dictionary: Dictionary = value
-		return dictionary
-	return {}
 
 
 func _load_walk_manifest() -> Dictionary:

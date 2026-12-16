@@ -11,7 +11,11 @@ elif [[ $# != 0 ]]; then
 fi
 playtest_init
 playtest_import
-captures="$(mktemp -d "${TMPDIR:-/tmp}/dc-human-captures.XXXXXXXX")"
+if [[ "$verify" == 1 ]]; then
+    captures="$(mktemp -d "$profile/dc-human-captures.XXXXXXXX")"
+else
+    captures="$(mktemp -d "${TMPDIR:-/tmp}/dc-human-captures.XXXXXXXX")"
+fi
 export DEMON_CASTLE_PLAYTEST_CAPTURE_DIR="$(cd "$captures" && pwd -P)"
 printf 'F8 screenshots/context: %s\nKeys: F7 room picker · F8 evidence · F9 scripted fights/剧情\n' "$DEMON_CASTLE_PLAYTEST_CAPTURE_DIR"
 if [[ "$verify" == 1 ]]; then

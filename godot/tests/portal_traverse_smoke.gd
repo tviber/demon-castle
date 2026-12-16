@@ -23,55 +23,23 @@ func _ready() -> void:
 		_finish()
 		return
 
-	# Enter the furnace seat from the bell tower's upper-left archway.
-	await _place(main, world, "clock-bell", Vector2i(4, 7), "up")
-	world._try_step("up")
-	await get_tree().create_timer(0.4).timeout
-	await _settle(main, world)
-	_check(world.current_room_id == "clock-sanctum", "bell tower archway did not enter the furnace seat")
-	_check(world.player_tile == Vector2i(12, 15), "furnace seat arrival should be the landing tile (12,15)")
-
-	# Walking back down must return to the bell tower, not the molten bridge.
-	await _place(main, world, "clock-sanctum", Vector2i(12, 15), "down")
-	world._try_step("down")
-	await get_tree().create_timer(0.4).timeout
-	await _settle(main, world)
-	_check(world.current_room_id == "clock-bell", "leaving the furnace seat downward should return to the bell tower")
-	_check(world.player_tile == Vector2i(4, 7), "bell tower arrival should be in front of the archway door (4,7)")
-
-	# The upper archway must lead to the library atrium.
-	await _place(main, world, "clock-sanctum", Vector2i(7, 6), "up")
-	world._try_step("up")
-	await get_tree().create_timer(0.4).timeout
-	await _settle(main, world)
-	_check(world.current_room_id == "library-atrium", "furnace seat upper archway should lead to the library atrium")
-
-	# And the library atrium door must lead back into the furnace seat.
-	await _place(main, world, "library-atrium", Vector2i(13, 19), "right")
-	world._try_step("right")
-	await get_tree().create_timer(0.4).timeout
-	await _settle(main, world)
-	_check(world.current_room_id == "clock-sanctum", "library atrium door should return to the furnace seat")
-	_check(world.player_tile == Vector2i(7, 6), "furnace seat arrival from the library should be (7,6)")
-
-	# Gate hall must be able to return from the gear room.
-	await _place(main, world, "clock-gears", Vector2i(7, 39), "down")
-	world._try_step("down")
-	await get_tree().create_timer(0.4).timeout
-	await _settle(main, world)
-	_check(world.current_room_id == "gate-hall", "gear room south door should return to gate hall")
-
-	# gate-bailey's north archway is four tiles wide: every column must switch
-	# rooms, not only the middle one that used to hold the single trigger.
-	for arch_x in [9, 10, 11, 12]:
-		await _place(main, world, "gate-bailey", Vector2i(arch_x, 10), "up")
-		world._try_step("up")
-		await get_tree().create_timer(0.4).timeout
+	# Keep independent expected landings. Deriving them from the map would hide a broken map.
+	var cases := [
+		["clock-bell", Vector2i(4, 7), "up", "clock-sanctum", Vector2i(12, 15)],
+		["clock-sanctum", Vector2i(12, 15), "down", "clock-bell", Vector2i(4, 7)],
+		["clock-sanctum", Vector2i(7, 6), "up", "library-atrium"],
+		["library-atrium", Vector2i(13, 19), "right", "clock-sanctum", Vector2i(7, 6)],
+		["clock-gears", Vector2i(7, 39), "down", "gate-hall"],
+	]
+	for x in range(9, 13):
+		cases.append(["gate-bailey", Vector2i(x, 10), "up", "gate-hall"])
+	for route in cases:
+		await _place(main, world, route[0], route[1], route[2])
+		world._try_step(route[2])
 		await _settle(main, world)
-		_check(
-			world.current_room_id == "gate-hall",
-			"gate-bailey archway column %d did not enter gate hall" % arch_x
-		)
+		_check(world.current_room_id == route[3], "wrong destination: " + str(route))
+		if route.size() > 4:
+			_check(world.player_tile == route[4], "wrong arrival tile: " + str(route))
 
 	_finish()
 
@@ -83,15 +51,15 @@ func _place(main: Node, world: Node, room_id: String, tile: Vector2i, direction:
 
 
 func _settle(main: Node, world: Node) -> void:
-	var waited := 0.0
-	while (world._paused or not world._can_accept_world_input()) and waited < 2.0:
+	var deadline := Time.get_ticks_msec() + 4000
+	while not world._can_accept_world_input() and Time.get_ticks_msec() < deadline:
 		if world._paused and not main.cutscene_lines.is_empty():
 			main._finish_cutscene()
 		# Both the foyer and the basement have first-entry dialogue.
 		elif world.current_room_id in ["gate-hall", "library-atrium"] and world._hud.is_message_open():
 			world._hud.close_message()
-		await get_tree().create_timer(0.05).timeout
-		waited += 0.05
+		await get_tree().process_frame
+	_check(world._can_accept_world_input(), "input still locked in " + str(world.current_room_id))
 
 
 func _check(condition: bool, description: String) -> void:

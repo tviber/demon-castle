@@ -115,51 +115,35 @@ func _refresh() -> void:
 		_refresh_sell_rows()
 		return
 	var stock := _shop_stock()
-	var item_ids: Array = [] if _shop_mode == "equipment" else stock.get("items", [])
-	var equipment_ids: Array = [] if _shop_mode == "items" else stock.get("equipment", [])
-	if item_ids.is_empty() and equipment_ids.is_empty():
+	var item_rows: Array = [] if _shop_mode == "equipment" else stock.get("item_entries", [])
+	var equipment_rows: Array = [] if _shop_mode == "items" else stock.get("equipment_entries", [])
+	if item_rows.is_empty() and equipment_rows.is_empty():
 		_stock_list.add_child(UIStyle.make_label("货架暂时空了。", 18, UIStyle.TEXT_MUTED))
 		return
-	if not item_ids.is_empty():
-		_stock_list.add_child(UIStyle.make_label("消耗品", 16, UIStyle.SAGE))
-	for raw_item_id in item_ids:
-		_add_item_row(str(raw_item_id))
-	if not equipment_ids.is_empty():
+	if not item_rows.is_empty():
+		_stock_list.add_child(UIStyle.make_label("道具", 16, UIStyle.SAGE))
+	for entry in item_rows:
+		_add_purchase_row(entry)
+	if not equipment_rows.is_empty():
 		_stock_list.add_child(UIStyle.make_label("装备", 16, UIStyle.STEEL))
-	for raw_equipment_id in equipment_ids:
-		_add_equipment_row(str(raw_equipment_id))
+	for entry in equipment_rows:
+		_add_purchase_row(entry)
 	var scroll_safe := Control.new()
 	scroll_safe.custom_minimum_size = Vector2(0.0, 8.0)
 	_stock_list.add_child(scroll_safe)
 
 
-func _add_item_row(item_id: String) -> void:
-	var item_def: Dictionary = DataDB.items.get(item_id, {})
-	if item_def.is_empty():
+func _add_purchase_row(entry: Dictionary) -> void:
+	var id := str(entry["target_id"])
+	var kind := str(entry["kind"])
+	var catalog := DataDB.equipment if kind == "equipment" else DataDB.items
+	var definition: Dictionary = catalog.get(id, {})
+	if definition.is_empty():
 		return
-	var entry := _entry("item", item_id)
-	var price := int(entry.get("price", 0))
+	var description := EquipmentText.describe(definition) if kind == "equipment" else str(definition.get("description", ""))
 	_add_stock_row(
-		item_id,
-		str(item_def.get("name", item_id)),
-		str(item_def.get("description", "")),
-		price,
-		Callable(self, "_buy_item").bind(item_id), _stock_button(entry), _sold_out(entry)
-	)
-
-
-func _add_equipment_row(equipment_id: String) -> void:
-	var equipment_def: Dictionary = DataDB.equipment.get(equipment_id, {})
-	if equipment_def.is_empty():
-		return
-	var entry := _entry("equipment", equipment_id)
-	var price := int(entry.get("price", 0))
-	_add_stock_row(
-		equipment_id,
-		str(equipment_def.get("name", equipment_id)),
-		EquipmentText.describe(equipment_def),
-		price,
-		Callable(self, "_buy_equipment").bind(equipment_id), _stock_button(entry), _sold_out(entry)
+		id, str(definition.get("name", id)), description, int(entry["price"]),
+		_buy.bind(kind, id), _stock_button(entry), _sold_out(entry)
 	)
 
 
@@ -241,13 +225,15 @@ func _buy_equipment(equipment_id: String) -> void:
 
 
 func _buy(kind: String, id: String) -> void:
+	if not visible or _selling:
+		return
 	var entry := _entry(kind, id)
 	if entry.is_empty() or DataDB.shop_scene_for_room(_room_id) != _scene_id:
 		return
 	if _sold_out(entry):
 		_set_feedback("该店的限购商品已售罄。", false)
 		return
-	var price := DataDB.shop_price_for_room(_room_id, kind, id, _scene_id, _shop_ref)
+	var price := int(entry.get("price", -1))
 	if price < 0:
 		return
 	if GameState.gold < price:
@@ -280,12 +266,14 @@ func _refresh_sell_rows() -> void:
 
 
 func _sell_price(definition: Dictionary) -> int:
-	if int(definition.get("originalItemId", -1)) in [18, 20, 21, 22, 37, 38, 39]:
+	if DataDB.is_key_item(definition):
 		return 0
 	return int(definition.get("price", 0)) >> 1
 
 
 func _sell(kind: String, id: String) -> void:
+	if not visible or not _selling:
+		return
 	if _shop_stock().is_empty() or DataDB.shop_scene_for_room(_room_id) != _scene_id:
 		return
 	var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory
@@ -294,16 +282,21 @@ func _sell(kind: String, id: String) -> void:
 	var price := _sell_price(definition)
 	if int(bag.get(id, 0)) <= 0 or price <= 0:
 		return
-	bag[id] = int(bag[id]) - 1
+	if int(bag[id]) == 1:
+		bag.erase(id)
+	else:
+		bag[id] = int(bag[id]) - 1
 	GameState.gold += price
 	_commit_trade("卖出了 %s。" % str(definition.get("name", id)))
 
 
 func _commit_trade(message: String) -> void:
 	GameState.state_changed.emit()
-	GameState.save_game()
+	var saved := GameState.save_game()
+	if not saved:
+		message += "进度未保存。"
 	_refresh()
-	_set_feedback(message, true)
+	_set_feedback(message, saved)
 	purchase_made.emit(message)
 
 

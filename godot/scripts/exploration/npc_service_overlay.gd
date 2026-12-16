@@ -3,6 +3,7 @@ extends Control
 signal closed
 signal service_committed(result: Dictionary)
 
+const Rules = preload("res://scripts/exploration/world_rules.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const DialogueCard = preload("res://scripts/exploration/dialogue_card.gd")
 const Portraits = preload("res://scripts/exploration/dialogue_portraits.gd")
@@ -122,21 +123,7 @@ func _intro(npc: Dictionary) -> Dictionary:
 
 
 func _intro_guards_match(raw_guards: Array) -> bool:
-	for raw_guard in raw_guards:
-		for raw_term in str(raw_guard).split("&", false):
-			var term := str(raw_term)
-			if term.contains("=") or term.begins_with("item[") or term.begins_with("money<"):
-				return false
-			var negated := term.begins_with("!")
-			if negated:
-				term = term.substr(1)
-			if not term.begins_with("event[") or not term.ends_with("]"):
-				return false
-			var event_id := int(term.trim_prefix("event[").trim_suffix("]"))
-			var active := bool(GameState.flags.get("original-event-%d" % event_id, false))
-			if active == negated:
-				return false
-	return true
+	return Rules.events_match(raw_guards, GameState.flags)
 
 
 func _button(label: String, secondary: bool = false) -> Button:
@@ -147,10 +134,12 @@ func _button(label: String, secondary: bool = false) -> Button:
 
 
 func _select(index: int) -> void:
-	if _finished:
+	if _finished or not visible or index < 0 or index >= _choices.size():
 		return
 	if _npc.get("service") == "read":
 		var options := MissionDirector.service_options(str(_npc["id"]))
+		if index >= options.size():
+			return
 		var pages := MissionDirector.passive_dialogue_pages(
 			_npc.get("commands", []), str(_npc["label"]), true, int(options[index]["choice"])
 		)
@@ -195,6 +184,8 @@ func _select(index: int) -> void:
 
 
 func _close() -> void:
+	if not visible:
+		return
 	_finished = true
 	hide()
 	closed.emit()

@@ -19,12 +19,13 @@ func _collect_reachable_tiles(origin: Vector2i, blocked: Dictionary) -> Array[Ve
 	# Only interaction sites can change terrain passability. Resolve their
 	# live state once per spawn, not once per edge of the flood fill.
 	for tile in blocked:
-		if not exp._interaction_resolver._interaction_at(exp.room, tile).is_empty():
+		if not exp._interaction_at(tile).is_empty():
 			visited[tile] = true
 	result.append(origin)
 	visited[origin] = true
 	var head := 0
 	var dirs: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	var geometry: Dictionary = exp._rules.projection(exp.room, GameState.flags).get("blocked", {})
 	while head < result.size():
 		var cur: Vector2i = result[head]
 		head += 1
@@ -33,7 +34,7 @@ func _collect_reachable_tiles(origin: Vector2i, blocked: Dictionary) -> Array[Ve
 			if visited.has(nxt):
 				continue
 			visited[nxt] = true
-			if exp._terrain_walkable(exp.room, nxt):
+			if not geometry.has(nxt) and exp._rules.terrain_cell(exp.room, nxt):
 				result.append(nxt)
 	return result
 
@@ -101,24 +102,10 @@ func _spawn_roam_monsters() -> void:
 	var has_encounters := encounters_val is Array and not (encounters_val as Array).is_empty()
 	if not has_encounters and encounters._room_random_records().is_empty():
 		return
-	var blocked: Dictionary = {}
-	for ex in exp.room.get("exits", []):
-		if ex is Dictionary:
-			blocked[exp._tile_from_array(ex.get("tile", []), Vector2i(-1, -1))] = true
-			var tiles_val: Variant = ex.get("tiles", [])
-			if tiles_val is Array:
-				for rt in (tiles_val as Array):
-					blocked[exp._tile_from_array(rt, Vector2i(-1, -1))] = true
-	for it in exp.room.get("interactables", []):
-		if it is Dictionary:
-			var it_tile = exp._tile_from_array(it.get("tile", []), Vector2i(-1, -1))
-			blocked[it_tile] = true
-	if exp._boss_event_active():
-		for coords in exp._boss_event_tiles():
-			blocked[exp._tile_from_array(coords, Vector2i(-1, -1))] = true
+	var blocked: Dictionary = exp._rules.reserved_tiles()
 	var reachable = _collect_reachable_tiles(exp.player_tile, blocked)
 	if reachable.size() < 8:
-		var fallback_origin = exp._default_spawn_for_room(exp.room)
+		var fallback_origin = exp._rules.default_spawn_for_room(exp.room)
 		if fallback_origin != exp.player_tile:
 			reachable = _collect_reachable_tiles(fallback_origin, blocked)
 	var candidates: Array[Vector2i] = []
@@ -257,7 +244,7 @@ func _update_roam_monsters(delta: float) -> void:
 				continue
 			m["moving"] = true
 			m["tile"] = nxt
-			var tw = exp.create_tween()
+			var tw = holder.create_tween()
 			tw.tween_property(holder, "position", exp._tile_center(nxt), 0.42).set_trans(Tween.TRANS_SINE)
 			tw.tween_callback(func() -> void: m["moving"] = false)
 			break
