@@ -16,7 +16,10 @@ var destination := {"id": "target", "width": 1, "height": 1, "solid": ["0"], "so
 
 func active_scene_for_room(_id): return current_original_scene
 func original_hotspot_dialogue(_scene, _tile, _before): return []
-func room(id): return destination if id == "target" else {}
+func room(id, scene := -1):
+	if id != "target":
+		return {}
+	return destination if scene in [-1, 8] else {}
 func meets_requirement(_requirement): return {"ok": true}
 func item_count(id): return inventory.get(id, 0)
 func chest_opened(marker): return flags.get(marker.chest.id, false)
@@ -42,6 +45,18 @@ func run(check: Callable) -> void:
 		"tile_switch": {"flag": "original-event-83", "opens": [1, 0], "closes": [0, 1],
 			"patches": [[1, 0, 3], [1, 1, 4], [0, 1, 5]]},
 		"exits": [portal], "interactables": [{"type": "chest", "tile": [0, 1], "chest": chest}]}
+	var wide := {"exits": [{"tile": [0, 0], "tiles": [[0, 0], [0, 1]]}],
+		"interactables": [{"type": "chest", "tile": [2, 1], "tiles": [[2, 2]], "chest": chest}],
+		"id": "wide", "width": 3, "height": 3, "solid": ["000", "000", "000"]}
+	rules.bind_room(wide, Vector2i.RIGHT, "down")
+	check.call(rules.reserved_tiles().size() == 4 and rules.is_exit_tile(Vector2i.DOWN)
+		and rules.interaction_at(wide, Vector2i(2, 2)).type == "chest", "secondary tiles lost")
+	for guard in ["event[x]", "!event[-3]", "event[4", "!event[2]&"]:
+		check.call(not rules.portal_guards_match([guard]), "malformed guard " + guard)
+	check.call(not rules.terrain_walkable({"width": 1, "height": 1, "solid": ["x"]}, Vector2i.ZERO),
+		"malformed terrain was passable")
+	player_tile = Vector2i.ZERO
+	player_direction = "right"
 	var original := origin.duplicate(true)
 	rules.bind_room(origin, player_tile, player_direction)
 	check.call(rules.step("right").kind == "blocked" and rules.patches().is_empty(), "closed gate")
@@ -62,6 +77,15 @@ func run(check: Callable) -> void:
 		and rules.finish(next.ticket).kind == "stale" and steps_taken == 1, "commit exactly once")
 	check.call(rules.step("right").kind == "locked", "opened without a key")
 	inventory.key = 1
+	var before := flags.duplicate()
+	var two_keys := {"flag": "door", "consumeItems": ["key", "key"]}
+	check.call(rules.check_lock(two_keys).kind == "locked" and flags == before and inventory.key == 1,
+		"duplicate cost bypassed")
+	for invalid in [Vector2i(-1, -1), Vector2i.RIGHT, Vector2i.DOWN]:
+		var bad := portal.duplicate(true)
+		bad.arrival_tile = [invalid.x, invalid.y]
+		check.call(rules.check_portal(bad).kind == "locked" and flags == before and inventory.key == 1,
+			"invalid arrival spent a key or advanced an event")
 	destination.solid = ["1"]
 	check.call(rules.step("right").kind == "locked" and inventory.key == 1, "invalid landing spent a key")
 	destination.solid = ["0"]

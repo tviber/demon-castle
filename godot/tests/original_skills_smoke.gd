@@ -10,6 +10,13 @@ var _failures: Array[String] = []
 
 
 func _ready() -> void:
+	var seen := {}
+	for id in DataDB.skills:
+		var source := int(DataDB.skills[id].get("originalSkillId", -1))
+		if source >= 0 and not seen.has(source):
+			seen[source] = true
+			_check(DataDB.original_skill_id(source) == id, "wrong skill ID " + str(source))
+	_check(not seen.is_empty(), "missing source skills")
 	GameState.new_game()
 	GameState.recruit_hero("barbara")
 	var battle := BATTLE.instantiate()

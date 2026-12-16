@@ -93,14 +93,9 @@ func _build_world() -> void:
 	exp._player.z_index = 6
 	exp.add_child(exp._player)
 
-	var shadow := Polygon2D.new()
+	var shadow := _make_ellipse(22.0, 7.0, Color(0, 0, 0, 0.38))
 	shadow.name = "PlayerShadow"
-	shadow.color = Color(0, 0, 0, 0.38)
-	var shadow_points := PackedVector2Array()
-	for index in range(24):
-		var angle := TAU * float(index) / 24.0
-		shadow_points.append(Vector2(cos(angle) * 22.0, 21.0 + sin(angle) * 7.0))
-	shadow.polygon = shadow_points
+	shadow.position.y = 21.0
 	exp._player.add_child(shadow)
 
 	exp._player_sprite = Sprite2D.new()
@@ -154,7 +149,6 @@ func _rebuild_room(preserve_roamers: bool = false) -> void:
 
 	exp._room_sprite.texture = DataDB.scene_art(str(exp.room.get("background", "")))
 	exp._room_sprite.position = Vector2.ZERO
-	exp._room_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	_rebuild_markers()
 	if preserve_roamers:
@@ -238,14 +232,16 @@ func _configure_camera(map_width: int, map_height: int) -> void:
 	exp._camera.reset_smoothing()
 
 
+static var _circle := PackedVector2Array()
+
+
 func _make_ellipse(rx: float, ry: float, fill: Color) -> Polygon2D:
+	if _circle.is_empty():
+		for i in range(24):
+			_circle.append(Vector2.from_angle(TAU * float(i) / 24.0))
 	var poly := Polygon2D.new()
 	poly.color = fill
-	var pts := PackedVector2Array()
-	for i in range(24):
-		var a := TAU * float(i) / 24.0
-		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
-	poly.polygon = pts
+	poly.polygon = Transform2D.IDENTITY.scaled(Vector2(rx, ry)) * _circle
 	return poly
 
 

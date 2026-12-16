@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from collections import deque
+from functools import cache
 from pathlib import Path
 
 from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
@@ -12,6 +13,11 @@ from typing import Any
 from normalize_room_portals import has_exact_source_arrival, is_original_time_threshold_return
 from normalize_room_portals import portal_destinations, main_floor, TOWER_LANDINGS
 from validate_original_portals import validate_source_portals
+
+@cache
+def _source_events() -> dict:
+    return read_snapshot(ORIGINAL_SCENE_EVENTS_PATH)
+
 
 SPECIAL_ENEMY_HP = 9999
 SPECIAL_ENEMY_PREFIXES = ("event-maid",)
@@ -665,7 +671,7 @@ def load_original_scene_encounters() -> dict[int, Any] | None:
     """
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return None
-    payload = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH)
+    payload = _source_events()
     scenes = payload.get("scenes", [])
     result: dict[int, Any] = {}
     for scene in scenes if isinstance(scenes, list) else []:
@@ -1175,7 +1181,7 @@ def validate_cinematic_dialogue(cutscenes: dict[str, Any], report: Report) -> No
     finale: dict[str, list[tuple[str, str, str]]] = {
         key: [] for key in ("dracula-arrival", "dracula-asura-joins", "dracula-pre", "dracula-post")
     }
-    for scene in read_snapshot(ORIGINAL_SCENE_EVENTS_PATH)["scenes"]:
+    for scene in _source_events()["scenes"]:
         if scene["scene"] in (92, 93):
             if scene["scene"] == 93:
                 validate_original_credits(scene["script"]["commands"], report)
@@ -1322,7 +1328,7 @@ def validate_original_skill_fidelity(
     """
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return
-    records = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH).get("tables", {}).get("items", {})
+    records = _source_events().get("tables", {}).get("items", {})
     if not isinstance(records, dict):
         return
     for enemy_id, enemy in enemies.items():
@@ -1504,7 +1510,7 @@ def original_party_skill_grants() -> dict[str, set[int]]:
     grants: dict[str, set[int]] = {}
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return grants
-    scenes = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH).get("scenes", [])
+    scenes = _source_events().get("scenes", [])
     for scene in scenes if isinstance(scenes, list) else []:
         if not isinstance(scene, dict):
             continue
@@ -1639,7 +1645,7 @@ def validate_hero_skill_grants(
     """Keep every hero's spell list traceable to the original scene scripts."""
     if not ORIGINAL_SCENE_EVENTS_PATH.exists():
         return
-    records = read_snapshot(ORIGINAL_SCENE_EVENTS_PATH).get("tables", {}).get("items", {})
+    records = _source_events().get("tables", {}).get("items", {})
     if not isinstance(records, dict):
         return
     grants = original_party_skill_grants()

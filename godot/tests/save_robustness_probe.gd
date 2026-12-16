@@ -14,6 +14,7 @@ func _ready() -> void:
 	_check_story_skills()
 	_check_import_export_round_trip()
 	await _check_import_enters_scene()
+	_check_invalid_imports()
 	_check_load_failures()
 	if _failures.is_empty():
 		GameState.clear_save()
@@ -284,3 +285,33 @@ func _write_text(path: String, text: String) -> void:
 func _check(condition: bool, message: String) -> void:
 	if not condition:
 		_failures.append(message)
+
+func _check_invalid_imports() -> void:
+	GameState.new_game()
+	var path := GameState.slot_path(GameState.current_slot)
+	var before := FileAccess.get_file_as_string(path)
+	GameState.updated_at = 1
+	GameState.export_save_json()
+	_check(GameState.updated_at == 1, "export changed the last-save timestamp")
+	var previous := GameState.gold
+	for test in [
+		["version", GameState.SAVE_VERSION + 0.5],
+		["inventory", {"potion": -1}], ["equipment_bag", {"rod": 0.5}],
+		["gold", -5], ["steps_taken", 0.5], ["player_tile", [1.5, 0]],
+		["active_party", [12]], ["play_seconds", -1],
+		["party.kong.hp", -1], ["party.kong.level", 1000000000],
+		["party.kong.service_skills", [[]]], ["party.kong.equipment", {"weapon": {}}]
+	]:
+		var payload := GameState._build_save_payload().duplicate(true)
+		var node := payload
+		var keys := str(test[0]).split(".")
+		for i in keys.size() - 1:
+			node = node[keys[i]]
+		node[keys[-1]] = test[1]
+		var result := GameState.import_save_json(JSON.stringify(payload))
+		_check(not result.ok and GameState.gold == previous and GameState.updated_at == 1
+			and FileAccess.get_file_as_string(path) == before, "unsafe import: " + str(test[0]))
+	var valid := GameState._build_save_payload()
+	valid["active_party"] = ["kong", "kong"]
+	_check(GameState.import_save_json(JSON.stringify(valid)).ok and GameState.active_party == ["kong"],
+		"duplicate active members survived import")

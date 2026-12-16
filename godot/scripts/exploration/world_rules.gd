@@ -8,6 +8,44 @@ var missions
 var room: Dictionary
 var _ticket := 0
 var _pending := {}
+var _exits := {}
+var _interactions := {}
+
+
+func _index_tiles(records: Array) -> Dictionary:
+	var index := {}
+	for record in records:
+		if not record is Dictionary:
+			continue
+		var coords: Array = [record.get("tile", [])]
+		if record.get("tiles") is Array:
+			coords.append_array(record.tiles)
+		var seen := {}
+		for pair in coords:
+			var tile := tile_from_array(pair, Vector2i(-1, -1))
+			if tile.x < 0 or tile.y < 0 or seen.has(tile):
+				continue
+			seen[tile] = true
+			if not index.has(tile):
+				index[tile] = []
+			index[tile].append(record)
+	return index
+
+
+func is_exit_tile(tile: Vector2i) -> bool:
+	return _exits.has(tile)
+
+
+func reserved_tiles() -> Dictionary:
+	var result := {}
+	for tile in _exits:
+		result[tile] = true
+	for tile in _interactions:
+		result[tile] = true
+	if boss_event_active():
+		for coords in boss_event_tiles():
+			result[tile_from_array(coords, Vector2i(-1, -1))] = true
+	return result
 
 
 func _init(save, catalog, director) -> void:
@@ -19,6 +57,8 @@ func _init(save, catalog, director) -> void:
 func bind_room(snapshot: Dictionary, tile: Vector2i, direction: String) -> void:
 	cancel()
 	room = snapshot
+	_exits = _index_tiles(room.get("exits", []))
+	_interactions = _index_tiles(room.get("interactables", []))
 	state.player_tile = resolve_arrival_tile(snapshot, tile, "")
 	state.player_direction = normalize_direction(direction)
 
@@ -149,6 +189,8 @@ func patches() -> Array:
 
 
 func exit_matches_tile(exit_data: Dictionary, tile: Vector2i) -> bool:
+	if tile.x < 0 or tile.y < 0:
+		return false
 	var exit_tile := tile_from_array(exit_data.get("tile", []), Vector2i(-1, -1))
 	if exit_tile == tile:
 		return true
@@ -241,27 +283,34 @@ func check_lock(unlock: Dictionary) -> Dictionary:
 
 
 func portal_guards_match(guards: Array) -> bool:
+	return events_match(guards, state.flags)
+
+
+static func event_id(term: String) -> int:
+	if not term.begins_with("event[") or not term.ends_with("]"):
+		return -1
+	var number := term.substr(6, term.length() - 7)
+	return int(number) if number.is_valid_int() else -1
+
+
+static func events_match(guards: Array, flags: Dictionary) -> bool:
 	for guard in guards:
-		for raw_term in str(guard).split("&", false):
+		for raw_term in str(guard).split("&"):
 			var term := raw_term.strip_edges()
 			var negated := term.begins_with("!")
 			if negated:
 				term = term.substr(1)
-			if not term.begins_with("event[") or not term.ends_with("]"):
+			var id := event_id(term)
+			if id < 0:
 				return false
-			var number := term.substr(6, term.length() - 7)
-			if not number.is_valid_int():
-				return false
-			var present := bool(state.flags.get("original-event-%d" % int(number), false))
+			var present := bool(flags.get("original-event-%d" % id, false))
 			if present == negated:
 				return false
 	return true
 
 
 func resolve_original_portal(exit_data: Dictionary) -> Dictionary:
-	var active: int = state.current_original_scene
-	if active <= 0:
-		active = db.active_scene_for_room(state.current_room)
+	var active: int = db.active_scene_for_room(state.current_room)
 	if active <= 0:
 		active = int(room.get("primary_scene", -1))
 	if bool(exit_data.get("sceneSpecific", false)) and int(exit_data.get("originalSourceScene", -1)) != active:
@@ -281,25 +330,10 @@ func resolve_original_portal(exit_data: Dictionary) -> Dictionary:
 
 
 func chosen_exit_at(tile: Vector2i, step_direction: String) -> Dictionary:
-	var exits_value: Variant = room.get("exits", [])
-	if not (exits_value is Array):
-		return {}
-	var exits: Array = exits_value
-	var matching: Array = []
-	for raw_exit in exits:
-		if not (raw_exit is Dictionary):
-			continue
-		var exit_data: Dictionary = raw_exit
-		if exit_matches_tile(exit_data, tile):
-			var resolved_exit := resolve_original_portal(exit_data)
-			if not resolved_exit.is_empty():
-				matching.append(resolved_exit)
-	if matching.is_empty():
-		return {}
 	var chosen_exit: Dictionary = {}
-	for raw_exit in matching:
-		var candidate: Dictionary = raw_exit
-		if _is_reverse_exit_step(candidate, tile, step_direction):
+	for raw_exit in _exits.get(tile, []):
+		var candidate := resolve_original_portal(raw_exit)
+		if candidate.is_empty() or _is_reverse_exit_step(candidate, tile, step_direction):
 			continue
 		chosen_exit = candidate
 		if exit_step_direction(candidate) == normalize_direction(step_direction):
@@ -313,7 +347,10 @@ func check_portal(chosen_exit: Dictionary) -> Dictionary:
 	if not result.get("ok", false):
 		return {"kind": "locked", "message": chosen_exit.get("lockedMessage", result.get("message", "道路被神圣的封印挡住了。"))}
 	var target_room_id := str(chosen_exit.get("room", ""))
-	var destination_data: Dictionary = db.room(target_room_id)
+	var original_scene := int(chosen_exit.get(
+		"originalTargetScene", chosen_exit.get("target_scene", -1)
+	))
+	var destination_data: Dictionary = db.room(target_room_id, original_scene)
 	var arrival_tile := tile_from_array(chosen_exit.get("arrival_tile", []), Vector2i(-1, -1))
 	if destination_data.is_empty() or not is_tile_walkable_in(destination_data, arrival_tile):
 		return {"kind": "locked", "message": "这条道路暂时无法通行。"}
@@ -324,9 +361,6 @@ func check_portal(chosen_exit: Dictionary) -> Dictionary:
 	var travel_direction := str(chosen_exit.get("arrivalFacing", exit_step_direction(chosen_exit)))
 	if travel_direction.is_empty():
 		travel_direction = normalize_direction(str(chosen_exit.get("direction", state.player_direction)))
-	var original_scene := int(chosen_exit.get(
-		"originalTargetScene", chosen_exit.get("target_scene", -1)
-	))
 	var scene_matches := false
 	for source_scene in destination_data.get("source_scenes", []):
 		if int(source_scene) == original_scene:
@@ -388,8 +422,12 @@ func is_tile_walkable_in(room_data: Dictionary, tile: Vector2i) -> bool:
 
 
 func terrain_walkable(room_data: Dictionary, tile: Vector2i) -> bool:
-	if projection(room_data, state.flags).get("blocked", {}).has(tile):
+	if (room_data.has("geometry") or room_data.has("tile_switch")) and projection(room_data, state.flags).get("blocked", {}).has(tile):
 		return false
+	return terrain_cell(room_data, tile)
+
+
+static func terrain_cell(room_data: Dictionary, tile: Vector2i) -> bool:
 	var width := maxi(int(room_data.get("width", 0)), 0)
 	var height := maxi(int(room_data.get("height", 0)), 0)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= height:
@@ -400,9 +438,8 @@ func terrain_walkable(room_data: Dictionary, tile: Vector2i) -> bool:
 	var solid_rows: Array = solid_value
 	if tile.y >= solid_rows.size():
 		return false
-	var row_value: Variant = solid_rows[tile.y]
-	var row := str(row_value)
-	return tile.x < row.length() and row.substr(tile.x, 1) != "1"
+	var row: Variant = solid_rows[tile.y]
+	return row is String and tile.x < row.length() and row.unicode_at(tile.x) == 48
 
 func direction_vector(direction: String) -> Vector2i:
 	match normalize_direction(direction):
@@ -465,7 +502,11 @@ static func _apply_item(state, item: Dictionary) -> void:
 		if count > 0:
 			state.apply_loot({"items": {id: count}})
 		else:
-			state.inventory[id] = state.item_count(id) + count
+			var remaining := int(state.item_count(id)) + count
+			if remaining > 0:
+				state.inventory[id] = remaining
+			else:
+				state.inventory.erase(id)
 		return
 	if count >= 0:
 		state.equipment_bag[id] = int(state.equipment_bag.get(id, 0)) + count
@@ -528,15 +569,17 @@ func interaction_at(room_data: Dictionary, tile: Vector2i, stepped: bool = false
 	if not stepped and tile in [Vector2i(13, 27), Vector2i(13, 28)] and db.active_scene_for_room(str(room_data.get("id", ""))) == 31:
 		if state.flags.get("original-event-36", false) and not state.flags.get("original-event-37", false):
 			return {"type": "prison-rescue-hint", "tile": tile}
-	for candidate in room_data.get("interactables", []):
+	var bound := is_same(room_data, room)
+	var candidates: Array = _interactions.get(tile, []) if bound else room_data.get("interactables", [])
+	for candidate in candidates:
 		if not candidate is Dictionary:
 			continue
-		if bool(candidate.get("hotspot", false)) != stepped or not exit_matches_tile(candidate, tile):
+		if bool(candidate.get("hotspot", false)) != stepped or (not bound and not exit_matches_tile(candidate, tile)):
 			continue
 		var type_value := str(candidate.get("type", ""))
 		match type_value:
 			"npc":
-				if not db.npc_active(str(room_data.get("id", "")), candidate):
+				if not db.npc_active(str(room_data.get("id", "")), candidate, int(room_data.get("_source_scene", -1))):
 					continue
 			"chest":
 				if not candidate.get("chest") is Dictionary or db.chest_opened(candidate):

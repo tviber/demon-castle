@@ -317,7 +317,7 @@ func apply_loot(loot: Dictionary) -> Array:
 		if DataDB.items.has(item_id) and quantity > 0:
 			inventory[item_id] = int(inventory.get(item_id, 0)) + quantity
 			messages.append("%s ×%d" % [DataDB.items[item_id].get("name", item_id), quantity])
-			if int(DataDB.items[item_id].get("originalItemId", -1)) in [18, 20, 21, 22, 37, 38, 39]:
+			if DataDB.is_key_item(DataDB.items[item_id]):
 				key_item_received.emit(str(item_id))
 	for equipment_id in loot.get("equipment", []):
 		if DataDB.equipment.has(equipment_id):
@@ -673,7 +673,6 @@ func equip_item(character_id: String, equipment_id: String) -> Dictionary:
 
 
 func _build_save_payload() -> Dictionary:
-	updated_at = Time.get_unix_time_from_system()
 	return {
 		"version": SAVE_VERSION,
 		"story_skill_grants": true,
@@ -697,7 +696,7 @@ func _build_save_payload() -> Dictionary:
 		"play_seconds": play_seconds,
 		"settings": settings,
 		"created_at": created_at,
-		"updated_at": updated_at
+		"updated_at": int(Time.get_unix_time_from_system())
 	}
 
 
@@ -706,7 +705,7 @@ func _migrate_payload(parsed: Dictionary) -> Dictionary:
 	var version := 0
 	if raw_version is int:
 		version = int(raw_version)
-	elif raw_version is float:
+	elif raw_version is float and _whole(raw_version):
 		version = int(raw_version)
 	elif raw_version is String and (raw_version as String).is_valid_int():
 		version = int(raw_version)
@@ -776,14 +775,13 @@ func _upgrade_legacy_payload(parsed: Dictionary) -> Dictionary:
 
 func _apply_save_payload(parsed: Dictionary) -> bool:
 	var migrated := _migrate_payload(parsed)
-	if migrated.is_empty():
-		return false
-	if not migrated.has("party") or not (migrated["party"] is Dictionary):
-		return false
-	if not (migrated["party"] as Dictionary).has("kong"):
-		return false
 	if not _valid_save_data(migrated):
 		return false
+	_install_save(migrated)
+	return true
+
+
+func _install_save(migrated: Dictionary) -> void:
 	visit_flags.clear()
 	var old_room := str(migrated.get("current_room", "gate-approach"))
 	current_room = _migrated_room(old_room)
@@ -800,9 +798,12 @@ func _apply_save_payload(parsed: Dictionary) -> bool:
 	chapter = int(migrated.get("chapter", 1))
 	gold = int(migrated.get("gold", 0))
 	party = migrated.get("party", {}).duplicate(true)
-	active_party = migrated.get("active_party", ["kong", "helen"]).duplicate()
-	active_party = active_party.filter(func(id): return party.has(id))
-	active_party = active_party.slice(0, MAX_PARTY_MEMBERS)
+	active_party = []
+	for id in migrated["active_party"]:
+		if party.has(id) and not active_party.has(id):
+			active_party.append(id)
+			if active_party.size() >= MAX_PARTY_MEMBERS:
+				break
 	if active_party.is_empty():
 		active_party = ["kong"]
 	inventory = _canonical_saved_inventory(migrated.get("inventory", {}))
@@ -838,7 +839,6 @@ func _apply_save_payload(parsed: Dictionary) -> bool:
 	updated_at = int(migrated.get("updated_at", 0))
 	save_exists = true
 	state_changed.emit()
-	return true
 
 
 func _canonical_saved_inventory(raw_inventory: Variant) -> Dictionary:
@@ -879,6 +879,10 @@ func _migrated_room(room_id: String) -> String:
 	return room_id if DataDB.rooms_walk.has(room_id) else "gate-approach"
 
 
+static func _whole(value: Variant, minimum := 0, maximum := 9007199254740991) -> bool:
+	return (value is int or value is float) and value >= minimum and value <= maximum and value == int(value)
+
+
 func _valid_save_data(value: Dictionary) -> bool:
 	if value.is_empty() or not (value.get("party") is Dictionary):
 		return false
@@ -896,36 +900,46 @@ func _valid_save_data(value: Dictionary) -> bool:
 			return false
 		if not hero.get("service_skills", []) is Array:
 			return false
+		for id in hero["equipment"].values() + hero.get("service_skills", []):
+			if not id is String:
+				return false
 		if hero.has("fruit_bonus"):
 			if not hero["fruit_bonus"] is Dictionary:
 				return false
 			for stat in hero["fruit_bonus"]:
 				var amount: Variant = hero["fruit_bonus"][stat]
-				if not FRUIT_STATS.has(stat) or not (amount is int or amount is float) or amount < 0 or amount != int(amount):
+				if not FRUIT_STATS.has(stat) or not _whole(amount):
 					return false
-		for key in ["level", "hp", "mp", "xp"]:
-			var field: Variant = hero.get(key)
-			if not (field is int or field is float):
+		if not _whole(hero.get("level"), 1, MAX_LEVEL):
+			return false
+		for key in ["hp", "mp", "xp"]:
+			if not _whole(hero.get(key)):
 				return false
 	for key in ["inventory", "equipment_bag", "missions"]:
 		var entries: Variant = value.get(key, {})
 		if not entries is Dictionary:
 			return false
 		for quantity: Variant in entries.values():
-			if not (quantity is int or quantity is float):
+			if not _whole(quantity):
 				return false
-	for key in ["chapter", "gold", "steps_taken", "play_seconds", "created_at", "updated_at"]:
+	for key in ["chapter", "gold", "steps_taken"]:
+		if not _whole(value.get(key)):
+			return false
+	for key in ["play_seconds", "created_at", "updated_at"]:
 		var scalar: Variant = value.get(key)
-		if not (scalar is int or scalar is float):
+		if not (scalar is int or scalar is float) or not is_finite(scalar) or scalar < 0:
 			return false
 	for key in ["active_party", "player_tile"]:
 		if not value.get(key) is Array:
+			return false
+	for id in value["active_party"]:
+		if not id is String:
 			return false
 	var tile: Array = value["player_tile"]
 	if tile.size() != 2:
 		return false
 	for index in 2:
-		if not (tile[index] is int or tile[index] is float):
+		if not _whole(tile[index], -1, 2147483647):
 			return false
 	return true
 
@@ -967,7 +981,11 @@ func save_game() -> bool:
 func save_slot(slot: int) -> bool:
 	if not _valid_slot(slot) or party.is_empty():
 		return false
-	return _write_slot(slot, _build_save_payload())
+	var payload := _build_save_payload()
+	if not _write_slot(slot, payload):
+		return false
+	updated_at = int(payload["updated_at"])
+	return true
 
 
 func _write_slot(slot: int, payload: Dictionary) -> bool:
@@ -982,9 +1000,11 @@ func _write_slot(slot: int, payload: Dictionary) -> bool:
 	if file == null:
 		push_warning("无法写入临时存档文件，保留原有正式存档。")
 		return false
-	file.store_string(JSON.stringify(payload))
+	var written := file.store_string(JSON.stringify(payload))
+	file.flush()
+	var write_error := file.get_error()
 	file.close()
-	if _read_save_data(tmp_path).is_empty():
+	if not written or write_error != OK or _read_save_data(tmp_path).is_empty():
 		push_warning("临时存档校验失败，保留原有正式存档。")
 		DirAccess.remove_absolute(tmp_global)
 		return false
@@ -992,6 +1012,7 @@ func _write_slot(slot: int, payload: Dictionary) -> bool:
 	if FileAccess.file_exists(save_path) and not _read_save_data(save_path).is_empty():
 		var staged_backup := bak_global + ".tmp"
 		if DirAccess.copy_absolute(save_global, staged_backup) != OK:
+			DirAccess.remove_absolute(staged_backup)
 			DirAccess.remove_absolute(tmp_global)
 			push_warning("备份旧存档失败，保留原有正式存档。")
 			return false
@@ -1022,9 +1043,9 @@ func _legacy_fallback_slot() -> int:
 	for slot in SLOT_COUNT:
 		if slot == current_slot:
 			continue
-		var summary := slot_summary(slot)
+		var summary := _read_slot_data(slot)
 		var updated_at := int(summary.get("updated_at", 0))
-		if summary.get("exists", false) and (recovered_slot < 0 or updated_at > newest_time):
+		if not summary.is_empty() and (recovered_slot < 0 or updated_at > newest_time):
 			recovered_slot = slot
 			newest_time = updated_at
 	return recovered_slot
@@ -1037,14 +1058,12 @@ func load_slot(slot: int) -> bool:
 		var data := _read_save_data(path)
 		if data.is_empty():
 			continue
-		var previous_slot := current_slot
 		current_slot = slot
-		if _apply_save_payload(data):
-			_remember_slot()
-			if path == _slot_bak_path(slot):
-				push_warning("正式存档不可用，已从备份存档恢复。")
-			return true
-		current_slot = previous_slot
+		_install_save(data)
+		_remember_slot()
+		if path == _slot_bak_path(slot):
+			push_warning("正式存档不可用，已从备份存档恢复。")
+		return true
 	return false
 
 
@@ -1133,7 +1152,7 @@ func import_save_json(raw_json: String, activate := true, ask_before_overwrite :
 	if not _valid_slot(current_slot) or not _write_slot(current_slot, payload):
 		return {"ok": false, "message": "写入存档失败，原进度未改动。"}
 	if activate:
-		_apply_save_payload(payload)
+		_install_save(payload)
 	return {"ok": true, "message": "存档已导入。"}
 
 

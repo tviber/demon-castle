@@ -165,10 +165,6 @@ func _doors() -> void:
 	var before: Dictionary = GameState.flags.duplicate(true)
 	_check(not _step_into_lock(door) and GameState.flags == before, "cross door opened or set flags without a cross")
 	GameState.inventory[cross] = 1
-	var invalid := door.duplicate(true)
-	invalid["arrival_tile"] = [-1, -1]
-	_check(not _world._portal_passable(invalid) and GameState.item_count(cross) == 1 and GameState.flags == before,
-		"bad destination consumed the cross or changed flags")
 	await _open_door(door, "封印已解除。")
 	_check(_step_into_lock(door) and GameState.item_count(cross) == 0 and bool(GameState.flags.get("door-cross-66", false)), "cross door did not consume exactly one cross and persist its trigger")
 	await _settle_world()

@@ -206,32 +206,28 @@ func _prayer_availability(prayer: Dictionary) -> Dictionary:
 			"button": "不可用",
 			"message": str(prayer.get("unavailable_reason", "祭坛没有回应。")),
 		}
-	var requirements_value: Variant = prayer.get("requires_original_items", [])
-	if requirements_value is Array:
-		var requirements: Array = requirements_value
-		for raw_requirement in requirements:
-			if not (raw_requirement is Dictionary):
-				continue
-			var requirement: Dictionary = raw_requirement
-			var original_id := str(requirement.get("original_item_id", ""))
-			var target := DataDB.original_item_target(original_id)
-			if target.is_empty() or str(target.get("kind", "")) != "item":
-				return {
-					"ok": false,
-					"button": "不可用",
-					"message": "缺少所需物品。",
-				}
-			var count := int(requirement.get("quantity", 1))
-			if GameState.item_count(str(target.get("target_id", ""))) < count:
-				return {
-					"ok": false,
-					"button": "缺道具",
-					"message": "缺少启动此祈祷所需的物品。",
-				}
+	var costs := {}
+	for key in ["requires_original_items", "consume_original_items"]:
+		var entries: Variant = prayer.get(key, [])
+		if not entries is Array:
+			return {"ok": false, "button": "不可用", "message": "祈祷条件无效。"}
+		for entry in entries:
+			if not entry is Dictionary:
+				return {"ok": false, "button": "不可用", "message": "祈祷条件无效。"}
+			var target := DataDB.original_item_target(entry.get("original_item_id", 0))
+			var count := int(entry.get("quantity", 1))
+			if target.get("kind") != "item" or count <= 0:
+				return {"ok": false, "button": "不可用", "message": "缺少所需物品。"}
+			var id := str(target.target_id)
+			if key == "consume_original_items":
+				count += int(costs.get(id, 0))
+				costs[id] = count
+			if GameState.item_count(id) < count:
+				return {"ok": false, "button": "缺道具", "message": "缺少祈祷所需的物品。"}
 	var button_text := "祈愿"
 	if int(prayer.get("cost", 0)) > 0:
 		button_text = "%d G" % int(prayer.get("cost", 0))
-	return {"ok": true, "button": button_text, "message": ""}
+	return {"ok": true, "button": button_text, "message": "", "costs": costs}
 
 
 func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
@@ -252,6 +248,8 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 	var branch := prayer
 	if prayer.has("tree"):
 		branch = _resolve_prayer_branch(prayer.get("tree", {}), rolls, cursor, roll_path)
+		if branch.is_empty():
+			return _prayer_failure("这份祝福暂时无法领取。", "invalid_branch")
 	var effects_value: Variant = branch.get("effects", [])
 	if not (effects_value is Array):
 		return _prayer_failure("这份祝福暂时无法领取。", "invalid_effect")
@@ -265,10 +263,12 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 
 	if cost > 0:
 		GameState.gold -= cost
-	for requirement in prayer.get("consume_original_items", []):
-		var target := DataDB.original_item_target(requirement.get("original_item_id", 0))
-		var item_id := str(target.get("target_id", ""))
-		GameState.inventory[item_id] = GameState.item_count(item_id) - int(requirement.get("quantity", 1))
+	for id in availability.costs:
+		var remaining := GameState.item_count(id) - int(availability.costs[id])
+		if remaining > 0:
+			GameState.inventory[id] = remaining
+		else:
+			GameState.inventory.erase(id)
 	var messages: Array[String] = []
 	for reward in validation["rewards"]:
 		messages.append(_grant_prayer_reward(reward))
@@ -276,10 +276,12 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 	if not once_flag.is_empty():
 		GameState.flags[once_flag] = true
 	GameState.state_changed.emit()
-	GameState.save_game()
+	var saved := GameState.save_game()
 	var message := "未获得奖励。" if messages.is_empty() else "获得：%s。" % "、".join(messages)
+	if not saved:
+		message += "进度未保存。"
 	_refresh()
-	_set_feedback(message, true)
+	_set_feedback(message, saved)
 	return {
 		"ok": true,
 		"prayer_id": prayer_id,
@@ -292,9 +294,7 @@ func _perform_prayer(prayer_id: String, rolls: Array = []) -> Dictionary:
 
 func _available_prayers() -> Array:
 	var result: Array = []
-	for prayer in DataDB.prayers_for_room(_current_room_id):
-		if not _prayer_refs.is_empty() and not _prayer_refs.has(prayer["id"]):
-			continue
+	for prayer in DataDB.prayers_for_room(_current_room_id, _prayer_refs):
 		# The counter offers one prayer at a time. Do not reveal later
 		# payouts or let a stale action skip the three introductory turns.
 		if not _prerequisites_met(prayer) or GameState.flags.get(prayer.get("once_flag", ""), false):
@@ -347,9 +347,7 @@ func _resolve_prayer_branch(
 				cursor,
 				path
 			)
-	var leaf := node.duplicate(true)
-	leaf["roll_path"] = path.duplicate()
-	return leaf
+	return node
 
 
 func _resolve_prayer_rewards(effects: Array) -> Dictionary:
@@ -374,11 +372,14 @@ func _resolve_prayer_rewards(effects: Array) -> Dictionary:
 		var definitions := DataDB.items if kind == "item" else DataDB.equipment
 		if not definitions.has(target_id):
 			return {"ok": false, "reason": "unresolved_" + kind}
+		var quantity := int(effect.get("quantity", 1))
+		if quantity <= 0:
+			return {"ok": false, "reason": "invalid_quantity"}
 		rewards.append({
 			"kind": kind,
 			"id": target_id,
 			"name": str(definitions[target_id].get("name", target_id)),
-			"quantity": maxi(int(effect.get("quantity", 1)), 1),
+			"quantity": quantity,
 		})
 	return {"ok": true, "rewards": rewards}
 
@@ -416,9 +417,9 @@ func _set_feedback(message: String, success: bool) -> void:
 
 func _rest_party() -> void:
 	GameState.rest_party()
-	GameState.save_game()
+	var saved := GameState.save_game()
 	AudioManager.play_sfx("confirm")
-	_set_feedback("全队 HP 与 MP 已恢复，游戏已保存。", true)
+	_set_feedback("全队 HP 与 MP 已恢复，" + ("游戏已保存。" if saved else "进度未保存。"), saved)
 	rested.emit()
 
 
@@ -430,7 +431,7 @@ func _save_game() -> void:
 func _teleport(room_id: String) -> void:
 	if room_id == GameState.current_room:
 		return
-	if not GameState.chapter_unlocked_for(room_id):
+	if room_id not in DataDB.data.get("prayerRooms", []) or not GameState.visited.get(room_id, false) or not GameState.chapter_unlocked_for(room_id):
 		_set_feedback("这个圣坛尚未与你共鸣。", false)
 		return
 	GameState.save_game()

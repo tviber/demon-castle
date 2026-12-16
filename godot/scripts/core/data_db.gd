@@ -76,6 +76,37 @@ func final_maze_patches(scene: int) -> Array:
 	return patches
 
 
+var _items_by_source := {}
+var _skills_by_source := {}
+var _enemy_paths := {}
+var missions_by_scene := {}
+
+
+func _index_catalog() -> void:
+	for kind in ["item", "equipment"]:
+		var definitions := items if kind == "item" else equipment
+		for target in definitions:
+			var source := int(definitions[target].get("originalItemId", 0))
+			if source > 0 and not _items_by_source.has(source):
+				_items_by_source[source] = {"target_id": target, "kind": kind, "confidence": "exact"}
+	for id in skills:
+		var source := int(skills[id].get("originalSkillId", -1))
+		if source >= 0 and not _skills_by_source.has(source):
+			_skills_by_source[source] = id
+	for mission_data in missions.values():
+		for command in mission_data.get("completes", []):
+			var scene := int(command.get("scene", -1))
+			if not missions_by_scene.has(scene):
+				missions_by_scene[scene] = []
+			missions_by_scene[scene].append({"id": mission_data.id, "command": command})
+	for records in missions_by_scene.values():
+		records.sort_custom(func(a, b): return int(a.command.command_index) < int(b.command.command_index))
+
+
+static func is_key_item(definition: Dictionary) -> bool:
+	return int(definition.get("originalItemId", -1)) in [18, 20, 21, 22, 37, 38, 39]
+
+
 func _ready() -> void:
 	data = _load_json("res://data/game_data.json")
 	rooms_walk = _load_json("res://data/rooms_walk.json").get("rooms", {})
@@ -99,6 +130,7 @@ func _ready() -> void:
 		original_chests = _load_json("res://data/original_chests.json")
 	character_animations = _load_json("res://assets/characters/animations.json")
 	enemy_animations = _load_json("res://assets/enemies/animations.json")
+	_index_catalog()
 	_apply_original_chest_interactables()
 	_ensure_input_actions()
 
@@ -108,21 +140,25 @@ func _load_json(path: String) -> Dictionary:
 	if text.is_empty():
 		push_error("Could not load JSON: " + path)
 		return {}
-	var parsed = JSON.parse_string(text)
-	if parsed is Dictionary:
-		return parsed
+	var parser := JSON.new()
+	if parser.parse(text) != OK:
+		push_error("%s:%d: %s" % [path, parser.get_error_line(), parser.get_error_message()])
+		return {}
+	if parser.data is Dictionary:
+		return parser.data
 	push_error("Invalid JSON dictionary: " + path)
 	return {}
 
 
-func room(room_id: String) -> Dictionary:
+func room(room_id: String, scene := -1) -> Dictionary:
 	var raw: Variant = rooms_walk.get(room_id, {})
 	if not (raw is Dictionary):
 		return {}
 	var room_data: Dictionary = raw.duplicate(true)
-	if room_id != GameState.current_room:
+	if scene < 0 and room_id != GameState.current_room:
 		return room_data
-	var active_scene := active_scene_for_room(room_id)
+	var active_scene := scene if _scene_in_room(room_data, scene) else active_scene_for_room(room_id)
+	room_data["_source_scene"] = active_scene
 	# Arrival validation may run before the room has been drawn. Derive
 	# collisions from the same source variant as the visual maze tiles.
 	if active_scene >= 60 and active_scene < 91:
@@ -233,17 +269,15 @@ func encounter_battle_map_id(encounter_id: String, room_id: String, source_scene
 		original_ids.append(original_id)
 	if original_ids.is_empty():
 		return 0
-	original_ids.sort()
-	var room_data := room(room_id)
+	var room_data: Dictionary = rooms_walk.get(room_id, {})
 	var source_map := int(room_data.get("source_map", -1))
 	if source_map > 0 or source_scene > 0:
 		var scenes: Dictionary = battle_backgrounds.get("scenes", {})
 		var exact_maps: Dictionary = {}
 		var random_maps: Dictionary = {}
-		for scene_key in scenes:
-			if source_scene > 0 and int(scene_key) != source_scene:
-				continue
-			for candidate in scenes[scene_key]:
+		var keys: Array = [str(source_scene)] if source_scene > 0 else scenes.keys()
+		for scene_key in keys:
+			for candidate in scenes.get(scene_key, []):
 				if source_scene <= 0 and int(candidate.get("source_map", -1)) != source_map:
 					continue
 				var roster: Array = candidate.get("enemies", [])
@@ -299,10 +333,7 @@ func original_npc(npc_id: String) -> Dictionary:
 
 
 func original_skill_id(original_id: int) -> String:
-	for skill_id in skills:
-		if int(skills[skill_id].get("originalSkillId", -1)) == original_id:
-			return str(skill_id)
-	return ""
+	return _skills_by_source.get(original_id, "")
 
 
 func room_for_original_scene(scene_id: int) -> String:
@@ -356,9 +387,11 @@ func chest_opened(marker: Dictionary) -> bool:
 	)
 
 
-func npc_active(room_id: String, marker: Dictionary) -> bool:
+func npc_active(room_id: String, marker: Dictionary, scene := -1) -> bool:
 	var npc := original_npc(str(marker.get("id", "")))
-	if npc.is_empty() or int(npc.get("scene", -1)) != active_scene_for_room(room_id):
+	if scene < 0:
+		scene = active_scene_for_room(room_id)
+	if npc.is_empty() or int(npc.get("scene", -1)) != scene:
 		return false
 	if bool(npc.get("hidden", false)) or (marker.has("chest") and chest_opened(marker)):
 		return false
@@ -422,7 +455,7 @@ func shop_price_for_room(room_id: String, kind: String, target_id: String, scene
 	return -1
 
 
-func prayers_for_room(room_id: String) -> Array:
+func prayers_for_room(room_id: String, refs: Array = []) -> Array:
 	var service_rooms := service_room(room_id)
 	if service_rooms.is_empty():
 		return []
@@ -436,6 +469,8 @@ func prayers_for_room(room_id: String) -> Array:
 	var result: Array = []
 	for raw_prayer_id in prayer_refs_value:
 		var prayer_id := str(raw_prayer_id)
+		if not refs.is_empty() and prayer_id not in refs:
+			continue
 		var prayer_value: Variant = prayers.get(prayer_id, {})
 		if not (prayer_value is Dictionary):
 			continue
@@ -542,12 +577,8 @@ func _resolve_original_item(original_item_id: Variant) -> Dictionary:
 	var normalized_id := int(original_item_id)
 	if normalized_id <= 0:
 		return {}
-	for kind in ["item", "equipment"]:
-		var definitions: Dictionary = items if kind == "item" else equipment
-		for target_id in definitions:
-			var definition: Dictionary = definitions[target_id]
-			if int(definition.get("originalItemId", 0)) == normalized_id:
-				return {"target_id": target_id, "kind": kind, "confidence": "exact"}
+	if _items_by_source.has(normalized_id):
+		return _items_by_source[normalized_id].duplicate()
 
 	# Legacy service data may still reference an ID without a declared original ID.
 	var item_map: Dictionary = original_services.get("original_item_map", {})
@@ -574,6 +605,12 @@ func character_battle_frames(character_id: String) -> Dictionary:
 
 
 func enemy_art(enemy_id: String) -> String:
+	if not _enemy_paths.has(enemy_id):
+		_enemy_paths[enemy_id] = _resolve_enemy_path(enemy_id)
+	return _enemy_paths[enemy_id]
+
+
+func _resolve_enemy_path(enemy_id: String) -> String:
 	var sprite_id := str(enemies.get(enemy_id, {}).get("sprite_id", enemy_id))
 	var atlas := "res://assets/enemies/%s.tres" % sprite_id
 	if ResourceLoader.exists(atlas):

@@ -34,6 +34,8 @@ var _ready_complete := false
 var _pending_room_id := ""
 var _pending_tile := Vector2i(-1, -1)
 var _pending_direction := ""
+var _pending_autosave := true
+var _room_epoch := 0
 
 var _walk_manifest: Dictionary = {}
 var _walk_rows: Array[String] = ["up", "left", "down", "right"]
@@ -102,7 +104,7 @@ func _ready() -> void:
 	_hud.map_requested.connect(_open_map)
 	_ready_complete = true
 	if not _pending_room_id.is_empty():
-		setup(_pending_room_id, _pending_tile, _pending_direction)
+		setup(_pending_room_id, _pending_tile, _pending_direction, _pending_autosave)
 	else:
 		call_deferred("_ensure_initial_room")
 
@@ -112,6 +114,7 @@ func setup(room_id: String, tile: Vector2i, direction: String, autosave: bool = 
 		_pending_room_id = room_id
 		_pending_tile = tile
 		_pending_direction = direction
+		_pending_autosave = autosave
 		return
 	var chosen_room_id := room_id
 	if not DataDB.rooms_walk.has(chosen_room_id):
@@ -169,20 +172,19 @@ func refresh_room() -> void:
 	_encounter_locked = false
 	_encounter_emitted = false
 	var target_room_id := GameState.current_room
-	if DataDB.room(target_room_id).is_empty():
+	if not DataDB.rooms_walk.has(target_room_id):
 		target_room_id = current_room_id if not current_room_id.is_empty() else "gate-approach"
 	var target_tile := GameState.player_tile
 	var target_direction := _rules.normalize_direction(GameState.player_direction)
-	var room_data: Dictionary = DataDB.room(target_room_id)
-	if not _is_tile_walkable_in(room_data, target_tile):
-		target_tile = _rules.default_spawn_for_room(room_data)
-	var same_room := target_room_id == current_room_id
+	var same_room := target_room_id == current_room_id and int(room.get("_source_scene", -1)) == DataDB.active_scene_for_room(target_room_id)
 	_roam_grace_timer = 2.2
 	_display_room(target_room_id, target_tile, target_direction, same_room)
 	_refresh_control_state()
 
 
 func _process(delta: float) -> void:
+	if _paused and not is_visible_in_tree():
+		return
 	_clock += delta
 	var held := _held_move_direction()
 	if held != _blocked_direction:
@@ -202,9 +204,10 @@ func _process(delta: float) -> void:
 		if _boss_sprite != null:
 			_boss_sprite.position = Vector2(0.0, -24.0 + bob)
 		if _boss_aura != null:
-			var pulse := 1.0 + sin(_clock * 3.4) * 0.08
+			var phase_wave := sin(_clock * 3.4)
+			var pulse := 1.0 + phase_wave * 0.08
 			_boss_aura.scale = Vector2(pulse, pulse)
-			_boss_aura.modulate.a = 0.55 + sin(_clock * 3.4) * 0.18
+			_boss_aura.modulate.a = 0.55 + phase_wave * 0.18
 	for prop in _animated_props:
 		var node: Node2D = prop.get("node")
 		if node == null or not is_instance_valid(node):
@@ -365,7 +368,7 @@ func _ensure_initial_room() -> void:
 	if not current_room_id.is_empty() or not _ready_complete:
 		return
 	var room_id := GameState.current_room
-	if DataDB.room(room_id).is_empty():
+	if not DataDB.rooms_walk.has(room_id):
 		room_id = "gate-approach"
 	var tile := GameState.player_tile
 	var direction := _rules.normalize_direction(GameState.player_direction)
@@ -383,7 +386,7 @@ func _activate_room(
 	original_scene: int = -1
 ) -> void:
 	_cancel_virtual_stick()
-	var room_data: Dictionary = DataDB.room(room_id)
+	var room_data: Dictionary = DataDB.room(room_id, original_scene)
 	if room_data.is_empty():
 		push_error("Cannot activate unknown room: " + room_id)
 		_transitioning = false
@@ -398,7 +401,7 @@ func _activate_room(
 	if announce:
 		call_deferred(
 			"_announce_room_entry",
-			room_data.duplicate(true),
+			_room_epoch,
 			autosave,
 			trigger_on_enter,
 			previous_room
@@ -409,6 +412,7 @@ func _activate_room(
 
 func _display_room(room_id: String, target: Vector2i, direction: String, preserve_roamers: bool = false) -> void:
 	# Re-read after entry scripts: same room ID can represent a different scene.
+	_room_epoch += 1
 	room = DataDB.room(room_id)
 	_rules.bind_room(room, target, direction)
 	current_room_id = room_id
@@ -419,17 +423,18 @@ func _display_room(room_id: String, target: Vector2i, direction: String, preserv
 
 
 func _announce_room_entry(
-	room_snapshot: Dictionary,
+	epoch: int,
 	autosave: bool,
 	trigger_on_enter: bool,
 	previous_room: String
 ) -> void:
-	if not is_inside_tree():
+	if epoch != _room_epoch or not is_inside_tree():
 		return
 	_gameState_autosave_if_needed(autosave)
+	var room_snapshot := room.duplicate(true)
 	_hud.show_room_banner(room_snapshot)
 	room_entered.emit(room_snapshot)
-	if not is_inside_tree():
+	if epoch != _room_epoch or not is_inside_tree():
 		return
 	if trigger_on_enter:
 		_emit_on_enter_cutscene_if_needed(previous_room)
@@ -465,7 +470,8 @@ func _gameState_autosave_if_needed(enabled: bool) -> void:
 		return
 	if GameState.party.is_empty():
 		return
-	GameState.save_game()
+	if not GameState.save_game():
+		_hud.show_toast("自动保存失败。")
 
 
 func _emit_on_enter_cutscene_if_needed(previous_room: String) -> void:
@@ -584,7 +590,9 @@ func _set_walk_column(column: int) -> void:
 	if _player_sprite == null:
 		return
 	var clamped_column := clampi(column, 0, 2)
-	_player_sprite.frame = _walk_row * 3 + clamped_column
+	var frame := _walk_row * 3 + clamped_column
+	if _player_sprite.frame != frame:
+		_player_sprite.frame = frame
 
 
 func _try_step(direction: String, continuous: bool = false) -> void:
@@ -696,14 +704,6 @@ func _resolve_original_portal(exit_data: Dictionary) -> Dictionary:
 	return _rules.resolve_original_portal(exit_data)
 
 
-func _portal_passable(portal: Dictionary) -> bool:
-	var result := _rules.check_portal(portal)
-	if result.kind == "travel":
-		return true
-	_present_action(result)
-	return false
-
-
 func _handle_exit_at(tile: Vector2i, step_direction: String = "") -> bool:
 	if _moving or _transitioning or _hud.is_message_open():
 		return false
@@ -737,10 +737,7 @@ func _update_roam_monsters(delta: float) -> void:
 
 
 func _is_exit_tile(tile: Vector2i) -> bool:
-	for ex in room.get("exits", []):
-		if ex is Dictionary and _rules.exit_matches_tile(ex, tile):
-			return true
-	return false
+	return _rules.is_exit_tile(tile)
 
 
 func _interaction_at(tile: Vector2i) -> Dictionary:
@@ -910,17 +907,18 @@ func _begin_rescue(npc: Dictionary) -> void:
 
 func _teleport_original_service(result: Dictionary) -> void:
 	var room_id := str(result.get("destination_room", ""))
-	var destination := DataDB.room(room_id)
+	var scene := int(result.get("destination_scene", -1))
+	var destination := DataDB.room(room_id, scene)
 	if destination.is_empty():
 		return
 	_close_overlay()
 	_transitioning = true
-	var target: Vector2i = result.get("destination_tile", _rules.default_spawn_for_room(destination))
+	var target: Vector2i = result.get("destination_tile", Vector2i(-1, -1))
 	if target.x < 0 or target.y < 0:
 		target = _rules.default_spawn_for_room(destination)
 	_activate_room(
 		room_id, target, str(result.get("destination_direction", "down")),
-		true, true, false, false, int(result.get("destination_scene", -1))
+		true, true, false, false, scene
 	)
 	if result.has("arrival_dialogue"):
 		_hud.show_dialogue(result["arrival_dialogue"])
@@ -928,7 +926,7 @@ func _teleport_original_service(result: Dictionary) -> void:
 
 
 func _on_prayer_teleport(room_id: String) -> void:
-	if DataDB.room(room_id).is_empty():
+	if not DataDB.rooms_walk.has(room_id):
 		return
 	_close_overlay()
 	_transitioning = true

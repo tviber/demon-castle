@@ -98,7 +98,7 @@ func commit_npc(npc_id: String, option_index: int) -> Dictionary:
 		return _failure("这位角色已离开。")
 	var options := service_options(npc_id)
 	if option_index < 0 or option_index >= options.size():
-		return _failure("")
+		return _failure("选项已失效，请重新对话。")
 	var once_flag := "npc-used:" + npc_id
 	var needs_event := int(npc.get("requires_event", 0))
 	if needs_event > 0 and not _has_event(needs_event):
@@ -172,26 +172,18 @@ func resolve_victory(room_id: String, interaction: Dictionary) -> Dictionary:
 
 func _mission_changes(scene: int, source_ref: String, context: Dictionary, unlock_trigger: int = -1) -> Array:
 	var result: Array = []
-	for data in DataDB.missions.values():
-		for command in data.get("completes", []):
-			if int(command.get("scene", -1)) != scene:
+	for record in DataDB.missions_by_scene.get(scene, []):
+		var command: Dictionary = record.command
+		if unlock_trigger >= 0:
+			if not command.get("sets_events", []).any(func(id): return int(id) == unlock_trigger):
 				continue
-			if unlock_trigger >= 0:
-				var found := false
-				for trigger in command.get("sets_events", []):
-					if int(trigger) == unlock_trigger:
-						found = true
-						break
-				if not found:
-					continue
-			elif source_ref != str(command.get("source_ref", "")):
-				continue
-			if _guards(command.get("guards", []), context):
-				result.append({
-					"id": str(data["id"]), "state": int(command["state"]),
-					"index": int(command["command_index"]),
-				})
-	result.sort_custom(func(a, b): return int(a["index"]) < int(b["index"]))
+		elif source_ref != str(command.get("source_ref", "")):
+			continue
+		if _guards(command.get("guards", []), context):
+			result.append({
+				"id": str(record.id), "state": int(command["state"]),
+				"index": int(command["command_index"]),
+			})
 	return result
 
 
@@ -209,26 +201,34 @@ func _has_event(event_id: int) -> bool:
 func _guards(raw_guards: Array, context: Dictionary) -> bool:
 	var guard_choice_count := 0
 	for raw_guard in raw_guards:
-		for raw_term in str(raw_guard).split("&", false):
-			var term := str(raw_term)
+		for raw_term in str(raw_guard).split("&"):
+			var term := raw_term.strip_edges()
 			var negated := term.begins_with("!")
 			if negated:
 				term = term.substr(1)
 			var satisfied := false
 			if term.begins_with("event["):
-				satisfied = _has_event(int(term.trim_prefix("event[").trim_suffix("]")))
+				var id := Rules.event_id(term)
+				if id < 0:
+					return false
+				satisfied = _has_event(id)
 			elif term.begins_with("item["):
 				var parts := term.trim_prefix("item[").trim_suffix("]").split(",")
-				if parts.size() != 2:
+				if not term.ends_with("]") or parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int() or int(parts[1]) <= 0:
 					return false
 				var target := DataDB.original_item_target(int(parts[0]))
 				if target.is_empty():
 					return false
-				satisfied = _owned(target) >= maxi(1, int(parts[1]))
+				satisfied = _owned(target) >= int(parts[1])
 			elif term.begins_with("money<"):
-				satisfied = GameState.gold < int(term.trim_prefix("money<"))
+				var price := term.trim_prefix("money<")
+				if not price.is_valid_int():
+					return false
+				satisfied = GameState.gold < int(price)
 			elif term.contains("="):
 				var name := term.get_slice("=", 0)
+				if term.count("=") != 1 or not term.get_slice("=", 1).is_valid_int():
+					return false
 				var actual := int(context.get(name, -1))
 				if name == "choice":
 					if bool(context.get("nested_choice", false)) and guard_choice_count == 0:
@@ -310,7 +310,8 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 					return _failure("找不到原版道具 %d。" % original_id)
 				var count := int(args[1])
 				var target_id := str(target["target_id"])
-				var remaining := int(requirement_deltas.get(target_id, _owned(target))) + count
+				var owned := int(requirement_deltas[target_id]) if requirement_deltas.has(target_id) else _owned(target)
+				var remaining := owned + count
 				if remaining < 0:
 					return _failure("所需材料不足。")
 				requirement_deltas[target_id] = remaining
