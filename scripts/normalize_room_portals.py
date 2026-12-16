@@ -425,6 +425,20 @@ def normalize_direction_name(value: str) -> str:
     return mapping.get(value.strip().lower(), "")
 
 
+def has_exact_source_arrival(exit_data: dict[str, Any]) -> bool:
+    # Original hot spots can land several steps before the reverse threshold.
+    # The independent snapshot validator checks every marked landing and facing.
+    routes = exit_data.get("originalRoutes", []) or [exit_data]
+    return all(route.get("originalCommand") and route.get("arrivalFacing") for route in routes)
+
+
+def is_original_time_threshold_return(
+    room: str, target: str, arrival: tuple[int, int] | None, exit_data: dict[str, Any],
+) -> bool:
+    # Landing on the threshold does not dispatch its step trigger.
+    return (room, target, arrival) == ("orig-70", "orig-42", (26, 16)) and has_exact_source_arrival(exit_data)
+
+
 def portal_destinations(exit_data: dict[str, Any]) -> set[str]:
     targets = {str(exit_data.get("room", ""))}
     targets.update(str(variant.get("room", "")) for variant in exit_data.get("originalRoutes", []))
@@ -725,7 +739,8 @@ def normalize(fix: bool) -> list[str]:
                 best = min(candidates, key=lambda candidate: distance(
                     tile_of(candidate["spawn_tile"]), expected
                 )) if expected is not None else back
-                exit_data["arrival_tile"] = list(best["spawn_tile"])
+                if not has_exact_source_arrival(exit_data):
+                    exit_data["arrival_tile"] = list(best["spawn_tile"])
 
     for room_id, room in rooms.items():
         exits = room.get("exits", [])
@@ -831,12 +846,14 @@ def check() -> list[str]:
                 continue
             arrival = tile_of(exit_data.get("arrival_tile"))
             expected_arrivals = {tile_of(candidate.get("spawn_tile")) for candidate in back}
-            if arrival not in expected_arrivals:
+            if arrival not in expected_arrivals and not has_exact_source_arrival(exit_data):
                 problems.append(
                     f"{room_id} -> {target}: arrival {arrival} should be the return spawn "
                     f"{sorted(expected_arrivals)}"
                 )
-            if arrival is not None and arrival in trigger_tiles(target_room):
+            if arrival in trigger_tiles(target_room) and not is_original_time_threshold_return(
+                room_id, target, arrival, exit_data,
+            ):
                 problems.append(f"{room_id} -> {target}: arrival {arrival} lands on a door tile")
     return problems
 

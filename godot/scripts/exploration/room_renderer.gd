@@ -18,6 +18,8 @@ const FAIRY_PALETTES := {
 }
 const FAIRY_FRAMES := [Rect2(0, 60, 18, 30), Rect2(18, 60, 18, 30)]
 var _fairy_textures: Dictionary = {}
+var _maze_tiles: Node2D
+
 var exp
 
 
@@ -142,6 +144,7 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 	exp.room = room_data
 	exp.current_room_id = room_id
 	exp.tile_size = maxi(int(exp.room.get("tile_size", 64)), 1)
+	_rebuild_maze_tiles()
 	exp.player_tile = exp._resolve_arrival_tile(room_data, target_tile, "")
 	exp.player_direction = exp._normalize_direction(direction)
 	var map_width = maxi(int(exp.room.get("width", 1)), 1) * exp.tile_size
@@ -170,6 +173,33 @@ func _rebuild_room(room_id: String, target_tile: Vector2i, direction: String, pr
 	exp._set_walk_column(1)
 	_configure_camera(map_width, map_height)
 	exp._hud.refresh_world_hud(exp.room)
+
+
+func _rebuild_maze_tiles() -> void:
+	if is_instance_valid(_maze_tiles):
+		_maze_tiles.get_parent().remove_child(_maze_tiles)
+		_maze_tiles.queue_free()
+		_maze_tiles = null
+	var cells := DataDB.final_maze_patches(DataDB.active_scene_for_room(exp.current_room_id))
+	if cells.is_empty():
+		return
+	_maze_tiles = Node2D.new()
+	_maze_tiles.name = "SceneMazeWalls"
+	exp._room_sprite.add_child(_maze_tiles)
+	var atlas := load("res://assets/maps/fullroom/atlas.webp") as Texture2D
+	var side: int = exp.tile_size
+	var cols := atlas.get_width() / side
+	for cell in cells:
+		var tile := Vector2i(int(cell[0]), int(cell[1]))
+		var index := int(cell[2])
+		var overlay := Sprite2D.new()
+		overlay.texture = atlas
+		overlay.centered = false
+		overlay.position = Vector2(tile * side)
+		overlay.region_enabled = true
+		overlay.region_filter_clip_enabled = true
+		overlay.region_rect = Rect2(index % cols * side, index / cols * side, side, side)
+		_maze_tiles.add_child(overlay)
 
 
 func _configure_camera(map_width: int, map_height: int) -> void:
@@ -261,9 +291,10 @@ func _rebuild_markers() -> void:
 			if type_value == "chest" and interactable.get("chest", {}).get("hidden", false):
 				continue
 			if type_value == "battle":
-				var battle_flag := str(interactable.get("flag", ""))
-				if not battle_flag.is_empty() and bool(GameState.flags.get(battle_flag, false)):
+				if interactable.get("hotspot", false) or not exp._interaction_resolver.encounter_active(interactable):
 					continue
+			if type_value == "dialogue":
+				continue
 			var marker_tile = exp._tile_from_array(interactable.get("tile", []), Vector2i(-1, -1))
 			if marker_tile.x < 0:
 				continue
@@ -401,18 +432,6 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 				var light := _make_diamond(9.0, Color("bde2f7"))
 				light.position.y = -12
 				prop_root.add_child(light)
-		"maze_switch":
-			var switch_flag := str(data.get("flag", ""))
-			var triggered := not switch_flag.is_empty() and bool(GameState.flags.get(switch_flag, false))
-			var ring_color := Color(0.55, 0.58, 0.65, 0.45) if triggered else Color(0.90, 0.70, 0.32, 0.58)
-			var outer_ring := _make_ellipse(24.0, 12.0, ring_color)
-			outer_ring.position = Vector2(0.0, 8.0)
-			prop_root.add_child(outer_ring)
-			var core := _make_diamond(11.0, UIStyle.TEXT_MUTED if triggered else UIStyle.GOLD_BRIGHT)
-			core.position = Vector2(0.0, -4.0)
-			prop_root.add_child(core)
-			if not triggered:
-				exp._animated_props.append({"node": core, "base_y": -4.0, "amp": 2.5, "speed": 3.2, "phase": phase})
 		"battle":
 			var foe_encounter: Dictionary = DataDB.encounters.get(str(data.get("encounter", "")), {})
 			var foe_enemies: Variant = foe_encounter.get("enemies", [])

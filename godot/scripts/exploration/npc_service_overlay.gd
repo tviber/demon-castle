@@ -53,15 +53,9 @@ func show_npc(npc: Dictionary) -> void:
 		_link_vertical_focus()
 	var entrance := _intro(npc)
 	var intro: String = entrance.text
-	var actor := Portraits.npc_actor(npc)
-	var speaker := str(npc.get("label", "小精灵"))
-	# Inspection hotspots with authored hero lines use the speaker, never a generic fairy.
-	if actor.is_empty():
-		var original: String = entrance.actor
-		if not original.is_empty():
-			actor = original
-			speaker = str(DataDB.characters[actor]["name"])
-			intro = intro.replace("(%s：)" % speaker, "")
+	var actor: String = entrance.actor
+	var speaker := str(npc.get("label", "小精灵")) if actor.is_empty() else Portraits.original_speaker(actor)
+	intro = intro.trim_prefix("(%s：)" % speaker)
 	dialogue.present(speaker, intro, actor)
 	(_back if _choices.is_empty() else _choices[0]).grab_focus()
 	if vertical:
@@ -92,7 +86,7 @@ func _intro(npc: Dictionary) -> Dictionary:
 		var args: Array = cmd.get("args", [])
 		if args.size() >= 3 and not str(args[2]).is_valid_int():
 			if lines.is_empty():
-				actor = MissionDirector.HEROES.get(int(args[1]), "")
+				actor = Portraits.original_actor(int(args[1]))
 			lines.append(str(args[2]))
 	if lines.is_empty() and str(npc.get("service", "")) == "dialogue":
 		for line in npc.get("lines", []):

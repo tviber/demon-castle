@@ -44,6 +44,7 @@ var active_party: Array = []
 var inventory: Dictionary = {}
 var equipment_bag: Dictionary = {}
 var flags: Dictionary = {}
+var visit_flags: Dictionary = {}
 var visited: Dictionary = {}
 var event_seen: Dictionary = {}
 var missions: Dictionary = {}
@@ -74,6 +75,7 @@ func _process(delta: float) -> void:
 
 
 func new_game() -> void:
+	visit_flags.clear()
 	current_room = "gate-approach"
 	current_original_scene = -1
 	player_tile = Vector2i(-1, -1)
@@ -383,6 +385,8 @@ func enter_room(
 	room_id: String, tile: Vector2i = Vector2i(-1, -1),
 	allow_chapter_advance: bool = true, original_scene: int = -1
 ) -> void:
+	if room_id != current_room or (original_scene >= 0 and original_scene != current_original_scene):
+		visit_flags.clear()
 	if room_id != current_room or original_scene >= 0:
 		current_original_scene = original_scene
 	current_room = room_id
@@ -411,10 +415,9 @@ func chapter_unlocked_for(room_id: String) -> bool:
 func story_chapter_ceiling() -> int:
 	if bool(flags.get("draculaDefeated", false)):
 		return 9
-	if bool(flags.get("asuraJoined", false)):
+	# The final maze is reached before Asura joins at Dracula's hall.
+	if bool(flags.get("asuraJoined", false)) or bool(flags.get("sigilDawn", false)):
 		return 7
-	if bool(flags.get("sigilDawn", false)):
-		return 5
 	if bool(flags.get("sigilFire", false)):
 		return 4
 	if bool(flags.get("sigilIce", false)):
@@ -771,6 +774,7 @@ func _apply_save_payload(parsed: Dictionary) -> bool:
 		return false
 	if not _valid_save_data(migrated):
 		return false
+	visit_flags.clear()
 	var old_room := str(migrated.get("current_room", "gate-approach"))
 	current_room = _migrated_room(old_room)
 	var scene_value: Variant = migrated.get("current_original_scene", -1)
@@ -941,15 +945,6 @@ func _has_slot_files(slot: int) -> bool:
 	return _valid_slot(slot) and (FileAccess.file_exists(slot_path(slot)) or FileAccess.file_exists(_slot_bak_path(slot)))
 
 
-func select_new_game_slot(slot: int) -> bool:
-	if not _valid_slot(slot):
-		return false
-	current_slot = slot
-	save_exists = _has_slot_files(slot)
-	_remember_slot()
-	return true
-
-
 func _remember_slot() -> void:
 	var file := FileAccess.open(SLOT_SELECTION_PATH, FileAccess.WRITE)
 	if file != null:
@@ -1001,7 +996,21 @@ func save_slot(slot: int) -> bool:
 
 
 func load_game() -> bool:
-	return load_slot(current_slot)
+	if load_slot(current_slot):
+		return true
+	# Older versions let players select a slot. Recover the newest readable
+	# legacy save if that selection is missing or damaged.
+	var recovered_slot := -1
+	var newest_time := -1
+	for slot in SLOT_COUNT:
+		if slot == current_slot:
+			continue
+		var summary := slot_summary(slot)
+		var updated_at := int(summary.get("updated_at", 0))
+		if summary.get("exists", false) and (recovered_slot < 0 or updated_at > newest_time):
+			recovered_slot = slot
+			newest_time = updated_at
+	return recovered_slot >= 0 and load_slot(recovered_slot)
 
 
 func load_slot(slot: int) -> bool:

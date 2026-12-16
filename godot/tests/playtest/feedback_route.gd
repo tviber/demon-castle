@@ -159,6 +159,8 @@ func _where(room: String, scene: int, x: int, y: int) -> bool:
 	return _location() == [room, scene, x, y]
 
 func _location() -> Array:
+	if not is_instance_valid(world):
+		return []
 	return [world.current_room_id, GameState.current_original_scene, world.player_tile.x, world.player_tile.y]
 
 func _expect(action: String, ok: bool, extra: Dictionary = {}) -> bool:
@@ -612,7 +614,26 @@ func run_indigo_actions(runner: Node, screenshots: String) -> Dictionary:
 	GameState.chapter = GameState.room_chapter("orig-50")
 	GameState.visited["orig-50"] = true
 	GameState.enter_room("orig-39", Vector2i(8, 8), false, 39)
-	await _boot()
+	var legacy_slot := (GameState.current_slot + 1) % GameState.SLOT_COUNT
+	_expect("fixture writes active and legacy journeys", GameState.save_game() and GameState.save_slot(legacy_slot))
+	var active_before := FileAccess.get_file_as_string(GameState.slot_path(GameState.current_slot))
+	var legacy_before := FileAccess.get_file_as_string(GameState.slot_path(legacy_slot))
+	main = MAIN.instantiate()
+	host.add_child(main)
+	await host.get_tree().process_frame
+	_expect("title does not offer slot switching", _find_button(main.active_overlay, "换档") == null)
+	await _click(_find_button(main.active_overlay, "开始游戏"))
+	if _expect("new game asks before overwriting the active journey", main._modal_kind == "confirm"):
+		await _click(_find_button(main._modal_overlay, "取消"))
+	_expect("cancel preserves active journey", FileAccess.get_file_as_string(GameState.slot_path(GameState.current_slot)) == active_before)
+	GameState.gold = 0
+	await _click(_find_button(main.active_overlay, "继续游戏"))
+	world = main.world
+	if not _expect("Continue restores the active journey", is_instance_valid(world) and GameState.gold == 1256):
+		main.queue_free()
+		return {"id": "indigo-actions", "group": "feedback", "steps": rows, "passed": false}
+	world.debug_suppress_wandering = true
+	world._spawn_roam_monsters()
 	if _expect("oracle fixture accepts input", await _ready()):
 		await _tap(KEY_M)
 		var menu = world._active_overlay
@@ -637,16 +658,16 @@ func run_indigo_actions(runner: Node, screenshots: String) -> Dictionary:
 			_expect("click opens inventory", menu._layer == menu.LAYER_ITEMS)
 			await _tap(KEY_ESCAPE)
 			if _expect("Escape returns from inventory", is_instance_valid(menu) and menu._layer == menu.LAYER_MAIN):
-				await _click(_find_button(menu, "换档"))
-			if _expect("slot action opens save screen", main.overlay_kind == "save_slots"):
+				_expect("party menu does not offer slot switching", _find_button(menu, "换档") == null)
+				await _click(_find_button(menu, "快速保存"))
+				_expect("quick save writes the active journey and shows feedback",
+					GameState.slot_summary(GameState.current_slot).get("gold") == 1256 and
+					_contains(menu, "游戏进度已保存。"))
+				_expect("quick save preserves inactive legacy journey",
+					FileAccess.get_file_as_string(GameState.slot_path(legacy_slot)) == legacy_before)
 				await _shot(screenshots, "indigo-save")
-				var second_row: Node = main._slots_ui._rows.get_child(1)
-				await _click(_find_button(second_row, "保存到此槽"))
-				if main._slots_ui._confirm_box.visible:
-					await _click(_find_button(main._slots_ui, "覆盖"))
-				_expect("save action writes a different slot without switching", bool(GameState.slot_summary(1).get("exists", false)) and GameState.current_slot == 0)
-				await _click(_find_button(main._slots_ui, "返回"))
-		if _expect("slot screen returns to exploration", await _ready()):
+				await _tap(KEY_ESCAPE)
+		if _expect("party menu returns to exploration", await _ready()):
 			await _tap(KEY_UP)
 			var prayer = world._active_overlay
 			if _expect("direction opens the original stone oracle", is_instance_valid(prayer) and prayer._prayer_refs == ["scene-39-stone-oracle"]):

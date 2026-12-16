@@ -3,7 +3,6 @@ extends Control
 signal closed
 signal save_imported
 signal title_requested
-signal slots_requested
 signal map_requested
 
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
@@ -214,11 +213,6 @@ func _build_interface() -> void:
 	footer.add_child(_feedback_label)
 
 	# Save actions stay reachable even when the compact command rail scrolls.
-	var slot_button := UIStyle.make_button("换档", func() -> void: slots_requested.emit(), 17)
-	slot_button.custom_minimum_size.y = 40
-	UIStyle.apply_button_icon(slot_button, "rotate-ccw", 16)
-	UIStyle.indigo_action(slot_button, true)
-	footer.add_child(slot_button)
 	var quick_save := Button.new()
 	quick_save.text = "快速保存"
 	quick_save.custom_minimum_size.y = 40

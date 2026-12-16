@@ -1,0 +1,42 @@
+{
+  "scene": 93,
+  "fps": 16,
+  "commands": [
+    {"frames": 20},
+    {"frames": 20, "text": "．"},
+    {"frames": 20, "text": "．．"},
+    {"frames": 20, "text": "．．．"},
+    {"frames": 10},
+    {"music": "ending"},
+    {"frames": 40},
+    {"frames": 65, "image": "90.png"},
+    {"frames": 10},
+    {"frames": 65, "image": "91.png"},
+    {"frames": 10},
+    {"frames": 65, "image": "92.png"},
+    {"frames": 10},
+    {"frames": 65, "image": "93.png"},
+    {"frames": 10},
+    {"frames": 65, "image": "94.png"},
+    {"frames": 10},
+    {"frames": 65, "image": "95.png"},
+    {"frames": 10},
+    {"frames": 65, "image": "96.png"},
+    {"frames": 10},
+    {"frames": 65, "image": "97.png"},
+    {"frames": 10},
+    {"frames": 95, "image": "98.png"},
+    {"frames": 10}
+  ],
+  "images_sha256": {
+    "90.png": "1d05d58c39a0749854c4d3b547c71d543943ad98bedc9e5cb90168af8aba82cf",
+    "91.png": "906a826bc36bbe48fb3a48618f660099172a5b6798744b570c569fdbbc58b7b8",
+    "92.png": "941285edc4487b72f4292619aeafb0119a5866daa168a2e4a228453e4c908d7e",
+    "93.png": "e60ba93a350ee253a59c17c8c9ae9c71115256727d1832281ef6abd45ae9ef5c",
+    "94.png": "b02e08da4285797c626aad989a17cf0edcb1dcabf65981a529028fd484521794",
+    "95.png": "b8652ca127a82e44f6f76916896bbf2a564de7f525775f7019ef35399ba7274d",
+    "96.png": "2284396ba9ce6538c876b67d52aa01c9e47a8fcf1b745582c6f232b6afb9619d",
+    "97.png": "d2682c9a28157d12ddc0582e0609aacda0255b3c08410c96ed670be30be0da34",
+    "98.png": "8686e208da0f640c480d795e3f76c3d49ffbc44d72f81df23bf3906e5d4df232"
+  }
+}

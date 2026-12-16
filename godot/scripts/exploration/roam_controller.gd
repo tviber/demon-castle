@@ -114,7 +114,8 @@ func _spawn_roam_monsters() -> void:
 			var it_tile = exp._tile_from_array(it.get("tile", []), Vector2i(-1, -1))
 			blocked[it_tile] = true
 	if exp._boss_event_active():
-		blocked[exp._tile_from_array(exp.room.get("event_tile", []), Vector2i(-1, -1))] = true
+		for coords in exp._boss_event_tiles():
+			blocked[exp._tile_from_array(coords, Vector2i(-1, -1))] = true
 	var reachable = _collect_reachable_tiles(exp.player_tile, blocked)
 	if reachable.size() < 8:
 		var fallback_origin = exp._default_spawn_for_room(exp.room)

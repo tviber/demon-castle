@@ -38,7 +38,7 @@ REQUIRED_REFS = {
     30: ("hotspot:0:0", "hotspot:1:0"),
     31: ("hotspot:0:0",),
     32: ("hotspot:0:0",),
-    42: ("hotspot:1:0", "hotspot:8:0"),
+    42: ("hotspot:1:0", "hotspot:8:0", "hotspot:9:0"),
     43: ("hotspot:0:0", "hotspot:1:0"),
     44: ("hotspot:0:0", "hotspot:2:0"),
     52: ("hotspot:1:0",),
@@ -49,6 +49,12 @@ REQUIRED_REFS = {
     101: ("hotspot:0:0",),
     104: ("hotspot:0:0",),
     106: ("hotspot:0:0",),
+    108: ("hotspot:0:0", "hotspot:1:0"),
+    109: ("hotspot:0:0", "hotspot:1:0"),
+    110: ("hotspot:0:0", "hotspot:1:0", "hotspot:2:0"),
+    111: ("hotspot:0:0", "hotspot:1:0", "hotspot:2:0", "hotspot:3:0", "hotspot:4:0"),
+    112: ("hotspot:0:0", "hotspot:1:0"),
+    113: ("hotspot:0:0",),
     114: ("hotspot:0:0",),
     115: ("hotspot:0:0",),
 }
@@ -90,6 +96,7 @@ def validate_source_portals(
     trigger_cells = {room_id: trigger_tiles(room) for room_id, room in rooms.items()}
     problems: list[str] = []
     checked: set[tuple[int, str]] = set()
+    exact_tiles: dict[tuple[int, str], set[tuple[int, int]]] = {}
     for room_id, room in rooms.items():
         for doorway in room["exits"]:
             tile = tile_of(doorway.get("tile"))
@@ -124,9 +131,31 @@ def validate_source_portals(
                 elif tile is None or min(distance(tile, original_tile) for original_tile in coords) > 1:
                     problems.append(f"{room_id}: {source_key} door {tile} is not at original threshold {coords}")
                 arrival = tile_of(link.get("arrival_tile"))
-                if target not in floors or arrival not in floors[target] or arrival in trigger_cells[target]:
+                exact_time_maze = 108 <= scene_id <= 115 or source_key == (42, "hotspot:9:0")
+                if exact_time_maze:
+                    tiles = [tile, *(tile_of(coord) for coord in doorway.get("tiles", []))]
+                    exact_tiles.setdefault(source_key, set()).update(coord for coord in tiles if coord is not None)
+                if exact_time_maze or "arrivalFacing" in link:
+                    original_facing = ("north", "east", "south", "west")[original["mode"]]
+                    if arrival != (original["x"], original["y"]) or link.get("arrivalFacing") != original_facing:
+                        problems.append(f"{room_id}: {source_key} exact landing/facing differs from snapshot")
+                # Returning to the source threshold is safe: only stepping
+                # onto a tile (not landing from a transition) dispatches it.
+                source_time_return = source_key == (108, "hotspot:0:0") and arrival == (26, 16)
+                if target not in floors or arrival not in floors[target] or (
+                    arrival in trigger_cells[target] and not source_time_return
+                ):
                     problems.append(f"{room_id}: {source_key} arrival {arrival} is not a safe interior tile")
+    for key, tiles in exact_tiles.items():
+        if tiles != {tuple(coord) for coord in refs[key]["source"]["coords"]}:
+            problems.append(f"source transition {key} changed its original set of trigger tiles: {sorted(tiles)}")
     required = {(scene, ref) for scene, commands in REQUIRED_REFS.items() for ref in commands}
+    required.update(
+        (scene_id, ref)
+        for (scene_id, ref), command in refs.items()
+        if (60 <= scene_id <= 91 or (scene_id, ref) in {(40, "hotspot:2:0"), (92, "hotspot:0:0")})
+        and command["source"]["kind"] == "hotspot"
+    )
     for source_key in sorted(required - checked):
         problems.append(f"required original walk portal missing: {source_key}")
     for source_key, reason in SCRIPTED_REFS.items():

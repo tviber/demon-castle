@@ -42,6 +42,16 @@ func _run() -> void:
 		results.append(feedback)
 		print("PLAYTEST_CASE " + JSON.stringify(feedback))
 		ok = bool(feedback["passed"]) and ok
+	if only in ["", "feedback", "time-maze"]:
+		var maze := await preload("res://tests/playtest/time_maze_route.gd").new().run(self, OS.get_environment("DC_PLAYTEST_SCREENSHOT"))
+		results.append(maze)
+		print("PLAYTEST_CASE " + JSON.stringify(maze))
+		ok = bool(maze["passed"]) and ok
+	if only in ["", "feedback", "final-cg-handoff"]:
+		var finale := await preload("res://tests/playtest/final_cg_route.gd").new().run(self)
+		results.append(finale)
+		print("PLAYTEST_CASE " + JSON.stringify(finale))
+		ok = bool(finale["passed"]) and ok
 	if only in ["", "feedback", "library-portrait"]:
 		var library := await preload("res://tests/playtest/library_portrait_route.gd").new().run(self, OS.get_environment("DC_PLAYTEST_SCREENSHOT"))
 		results.append(library)
@@ -58,7 +68,7 @@ func _run() -> void:
 		"schema_version": 1, "track": "agent", "passed": ok, "build": OS.get_environment("DEMON_CASTLE_PLAYTEST_BUILD"),
 		"godot": Engine.get_version_info().get("string", ""), "platform": OS.get_name(),
 		"provenance": "direct initial save/world fixture; subsequent keyboard and pointer events use production input",
-		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size() + (1 if DisplayServer.get_name() == "headless" else 2), "executed_count": results.size(),
+		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size() + (2 if DisplayServer.get_name() == "headless" else 3), "executed_count": results.size(),
 		"omissions": ["not a natural playthrough", "no device touch/gamepad or combat playthrough"],
 	}
 	if results.is_empty():

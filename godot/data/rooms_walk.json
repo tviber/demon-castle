@@ -1434,20 +1434,37 @@
       ],
       "event_tile": [
         20,
-        20
+        32
       ],
       "event": {
         "id": "demonCross",
         "flag": "demonCrossDefeated",
         "encounter": "event-demon-cross",
-        "pre": "event-demon-cross-pre",
-        "post": "event-demon-cross-post",
         "reward": {
           "gold": 400,
           "items": {
             "hi-potion": 1
           }
-        }
+        },
+        "originalSourceScene": 4,
+        "source_ref": "hotspot:1",
+        "hotspot": true,
+        "originalDoneEvent": 65,
+        "tiles": [
+          [
+            19,
+            32
+          ],
+          [
+            20,
+            32
+          ],
+          [
+            21,
+            32
+          ]
+        ],
+        "hiddenMarker": true
       },
       "randomEncounter": {
         "records": [
@@ -8474,21 +8491,24 @@
       ],
       "interactables": [],
       "event_tile": [
-        9,
-        6
+        16,
+        9
       ],
       "event": {
         "id": "maidAlice",
         "flag": "aliceDefeated",
         "encounter": "event-maid-alice",
         "pre": "event-maid-alice-pre",
-        "post": "event-maid-alice-post",
         "reward": {
           "gold": 300,
           "items": {
             "hi-ether": 1
           }
-        }
+        },
+        "originalSourceScene": 16,
+        "source_ref": "sprite:0",
+        "originalDoneEvent": 111,
+        "originalDefeat": "event-maid-alice-defeat"
       },
       "randomEncounter": {
         "records": [
@@ -13472,21 +13492,25 @@
         }
       ],
       "event_tile": [
-        10,
-        12
+        16,
+        5
       ],
       "event": {
         "id": "iceDemons",
         "flag": "iceDemonsDefeated",
         "encounter": "event-ice-demons",
         "pre": "event-ice-demons-pre",
-        "post": "event-ice-demons-post",
         "reward": {
           "gold": 350,
           "items": {
             "hi-potion": 1
           }
-        }
+        },
+        "originalSourceScene": 29,
+        "source_ref": "hotspot:1",
+        "hotspot": true,
+        "originalDoneEvent": 108,
+        "hiddenMarker": true
       },
       "randomEncounter": {
         "records": [
@@ -13830,22 +13854,7 @@
           "canonical_reason": "preferred-scene"
         }
       ],
-      "subtitle": "半魔在等一个无聊的答案",
       "bg": "/assets/backdrops/bg-library.webp",
-      "description": "穹顶裂开一道通向虚无的缝隙。星图碎片缓慢旋转，一个蓝发红眼的半魔坐在栏杆上，单刀横在膝前。",
-      "event": {
-        "id": "asuraAmbush",
-        "flag": "asuraJoined",
-        "encounter": "library-void",
-        "pre": "asura-ambush-pre",
-        "post": "asura-joins",
-        "reward": {
-          "items": {
-            "hi-potion": 3
-          },
-          "gold": 600
-        }
-      },
       "encounters": [
         "orig-map-30-a",
         "orig-map-30-b"
@@ -13893,10 +13902,6 @@
         "11111111111111111111111111"
       ],
       "interactables": [],
-      "event_tile": [
-        14,
-        12
-      ],
       "randomEncounter": {
         "records": [
           {
@@ -14306,14 +14311,36 @@
         "flag": "iceApostleDefeated",
         "encounter": "boss-ice-apostle",
         "pre": "ice-apostle-pre",
-        "post": "ice-apostle-post",
         "reward": {
           "items": {
             "hi-potion": 2,
             "hi-ether": 1
           },
           "gold": 380
-        }
+        },
+        "originalSourceScene": 31,
+        "source_ref": "hotspot:1",
+        "hotspot": true,
+        "originalDoneEvent": 36,
+        "tiles": [
+          [
+            6,
+            26
+          ],
+          [
+            7,
+            27
+          ],
+          [
+            8,
+            26
+          ]
+        ],
+        "post": "ice-apostle-post",
+        "markerTile": [
+          7,
+          26
+        ]
       },
       "background": "res://assets/maps/fullroom/library-seal.tres",
       "tile_size": 64,
@@ -14382,8 +14409,8 @@
         }
       ],
       "event_tile": [
-        20,
-        15
+        7,
+        27
       ],
       "randomEncounter": {
         "records": [
@@ -18026,30 +18053,6 @@
       "shop": false,
       "exits": [
         {
-          "room": "orig-50",
-          "label": "前往忆之小屋",
-          "direction": "south",
-          "tile": [
-            9,
-            28
-          ],
-          "spawn_tile": [
-            9,
-            27
-          ],
-          "arrival_tile": [
-            4,
-            8
-          ],
-          "target_tile": [
-            4,
-            8
-          ],
-          "target_scene": 105,
-          "door_group_id": "orig-38:door:4,31",
-          "one_way": true
-        },
-        {
           "room": "orig-37",
           "label": "前往塔楼四层",
           "direction": "west",
@@ -18284,7 +18287,29 @@
             "revive-candle": 1
           },
           "gold": 520
-        }
+        },
+        "originalSourceScene": 38,
+        "source_ref": "hotspot:1",
+        "hotspot": true,
+        "originalDoneEvent": 55,
+        "tiles": [
+          [
+            8,
+            4
+          ],
+          [
+            9,
+            4
+          ],
+          [
+            10,
+            4
+          ]
+        ],
+        "markerTile": [
+          9,
+          3
+        ]
       },
       "encounters": [
         "orig-map-38-a",
@@ -18335,7 +18360,7 @@
       "interactables": [],
       "event_tile": [
         9,
-        13
+        4
       ],
       "randomEncounter": {
         "records": [
@@ -18712,14 +18737,24 @@
             9
           ],
           "arrival_tile": [
-            3,
-            12
-          ],
-          "target_tile": [
             9,
             16
           ],
-          "target_scene": 60,
+          "originalRoutes": [
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 40,
+              "originalTargetScene": 60,
+              "originalCommand": "hotspot:2:0"
+            }
+          ],
+          "routeRequired": true,
           "requires": {
             "flags": [
               "sigilIce",
@@ -18727,9 +18762,6 @@
             ]
           },
           "lockedMessage": "霜与火的圣印尚未共鸣，门后的回廊仍沉在血月之下。",
-          "originalSourceScene": 40,
-          "originalTargetScene": 60,
-          "originalCommand": "hotspot:2:0",
           "unlock": {
             "flag": "door-magic-8",
             "originalTrigger": 8,
@@ -19176,20 +19208,37 @@
       ],
       "event_tile": [
         13,
-        17
+        26
       ],
       "event": {
         "id": "fireSpirits",
         "flag": "fireSpiritsDefeated",
         "encounter": "event-fire-spirits",
-        "pre": "event-fire-spirits-pre",
-        "post": "event-fire-spirits-post",
         "reward": {
           "gold": 380,
           "items": {
             "hi-ether": 1
           }
-        }
+        },
+        "originalSourceScene": 40,
+        "source_ref": "hotspot:3",
+        "hotspot": true,
+        "originalDoneEvent": 42,
+        "tiles": [
+          [
+            12,
+            26
+          ],
+          [
+            13,
+            26
+          ],
+          [
+            14,
+            26
+          ]
+        ],
+        "hiddenMarker": true
       },
       "randomEncounter": {
         "records": [
@@ -19774,31 +19823,34 @@
         {
           "room": "orig-70",
           "label": "前往时空之门入口",
-          "direction": "east",
+          "direction": "west",
           "tile": [
-            29,
+            26,
             16
           ],
           "spawn_tile": [
-            28,
+            27,
             16
           ],
           "arrival_tile": [
             15,
             9
           ],
-          "target_tile": [
-            15,
-            9
+          "originalRoutes": [
+            {
+              "originalSourceScene": 42,
+              "originalTargetScene": 108,
+              "originalCommand": "hotspot:9:0",
+              "room": "orig-70",
+              "arrival_tile": [
+                15,
+                9
+              ],
+              "guards": [],
+              "arrivalFacing": "west"
+            }
           ],
-          "target_scene": 108,
-          "door_group_id": "orig-42:door:26,14",
-          "requires": {
-            "flags": [
-              "draculaDefeated"
-            ]
-          },
-          "lockedMessage": "血月未落，这扇门还不属于此刻。"
+          "routeRequired": true
         },
         {
           "room": "orig-45",
@@ -26189,7 +26241,29 @@
             "revive-candle": 1
           },
           "gold": 760
-        }
+        },
+        "originalSourceScene": 55,
+        "source_ref": "hotspot:1",
+        "hotspot": true,
+        "originalDoneEvent": 73,
+        "tiles": [
+          [
+            11,
+            16
+          ],
+          [
+            12,
+            16
+          ],
+          [
+            13,
+            16
+          ]
+        ],
+        "markerTile": [
+          12,
+          9
+        ]
       },
       "encounters": [
         "orig-map-55-a",
@@ -26233,7 +26307,7 @@
       "interactables": [],
       "event_tile": [
         12,
-        14
+        16
       ],
       "randomEncounter": {
         "records": [
@@ -26324,6 +26398,178 @@
       "shop": false,
       "exits": [
         {
+          "room": "orig-61",
+          "label": "前往最终迷宫",
+          "direction": "north",
+          "tile": [
+            9,
+            4
+          ],
+          "spawn_tile": [
+            9,
+            5
+          ],
+          "arrival_tile": [
+            9,
+            16
+          ],
+          "originalRoutes": [
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 60,
+              "originalTargetScene": 61,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 64,
+              "originalTargetScene": 75,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 65,
+              "originalTargetScene": 66,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 73,
+              "originalTargetScene": 76,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 79,
+              "originalTargetScene": 78,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true
+        },
+        {
+          "room": "orig-40",
+          "label": "前往教堂",
+          "direction": "south",
+          "tile": [
+            9,
+            17
+          ],
+          "spawn_tile": [
+            9,
+            16
+          ],
+          "arrival_tile": [
+            22,
+            9
+          ],
+          "originalRoutes": [
+            {
+              "room": "orig-40",
+              "arrival_tile": [
+                22,
+                9
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 60,
+              "originalTargetScene": 40,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 65,
+              "originalTargetScene": 62,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 67,
+              "originalTargetScene": 63,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 73,
+              "originalTargetScene": 74,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 81,
+              "originalTargetScene": 83,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 84,
+              "originalTargetScene": 85,
+              "originalCommand": "hotspot:1:0"
+            }
+          ],
+          "routeRequired": true
+        },
+        {
           "room": "orig-62",
           "label": "前往最终迷宫",
           "direction": "east",
@@ -26336,41 +26582,87 @@
             10
           ],
           "arrival_tile": [
-            9,
-            6
-          ],
-          "target_tile": [
             1,
             10
           ],
-          "target_scene": 86,
-          "door_group_id": "throne-antechamber:door:17,10"
+          "originalRoutes": [
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 60,
+              "originalTargetScene": 86,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 70,
+              "originalTargetScene": 71,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-64",
+              "arrival_tile": [
+                1,
+                15
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 79,
+              "originalTargetScene": 80,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-64",
+              "arrival_tile": [
+                1,
+                15
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 81,
+              "originalTargetScene": 82,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 84,
+              "originalTargetScene": 83,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 88,
+              "originalTargetScene": 89,
+              "originalCommand": "hotspot:1:0"
+            }
+          ],
+          "routeRequired": true
         },
         {
           "room": "orig-61",
-          "label": "前往最终迷宫",
-          "direction": "east",
-          "tile": [
-            16,
-            12
-          ],
-          "spawn_tile": [
-            15,
-            12
-          ],
-          "arrival_tile": [
-            9,
-            6
-          ],
-          "target_tile": [
-            9,
-            16
-          ],
-          "target_scene": 61,
-          "door_group_id": "throne-antechamber:door:9,5"
-        },
-        {
-          "room": "orig-64",
           "label": "前往最终迷宫",
           "direction": "west",
           "tile": [
@@ -26382,38 +26674,84 @@
             10
           ],
           "arrival_tile": [
-            1,
-            15
+            17,
+            10
           ],
-          "target_tile": [
-            1,
-            15
+          "originalRoutes": [
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 64,
+              "originalTargetScene": 61,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 67,
+              "originalTargetScene": 66,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 70,
+              "originalTargetScene": 69,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 73,
+              "originalTargetScene": 72,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 81,
+              "originalTargetScene": 74,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 88,
+              "originalTargetScene": 87,
+              "originalCommand": "hotspot:0:0"
+            }
           ],
-          "target_scene": 80,
-          "door_group_id": "manual:throne-antechamber:mirror-gate"
-        },
-        {
-          "room": "orig-40",
-          "label": "前往教堂",
-          "direction": "west",
-          "tile": [
-            2,
-            12
-          ],
-          "spawn_tile": [
-            3,
-            12
-          ],
-          "arrival_tile": [
-            22,
-            9
-          ],
-          "target_tile": [
-            22,
-            9
-          ],
-          "target_scene": 40,
-          "door_group_id": "throne-antechamber:door:9,16"
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -27949,57 +28287,269 @@
       "shop": false,
       "exits": [
         {
-          "room": "throne-antechamber",
+          "room": "orig-62",
           "label": "前往最终迷宫",
           "direction": "north",
           "tile": [
             9,
-            5
+            4
           ],
           "spawn_tile": [
             9,
-            6
+            5
           ],
           "arrival_tile": [
-            15,
-            12
-          ],
-          "target_tile": [
             9,
             16
           ],
-          "target_scene": 73,
-          "door_group_id": "orig-61:door:9,5"
+          "originalRoutes": [
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 61,
+              "originalTargetScene": 63,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 66,
+              "originalTargetScene": 69,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 74,
+              "originalTargetScene": 73,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 85,
+              "originalTargetScene": 84,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 87,
+              "originalTargetScene": 86,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 90,
+              "originalTargetScene": 83,
+              "originalCommand": "hotspot:1:0"
+            }
+          ],
+          "routeRequired": true
+        },
+        {
+          "room": "throne-antechamber",
+          "label": "前往最终迷宫",
+          "direction": "south",
+          "tile": [
+            9,
+            17
+          ],
+          "spawn_tile": [
+            9,
+            16
+          ],
+          "arrival_tile": [
+            9,
+            5
+          ],
+          "originalRoutes": [
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 61,
+              "originalTargetScene": 60,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 66,
+              "originalTargetScene": 65,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 71,
+              "originalTargetScene": 72,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 78,
+              "originalTargetScene": 79,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 90,
+              "originalTargetScene": 89,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true
+        },
+        {
+          "room": "throne-antechamber",
+          "label": "前往最终迷宫",
+          "direction": "east",
+          "tile": [
+            18,
+            10
+          ],
+          "spawn_tile": [
+            17,
+            10
+          ],
+          "arrival_tile": [
+            1,
+            10
+          ],
+          "originalRoutes": [
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 61,
+              "originalTargetScene": 64,
+              "originalCommand": "hotspot:3:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 66,
+              "originalTargetScene": 67,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 74,
+              "originalTargetScene": 81,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 87,
+              "originalTargetScene": 88,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true
         },
         {
           "room": "orig-62",
           "label": "前往最终迷宫",
           "direction": "west",
           "tile": [
-            1,
+            0,
             10
           ],
           "spawn_tile": [
-            2,
+            1,
             10
           ],
           "arrival_tile": [
-            16,
-            10
-          ],
-          "target_tile": [
             17,
             10
           ],
-          "target_scene": 62,
-          "door_group_id": "orig-61:door:1,10",
           "originalRoutes": [
             {
               "room": "orig-62",
               "arrival_tile": [
-                16,
+                17,
                 10
               ],
+              "arrivalFacing": "west",
               "guards": [],
               "originalSourceScene": 61,
               "originalTargetScene": 62,
@@ -28011,12 +28561,62 @@
                 17,
                 15
               ],
+              "arrivalFacing": "west",
               "guards": [],
               "originalSourceScene": 66,
               "originalTargetScene": 68,
               "originalCommand": "hotspot:3:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 71,
+              "originalTargetScene": 70,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 74,
+              "originalTargetScene": 75,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 78,
+              "originalTargetScene": 76,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 85,
+              "originalTargetScene": 86,
+              "originalCommand": "hotspot:1:0"
             }
-          ]
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -29309,18 +29909,7 @@
         "1111111110111111111",
         "1111111110111111111"
       ],
-      "interactables": [
-        {
-          "type": "maze_switch",
-          "tile": [
-            10,
-            6
-          ],
-          "flag": "mazeShiftUnlocked",
-          "label": "血月共鸣机关",
-          "message": "无尽回廊的石壁缓缓移位，通往深处大殿前厅（orig-65）的捷径已经开启。"
-        }
-      ],
+      "interactables": [],
       "event_tile": null,
       "randomEncounter": {
         "records": [
@@ -29415,81 +30004,343 @@
           "direction": "north",
           "tile": [
             9,
-            5
+            4
           ],
           "spawn_tile": [
             9,
-            6
+            5
           ],
           "arrival_tile": [
-            17,
-            10
-          ],
-          "target_tile": [
             9,
             16
           ],
-          "target_scene": 65,
-          "door_group_id": "orig-62:door:9,5"
+          "originalRoutes": [
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 62,
+              "originalTargetScene": 65,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 63,
+              "originalTargetScene": 67,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 72,
+              "originalTargetScene": 71,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 83,
+              "originalTargetScene": 81,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                16
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 89,
+              "originalTargetScene": 90,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true
+        },
+        {
+          "room": "orig-61",
+          "label": "前往最终迷宫",
+          "direction": "south",
+          "tile": [
+            9,
+            17
+          ],
+          "spawn_tile": [
+            9,
+            16
+          ],
+          "arrival_tile": [
+            9,
+            5
+          ],
+          "originalRoutes": [
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 63,
+              "originalTargetScene": 61,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 69,
+              "originalTargetScene": 66,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 75,
+              "originalTargetScene": 64,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 76,
+              "originalTargetScene": 73,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 83,
+              "originalTargetScene": 90,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                9,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 86,
+              "originalTargetScene": 87,
+              "originalCommand": "hotspot:2:0"
+            }
+          ],
+          "routeRequired": true
         },
         {
           "room": "orig-61",
           "label": "前往最终迷宫",
           "direction": "east",
           "tile": [
-            17,
+            18,
             10
           ],
           "spawn_tile": [
-            16,
+            17,
             10
           ],
           "arrival_tile": [
-            2,
-            10
-          ],
-          "target_tile": [
             1,
             10
           ],
-          "target_scene": 74,
-          "door_group_id": "orig-62:door:17,10"
+          "originalRoutes": [
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 62,
+              "originalTargetScene": 61,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 69,
+              "originalTargetScene": 70,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 72,
+              "originalTargetScene": 73,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 75,
+              "originalTargetScene": 74,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 76,
+              "originalTargetScene": 78,
+              "originalCommand": "hotspot:2:0"
+            },
+            {
+              "room": "orig-61",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 86,
+              "originalTargetScene": 85,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true
         },
         {
           "room": "orig-65",
           "label": "前往最终迷宫",
           "direction": "west",
           "tile": [
-            1,
+            0,
             10
           ],
           "spawn_tile": [
-            2,
+            1,
             10
           ],
           "arrival_tile": [
             31,
             17
           ],
-          "target_tile": [
-            31,
-            17
-          ],
-          "target_scene": 91,
-          "door_group_id": "orig-62:door:1,10",
           "originalRoutes": [
+            {
+              "room": "orig-65",
+              "arrival_tile": [
+                31,
+                17
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 72,
+              "originalTargetScene": 91,
+              "originalCommand": "hotspot:2:0"
+            },
             {
               "room": "orig-63",
               "arrival_tile": [
                 17,
                 15
               ],
+              "arrivalFacing": "west",
               "guards": [],
               "originalSourceScene": 76,
               "originalTargetScene": 77,
               "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 83,
+              "originalTargetScene": 84,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 86,
+              "originalTargetScene": 60,
+              "originalCommand": "hotspot:1:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 89,
+              "originalTargetScene": 88,
+              "originalCommand": "hotspot:1:0"
             }
-          ]
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -30958,7 +31809,10 @@
             12
           ],
           "target_scene": 51,
-          "door_group_id": "orig-63:door:11,16"
+          "door_group_id": "orig-63:door:11,16",
+          "sceneSpecific": true,
+          "originalSourceScene": 126,
+          "one_way": false
         },
         {
           "room": "orig-61",
@@ -30973,39 +31827,36 @@
             15
           ],
           "arrival_tile": [
-            2,
-            10
-          ],
-          "target_tile": [
             1,
             10
           ],
-          "target_scene": 66,
-          "door_group_id": "orig-63:door:17,13",
           "originalRoutes": [
             {
-              "originalSourceScene": 68,
-              "originalTargetScene": 66,
-              "originalCommand": "hotspot:0:0",
               "room": "orig-61",
               "arrival_tile": [
-                2,
+                1,
                 10
               ],
-              "guards": []
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 68,
+              "originalTargetScene": 66,
+              "originalCommand": "hotspot:0:0"
             },
             {
-              "originalSourceScene": 77,
-              "originalTargetScene": 76,
-              "originalCommand": "hotspot:0:0",
               "room": "orig-62",
               "arrival_tile": [
-                2,
+                1,
                 10
               ],
-              "guards": []
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 77,
+              "originalTargetScene": 76,
+              "originalCommand": "hotspot:0:0"
             }
-          ]
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -31410,15 +32261,36 @@
             15
           ],
           "arrival_tile": [
-            1,
-            10
-          ],
-          "target_tile": [
             17,
             10
           ],
-          "target_scene": 79,
-          "door_group_id": "orig-64:door:1,13"
+          "originalRoutes": [
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 80,
+              "originalTargetScene": 79,
+              "originalCommand": "hotspot:0:0"
+            },
+            {
+              "room": "throne-antechamber",
+              "arrival_tile": [
+                17,
+                10
+              ],
+              "arrivalFacing": "west",
+              "guards": [],
+              "originalSourceScene": 82,
+              "originalTargetScene": 81,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -31706,22 +32578,31 @@
           "direction": "north",
           "tile": [
             16,
-            3
+            4
           ],
           "spawn_tile": [
             16,
-            4
+            5
           ],
           "arrival_tile": [
             13,
-            28
-          ],
-          "target_tile": [
-            13,
             29
           ],
-          "target_scene": 92,
-          "door_group_id": "orig-65:door:14,4",
+          "originalRoutes": [
+            {
+              "room": "orig-66",
+              "arrival_tile": [
+                13,
+                29
+              ],
+              "arrivalFacing": "north",
+              "guards": [],
+              "originalSourceScene": 91,
+              "originalTargetScene": 92,
+              "originalCommand": "hotspot:1:0"
+            }
+          ],
+          "routeRequired": true,
           "requires": {
             "flags": [
               "sigilDawn"
@@ -31742,15 +32623,24 @@
             17
           ],
           "arrival_tile": [
-            2,
-            10
-          ],
-          "target_tile": [
             1,
             10
           ],
-          "target_scene": 72,
-          "door_group_id": "orig-65:door:31,15"
+          "originalRoutes": [
+            {
+              "room": "orig-62",
+              "arrival_tile": [
+                1,
+                10
+              ],
+              "arrivalFacing": "east",
+              "guards": [],
+              "originalSourceScene": 91,
+              "originalTargetScene": 72,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -32139,34 +33029,43 @@
           "direction": "south",
           "tile": [
             13,
-            29
+            32
           ],
           "spawn_tile": [
             13,
-            28
+            31
           ],
           "arrival_tile": [
             16,
-            4
-          ],
-          "target_tile": [
-            16,
             5
           ],
-          "target_scene": 91,
-          "door_group_id": "orig-66:door:13,29",
+          "originalRoutes": [
+            {
+              "room": "orig-65",
+              "arrival_tile": [
+                16,
+                5
+              ],
+              "arrivalFacing": "south",
+              "guards": [],
+              "originalSourceScene": 92,
+              "originalTargetScene": 91,
+              "originalCommand": "hotspot:0:0"
+            }
+          ],
+          "routeRequired": true,
           "tiles": [
             [
               12,
-              29
+              32
             ],
             [
               13,
-              29
+              32
             ],
             [
               14,
-              29
+              32
             ]
           ]
         },
@@ -32454,12 +33353,18 @@
         "encounter": "boss-dracula-twin",
         "pre": "dracula-pre",
         "post": "dracula-post",
-        "reward": {
-          "items": {
-            "blood-rose": 1
-          },
-          "gold": 1600
-        }
+        "originalSourceScene": 92,
+        "arrival": "dracula-arrival",
+        "encounter_variants": [
+          {
+            "requires": {
+              "flags": [
+                "original-event-101"
+              ]
+            },
+            "encounter": "boss-dracula-ultimate"
+          }
+        ]
       },
       "encounters": [
         "orig-map-66-a",
@@ -32509,10 +33414,6 @@
         "111111111111000111111111111"
       ],
       "interactables": [],
-      "event_tile": [
-        13,
-        12
-      ],
       "randomEncounter": {
         "records": [
           {
@@ -32632,7 +33533,8 @@
               7,
               7
             ]
-          }
+          },
+          "arrivalFacing": "south"
         },
         {
           "room": "orig-42",
@@ -32647,7 +33549,7 @@
             9
           ],
           "arrival_tile": [
-            28,
+            26,
             16
           ],
           "target_tile": [
@@ -32665,7 +33567,22 @@
               16,
               10
             ]
-          ]
+          ],
+          "originalRoutes": [
+            {
+              "originalSourceScene": 108,
+              "originalTargetScene": 42,
+              "originalCommand": "hotspot:0:0",
+              "room": "orig-42",
+              "arrival_tile": [
+                26,
+                16
+              ],
+              "guards": [],
+              "arrivalFacing": "east"
+            }
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -33027,19 +33944,34 @@
             6
           ],
           "target_scene": 108,
-          "door_group_id": "orig-71:door:21,2"
+          "door_group_id": "orig-71:door:21,2",
+          "originalRoutes": [
+            {
+              "originalSourceScene": 109,
+              "originalTargetScene": 108,
+              "originalCommand": "hotspot:0:0",
+              "room": "orig-70",
+              "arrival_tile": [
+                7,
+                6
+              ],
+              "guards": [],
+              "arrivalFacing": "south"
+            }
+          ],
+          "routeRequired": true
         },
         {
           "room": "orig-72",
           "label": "前往时空之门通道内",
-          "direction": "south",
+          "direction": "north",
           "tile": [
-            2,
-            8
+            3,
+            16
           ],
           "spawn_tile": [
-            2,
-            7
+            3,
+            17
           ],
           "arrival_tile": [
             12,
@@ -33050,7 +33982,22 @@
             14
           ],
           "target_scene": 110,
-          "door_group_id": "orig-71:door:3,14"
+          "door_group_id": "orig-71:door:3,14",
+          "originalRoutes": [
+            {
+              "originalSourceScene": 109,
+              "originalTargetScene": 110,
+              "originalCommand": "hotspot:1:0",
+              "room": "orig-72",
+              "arrival_tile": [
+                12,
+                14
+              ],
+              "guards": [],
+              "arrivalFacing": "south"
+            }
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -33386,7 +34333,7 @@
       "shop": false,
       "exits": [
         {
-          "room": "orig-73",
+          "room": "orig-72",
           "label": "前往时空之门通道内",
           "direction": "north",
           "tile": [
@@ -33398,14 +34345,14 @@
             9
           ],
           "arrival_tile": [
-            24,
-            19
+            12,
+            14
           ],
           "target_tile": [
-            24,
-            20
+            12,
+            14
           ],
-          "target_scene": 112,
+          "target_scene": 111,
           "door_group_id": "orig-72:door:4,6",
           "originalRoutes": [
             {
@@ -33417,7 +34364,8 @@
                 12,
                 14
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "south"
             },
             {
               "originalSourceScene": 111,
@@ -33425,10 +34373,11 @@
               "originalCommand": "hotspot:2:0",
               "room": "orig-73",
               "arrival_tile": [
-                24,
+                25,
                 19
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "north"
             }
           ],
           "routeRequired": true
@@ -33446,8 +34395,8 @@
             14
           ],
           "arrival_tile": [
-            2,
-            7
+            3,
+            17
           ],
           "target_tile": [
             3,
@@ -33462,10 +34411,11 @@
               "originalCommand": "hotspot:0:0",
               "room": "orig-71",
               "arrival_tile": [
-                2,
-                7
+                3,
+                17
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "south"
             },
             {
               "originalSourceScene": 111,
@@ -33476,13 +34426,14 @@
                 4,
                 9
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "south"
             }
           ],
           "routeRequired": true
         },
         {
-          "room": "orig-74",
+          "room": "orig-72",
           "label": "前往时空之门",
           "direction": "north",
           "tile": [
@@ -33494,16 +34445,28 @@
             18
           ],
           "arrival_tile": [
-            7,
-            24
+            12,
+            14
           ],
           "target_tile": [
-            7,
-            24
+            12,
+            14
           ],
-          "target_scene": 114,
+          "target_scene": 110,
           "door_group_id": "orig-72:door:0,18",
           "originalRoutes": [
+            {
+              "originalSourceScene": 110,
+              "originalTargetScene": 110,
+              "originalCommand": "hotspot:1:0",
+              "room": "orig-72",
+              "arrival_tile": [
+                12,
+                14
+              ],
+              "guards": [],
+              "arrivalFacing": "south"
+            },
             {
               "originalSourceScene": 111,
               "originalTargetScene": 114,
@@ -33513,13 +34476,14 @@
                 7,
                 24
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "north"
             }
           ],
           "routeRequired": true
         },
         {
-          "room": "orig-74",
+          "room": "orig-72",
           "tile": [
             20,
             17
@@ -33529,12 +34493,24 @@
             18
           ],
           "arrival_tile": [
-            7,
-            24
+            12,
+            14
           ],
           "direction": "north",
           "label": "前往时空之门",
           "originalRoutes": [
+            {
+              "originalSourceScene": 110,
+              "originalTargetScene": 110,
+              "originalCommand": "hotspot:1:0",
+              "room": "orig-72",
+              "arrival_tile": [
+                12,
+                14
+              ],
+              "guards": [],
+              "arrivalFacing": "south"
+            },
             {
               "originalSourceScene": 111,
               "originalTargetScene": 115,
@@ -33544,7 +34520,62 @@
                 7,
                 24
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "north"
+            }
+          ],
+          "routeRequired": true,
+          "target_tile": [
+            12,
+            14
+          ],
+          "target_scene": 110
+        },
+        {
+          "label": "前往时空之门通道内",
+          "tile": [
+            20,
+            8
+          ],
+          "spawn_tile": [
+            20,
+            9
+          ],
+          "direction": "north",
+          "room": "orig-72",
+          "arrival_tile": [
+            12,
+            14
+          ],
+          "target_tile": [
+            12,
+            14
+          ],
+          "target_scene": 110,
+          "originalRoutes": [
+            {
+              "originalSourceScene": 110,
+              "originalTargetScene": 110,
+              "originalCommand": "hotspot:1:0",
+              "room": "orig-72",
+              "arrival_tile": [
+                12,
+                14
+              ],
+              "guards": [],
+              "arrivalFacing": "south"
+            },
+            {
+              "originalSourceScene": 111,
+              "originalTargetScene": 110,
+              "originalCommand": "hotspot:1:0",
+              "room": "orig-72",
+              "arrival_tile": [
+                12,
+                14
+              ],
+              "guards": [],
+              "arrivalFacing": "south"
             }
           ],
           "routeRequired": true
@@ -34328,11 +35359,11 @@
           "direction": "north",
           "tile": [
             16,
-            2
+            3
           ],
           "spawn_tile": [
             16,
-            3
+            4
           ],
           "arrival_tile": [
             7,
@@ -34354,9 +35385,11 @@
                 7,
                 24
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "north"
             }
-          ]
+          ],
+          "routeRequired": true
         },
         {
           "room": "orig-72",
@@ -34390,7 +35423,8 @@
                 4,
                 9
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "south"
             }
           ],
           "tiles": [
@@ -34402,7 +35436,8 @@
               25,
               20
             ]
-          ]
+          ],
+          "routeRequired": true
         }
       ],
       "transitions": [
@@ -34744,7 +35779,7 @@
           ],
           "arrival_tile": [
             16,
-            3
+            4
           ],
           "target_tile": [
             16,
@@ -34760,9 +35795,10 @@
               "room": "orig-73",
               "arrival_tile": [
                 16,
-                3
+                4
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "south"
             },
             {
               "originalSourceScene": 114,
@@ -34773,7 +35809,8 @@
                 4,
                 18
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "south"
             },
             {
               "originalSourceScene": 115,
@@ -34784,7 +35821,8 @@
                 20,
                 18
               ],
-              "guards": []
+              "guards": [],
+              "arrivalFacing": "south"
             }
           ],
           "routeRequired": true,
@@ -35136,7 +36174,31 @@
           "id": "time-gate-dragon-knight",
           "flag": "timeGateKnightDefeated",
           "originalSourceScene": 115,
-          "source_ref": "hotspot:1"
+          "source_ref": "hotspot:1",
+          "hotspot": true,
+          "tiles": [
+            [
+              5,
+              7
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              8,
+              7
+            ],
+            [
+              9,
+              7
+            ]
+          ],
+          "originalDoneEvent": 90
         },
         {
           "type": "battle",
@@ -35147,9 +36209,9 @@
           "label": "挑战德拉雷德",
           "encounter": "event-dread-lord",
           "id": "time-gate-dread-lord-1",
-          "flag": "defeatedDreadLord",
           "originalSourceScene": 113,
-          "source_ref": "sprite:4"
+          "source_ref": "sprite:4",
+          "visit_group": "time-gate-dread-lords"
         },
         {
           "type": "battle",
@@ -35160,9 +36222,9 @@
           "label": "挑战德拉雷德",
           "encounter": "event-dread-lord",
           "id": "time-gate-dread-lord-2",
-          "flag": "defeatedDreadLord",
           "originalSourceScene": 113,
-          "source_ref": "sprite:5"
+          "source_ref": "sprite:5",
+          "visit_group": "time-gate-dread-lords"
         },
         {
           "type": "battle",
@@ -35173,9 +36235,9 @@
           "label": "挑战德拉雷德",
           "encounter": "event-dread-lord",
           "id": "time-gate-dread-lord-3",
-          "flag": "defeatedDreadLord",
           "originalSourceScene": 113,
-          "source_ref": "sprite:3"
+          "source_ref": "sprite:3",
+          "visit_group": "time-gate-dread-lords"
         },
         {
           "type": "battle",
@@ -35186,9 +36248,9 @@
           "label": "挑战德拉雷德",
           "encounter": "event-dread-lord",
           "id": "time-gate-dread-lord-4",
-          "flag": "defeatedDreadLord",
           "originalSourceScene": 113,
-          "source_ref": "sprite:6"
+          "source_ref": "sprite:6",
+          "visit_group": "time-gate-dread-lords"
         },
         {
           "type": "battle",
@@ -35199,9 +36261,60 @@
           "label": "挑战德拉雷德",
           "encounter": "event-dread-lord",
           "id": "time-gate-dread-lord-5",
-          "flag": "defeatedDreadLord",
           "originalSourceScene": 113,
-          "source_ref": "sprite:7"
+          "source_ref": "sprite:7",
+          "visit_group": "time-gate-dread-lords"
+        },
+        {
+          "type": "dialogue",
+          "tile": [
+            7,
+            6
+          ],
+          "id": "time-gate-113",
+          "originalSourceScene": 113,
+          "source_ref": "sprite:2",
+          "pages": [
+            {
+              "speaker": "箜",
+              "portrait": "kong",
+              "text": "时空之门，打败德古拉才会开启。"
+            }
+          ]
+        },
+        {
+          "type": "dialogue",
+          "tile": [
+            7,
+            6
+          ],
+          "id": "time-gate-114",
+          "originalSourceScene": 114,
+          "source_ref": "sprite:0",
+          "pages": [
+            {
+              "speaker": "箜",
+              "portrait": "kong",
+              "text": "这里只是虚幻的时空之门入口，我们无法进去。"
+            }
+          ]
+        },
+        {
+          "type": "dialogue",
+          "tile": [
+            7,
+            6
+          ],
+          "id": "time-gate-115",
+          "originalSourceScene": 115,
+          "source_ref": "sprite:0",
+          "pages": [
+            {
+              "speaker": "箜",
+              "portrait": "kong",
+              "text": "这里只是虚幻的时空之门入口，我们无法进去。"
+            }
+          ]
         },
         {
           "type": "npc",
@@ -35282,17 +36395,32 @@
         "id": "timeGateGuardians",
         "flag": "timeGateDukeDefeated",
         "encounter": "event-time-gate-duke",
-        "pre": "event-time-gate-pre",
-        "post": "event-time-gate-post",
-        "reward": {
-          "gold": 1500,
-          "items": {
-            "hi-potion": 2,
-            "hi-ether": 2
-          }
-        },
         "originalSourceScene": 114,
-        "source_ref": "hotspot:1"
+        "source_ref": "hotspot:1",
+        "hotspot": true,
+        "tiles": [
+          [
+            5,
+            7
+          ],
+          [
+            6,
+            7
+          ],
+          [
+            7,
+            7
+          ],
+          [
+            8,
+            7
+          ],
+          [
+            9,
+            7
+          ]
+        ],
+        "originalDoneEvent": 89
       },
       "randomEncounter": {
         "records": [

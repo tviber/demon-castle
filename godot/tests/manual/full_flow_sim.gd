@@ -192,9 +192,8 @@ func _run() -> void:
 		{"key": "open_tomb", "label": "墓穴入口使用十字架", "room": "throne-hall", "npc": "npc-s004-00", "flags": ["original-event-66"]},
 		{"key": "william", "label": "被操控的威廉", "room": "orig-55", "event": true, "need_level": 16, "farm_room": "orig-53", "flags": ["sigilDawn"]},
 		{"key": "magic_key", "label": "忆之小屋取得魔法钥匙", "room": "orig-50", "flags": ["original-event-74"], "item": 22},
-		{"key": "asura", "label": "阿修罗加入", "room": "library-observatory", "event": true, "need_level": 16, "farm_room": "library-stacks", "flags": ["asuraJoined"]},
-		{"key": "dracula", "label": "魔王德古拉", "room": "orig-66", "event": true, "need_level": 16, "farm_room": "orig-64", "flags": ["draculaDefeated"]},
-		{"key": "time_gate", "label": "时空之门守卫", "room": "orig-74", "event": true, "need_level": 25, "farm_room": "orig-72", "flags": ["timeGateDukeDefeated"]},
+		{"key": "dracula", "label": "魔王德古拉", "room": "orig-66", "event": true, "scene": 92, "need_level": 16, "farm_room": "orig-64", "flags": ["asuraJoined", "draculaDefeated"]},
+		{"key": "time_gate", "label": "时空之门守卫", "room": "orig-74", "event": true, "scene": 114, "need_level": 25, "farm_room": "orig-72", "flags": ["timeGateDukeDefeated"]},
 	]
 	if _sweep:
 		_phases.append_array(_sweep_phases())
@@ -263,7 +262,8 @@ func _tick() -> void:
 	if _main.overlay_kind == "game_over":
 		await _tick_game_over()
 		return
-	if _main.overlay_kind == "ending":
+	if _main.overlay_kind == "ending" or (_main.overlay_kind == "title"
+			and GameState.flags.get("dracula-credits-seen", false) and not _postgame_resumed):
 		await _tick_ending()
 		return
 	if _main.overlay_kind == "intro":
@@ -304,7 +304,9 @@ func _tick() -> void:
 
 	var phase: Dictionary = _phases[_phase_index]
 	var phase_room := str(phase.get("room", ""))
+	var phase_scene := int(phase.get("scene", -1))
 	var current_room := str(world.current_room_id)
+	var at_phase := current_room == phase_room and (phase_scene < 0 or GameState.current_original_scene == phase_scene)
 
 	if bool(phase.get("sweep", false)) and GameState.visited.has(phase_room):
 		# A previous run already walked this room; keep the sweep moving.
@@ -316,7 +318,7 @@ func _tick() -> void:
 		_advance_phase()
 		return
 
-	if (phase.has("npc") or bool(phase.get("event", false))) and current_room != phase_room and _phase_flags_ok(phase):
+	if (phase.has("npc") or bool(phase.get("event", false))) and not at_phase and _phase_flags_ok(phase):
 		_checkpoint("phase_done", {"key": str(phase["key"]), "room": current_room, "chapter": GameState.chapter})
 		_advance_phase()
 		return
@@ -327,7 +329,7 @@ func _tick() -> void:
 		return
 
 	var event_data: Dictionary = {}
-	if bool(phase.get("event", false)) and current_room == phase_room:
+	if bool(phase.get("event", false)) and at_phase:
 		event_data = _room_event(current_room)
 		if not event_data.is_empty() and _event_pending(event_data):
 			if _needs_grind(phase):
@@ -339,7 +341,7 @@ func _tick() -> void:
 			await _engage_room_event(current_room, event_data)
 			return
 
-	if current_room == phase_room:
+	if at_phase:
 		var flags_ok := _phase_flags_ok(phase)
 		if phase.has("item"):
 			var target := str(DataDB.original_item_target(phase["item"]).get("target_id", ""))
@@ -382,7 +384,7 @@ func _tick() -> void:
 		_start_farm(phase, "route_level_gate")
 		return
 
-	await _route_to_room(phase_room)
+	await _route_to_room(phase_room, phase_scene)
 
 
 func _rest_at_nearby_light() -> bool:
@@ -1237,13 +1239,13 @@ func _tick_ending() -> void:
 # Route graph + movement
 # ---------------------------------------------------------------------------
 
-func _route_to_room(target_room: String) -> void:
+func _route_to_room(target_room: String, target_scene: int = -1) -> void:
 	var world = _main.world
 	if world == null or not is_instance_valid(world):
 		return
-	if str(world.current_room_id) == target_room:
+	if str(world.current_room_id) == target_room and (target_scene < 0 or GameState.current_original_scene == target_scene):
 		return
-	var path := _room_bfs(str(world.current_room_id), target_room)
+	var path := _room_bfs(str(world.current_room_id), target_room, target_scene)
 	var phase_room := str(_phases[_phase_index].get("room", "")) if _phase_index < _phases.size() else ""
 	var phase_is_sweep := _phase_index < _phases.size() and bool(_phases[_phase_index].get("sweep", false))
 	if path.is_empty():
@@ -1282,7 +1284,7 @@ func _route_to_room(target_room: String) -> void:
 				"to": target_room,
 				"spawn": str(spawn),
 			})
-			world._activate_room(target_room, spawn, "down", true, true, true)
+			world._activate_room(target_room, spawn, "down", true, true, true, true, target_scene)
 			for _i in range(4):
 				await get_tree().process_frame
 			return
@@ -1314,7 +1316,7 @@ func _route_to_room(target_room: String) -> void:
 				"reason": "exit data unusable; activate the story room directly",
 			})
 			_checkpoint("door_bypass", {"from": str(world.current_room_id), "to": target_room, "spawn": str(spawn)})
-			world._activate_room(target_room, spawn, "down", true, true, true)
+			world._activate_room(target_room, spawn, "down", true, true, true, true, target_scene)
 			for _i in range(4):
 				await get_tree().process_frame
 			return
@@ -1329,6 +1331,8 @@ func _walk_through_exit(exit_data: Dictionary, expected_room: String) -> void:
 	if world == null or not is_instance_valid(world):
 		return
 	var from_room := str(world.current_room_id)
+	var from_scene := GameState.current_original_scene
+	var expected_scene := int(exit_data.get("originalTargetScene", exit_data.get("target_scene", -1)))
 	var tiles: Array[Vector2i] = []
 	var main_tile := _tile_from_array(exit_data.get("tile", []), Vector2i(-1, -1))
 	if main_tile.x >= 0:
@@ -1404,14 +1408,14 @@ func _walk_through_exit(exit_data: Dictionary, expected_room: String) -> void:
 		return
 	if world == null or not is_instance_valid(world) or world._encounter_locked or world._transitioning:
 		return
-	if str(world.current_room_id) == from_room:
+	if str(world.current_room_id) == from_room and GameState.current_original_scene == from_scene:
 		_add_issue("blocker", "exit_not_triggered", "%s 的出口 tile=%s 已踩上但房间未切换（目标 %s）" % [
 			from_room, str(target_tile), expected_room
 		])
 		_mark_stuck("exit_not_triggered", "%s tile=%s" % [from_room, str(target_tile)])
 		_finish("partial")
 		return
-	if str(world.current_room_id) != expected_room:
+	if str(world.current_room_id) != expected_room or (expected_scene > 0 and GameState.current_original_scene != expected_scene):
 		_add_issue("high", "exit_misfire", "%s 的 tile=%s 误触到 %s，期望 %s" % [
 			from_room, str(target_tile), str(world.current_room_id), expected_room
 		])
@@ -1531,11 +1535,11 @@ func _route_next_step_tokens() -> void:
 	pass
 
 
-func _room_bfs(from_room: String, target_room: String) -> Array[String]:
+func _room_bfs(from_room: String, target_room: String, target_scene: int = -1) -> Array[String]:
 	_first_route_exit = {}
-	if from_room == target_room:
-		return [from_room]
 	var starting_scene := _routing_scene(from_room)
+	if from_room == target_room and (target_scene < 0 or starting_scene == target_scene):
+		return [from_room]
 	var first := "%s:%d" % [from_room, starting_scene]
 	var queue: Array[Dictionary] = [{"room": from_room, "scene": starting_scene, "key": first}]
 	var parent: Dictionary = {first: {}}
@@ -1559,7 +1563,7 @@ func _room_bfs(from_room: String, target_room: String) -> Array[String]:
 			if parent.has(next_key):
 				continue
 			parent[next_key] = {"from": state["key"], "room": room, "exit": exit_data}
-			if next == target_room:
+			if next == target_room and (target_scene < 0 or next_scene == target_scene):
 				var path: Array[String] = [next]
 				var edge: Dictionary = parent[next_key]
 				while not edge.is_empty():
