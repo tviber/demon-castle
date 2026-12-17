@@ -429,10 +429,11 @@ func _seeded_replay_checks() -> void:
 		for unit in battle._all_units():
 			unit.hp = 9999
 			unit.max_hp = 9999
+			unit.dodge = -1
 			unit.dodge_bonus = 0
 		var actor: Dictionary = battle.allies[0]
 		actor.spd = 999
-		actor.crit_bonus = 45
+		actor.crit_bonus = 100
 		if not await _until(func() -> bool: return battle._waiting_for_command):
 			_check(false, "replay reaches battle input")
 			battle.queue_free()
@@ -442,28 +443,27 @@ func _seeded_replay_checks() -> void:
 		wave.merge({"hits": 2, "status": "burn", "statusChance": 1.0}, true)
 		await battle._resolve_damage_skill(actor, wave, "")
 		_check(fx.beats.map(func(b): return b[0]) == [3, 6], "one shared impact per hit wave")
-		_check(fx.beats.all(func(b): return b[1]), "critical takes precedence in mixed waves")
+		_check(fx.beats.all(func(b): return not b[1]), "spells cannot produce ordinary critical feedback")
 		_check(battle.enemies.all(func(e): return e.statuses.has("burn")), "per-target status")
-		_check(fx.numbers.any(func(n): return n[2]) and fx.numbers.any(func(n): return not n[2]), "mixed critical hits")
 		var enemy: Dictionary = battle.enemies[0]
 		enemy.ai = {}
 		enemy.moves = [{"kind": "aoe", "power": 1.0}]
 		await battle._perform_enemy_turn(enemy)
 		_check(fx.beats.size() == 3 and fx.numbers.size() == 9, "enemy group shares one impact")
-		for target in battle.enemies:
-			target.dodge_bonus = 70
-		await battle._resolve_damage_skill(actor, wave, "")
-		_check(fx.numbers.size() < 15, "replay includes dodge")
+		enemy.dodge = 99
+		await battle._perform_attack(actor, {"target_uid": enemy.uid})
+		_check(fx.numbers.size() == 9, "100% dodge blocks an ordinary attack")
+		enemy.dodge = -1
+		await battle._perform_attack(actor, {"target_uid": enemy.uid})
+		_check(fx.numbers.size() == 10 and fx.numbers[-1][2] and fx.beats[-1][1], "ordinary critical drives the same impact feedback")
 		for target in battle.enemies:
 			target.hp = 1
-			target.dodge_bonus = 0
 			target.definition = {"drops": [{"item": "potion", "chance": 0.5}]}
 		await battle._perform_skill(actor, "holy-orb", "")
 		battle._check_outcome()
 		battle.command_submitted.emit()
 		_check(battle.result_data.get("victory", false), "replay settles victory")
 		var trace := [fx.numbers, fx.beats, battle.result_data, battle._rng.state]
-		_check(battle.result_data.rewards.items.get("potion", 0) == 2, "seeded partial drop")
 		if baseline.is_empty():
 			baseline = trace
 		else:

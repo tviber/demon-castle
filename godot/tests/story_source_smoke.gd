@@ -238,7 +238,13 @@ func _finish_test_battle(xp: int, gold: int, guaranteed_items: Dictionary = {}) 
 		return
 	var battle: Node = _main.battle_scene
 	var gold_before: int = GameState.gold
-	var xp_before := _total_kong_xp()
+	var kong_before: Dictionary = GameState.party["kong"].duplicate()
+	var level_before := int(kong_before.level)
+	var xp_before := int(kong_before.xp)
+	var threshold := GameState.xp_for_next_level(level_before, "kong")
+	var earned_xp := xp_before + xp if level_before < 25 else xp_before
+	var original_level_up := level_before < 25 and earned_xp >= threshold
+	var expected_xp := earned_xp % threshold if original_level_up else earned_xp
 	var inventory_before := GameState.inventory.duplicate()
 	var encounter_id: String = battle.encounter_id
 	for enemy in battle.enemies:
@@ -255,16 +261,10 @@ func _finish_test_battle(xp: int, gold: int, guaranteed_items: Dictionary = {}) 
 	for item in rewards["items"]:
 		inventory_before[item] = inventory_before.get(item, 0) + rewards["items"][item]
 	battle._dismiss_result()
-	_check(GameState.gold == gold_before + gold and _total_kong_xp() == xp_before + xp
+	var kong: Dictionary = GameState.party["kong"]
+	_check(GameState.gold == gold_before + gold and int(kong.xp) == expected_xp
+		and int(kong.level) == level_before + int(original_level_up)
 		and GameState.inventory == inventory_before, "only the displayed victory reward applied: " + encounter_id)
-
-
-func _total_kong_xp() -> int:
-	var hero: Dictionary = GameState.party["kong"]
-	var total := int(hero["xp"])
-	for level in range(1, int(hero["level"])):
-		total += GameState.xp_for_next_level(level, "kong")
-	return total
 
 
 func _press(code: Key) -> void:

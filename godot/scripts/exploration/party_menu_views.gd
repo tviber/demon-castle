@@ -5,6 +5,7 @@ extends RefCounted
 # stays on the party menu host; this module reads/writes it through the host
 # reference and calls back into the host's handlers.
 
+const BattleRules := preload("res://scripts/battle/battle_rules.gd")
 const SaveTransfer = preload("res://scripts/core/save_transfer.gd")
 const DisplaySettings = preload("res://scripts/core/display_settings.gd")
 const AudioSettings = preload("res://scripts/core/audio_settings.gd")
@@ -297,19 +298,18 @@ func _build_status_view() -> void:
 	stat_grid.add_theme_constant_override("h_separation", 18)
 	stat_grid.add_theme_constant_override("v_separation", 8)
 	stat_panel.add_child(stat_grid)
-	for key in ["atk", "def", "mag", "mdef", "spd", "luck"]:
+	for key in ["atk", "def", "mag", "mdef", "spd"]:
 		stat_grid.add_child(UIStyle.make_label(
 			"%s  %d" % [str(exp.STAT_LABELS.get(key, key)), int(stats.get(key, 0))],
 			16,
 			UIStyle.TEXT
 		))
-	var luck_val := maxi(0, int(stats.get("luck", 0)))
 	var crit_bonus := int(stats.get("crit_bonus", 0))
-	var crit_pct := clampf(4.5 + float(luck_val) * 0.35 + float(crit_bonus), 3.0, 75.0)
-	var dodge_pct := clampi(int(stats.get("dodge_bonus", 0)), 0, 70)
+	var crit_pct := BattleRules.critical_chance(stats)
+	var dodge_pct := BattleRules.dodge_chance(stats)
 	var flee_bonus := int(stats.get("flee_bonus", 0))
 	stat_grid.add_child(UIStyle.make_label(
-		"暴击率  %.1f%%" % crit_pct,
+		"暴击率  %d%%" % crit_pct,
 		16,
 		UIStyle.GOLD_BRIGHT if crit_bonus > 0 else UIStyle.TEXT
 	))
@@ -319,12 +319,12 @@ func _build_status_view() -> void:
 		UIStyle.SAGE_SOFT if dodge_pct > 0 else UIStyle.TEXT
 	))
 	stat_grid.add_child(UIStyle.make_label(
-		"逃跑加成  +%d%%" % flee_bonus if flee_bonus > 0 else "逃跑加成  0%",
+		"逃跑率  %d%%" % BattleRules.flee_chance(stats),
 		16,
 		UIStyle.STEEL_SOFT if flee_bonus > 0 else UIStyle.TEXT_MUTED
 	))
 	stat_grid.add_child(UIStyle.make_label(
-		"升级还需  %d 经验" % maxi(0, next_xp - xp) if level < GameState.MAX_LEVEL else "已达最高等级",
+		"升级还需  %d 经验" % maxi(0, next_xp - xp) if level < GameState.character_level_cap(exp._selected_id) else "已达最高等级",
 		16,
 		UIStyle.GOLD
 	))

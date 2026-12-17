@@ -7,6 +7,7 @@ const GoldBalance = preload("res://scripts/exploration/gold_balance.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const EquipmentText := preload("res://scripts/exploration/equipment_text.gd")
+const OriginalNumbers := preload("res://scripts/core/original_numbers.gd")
 const MAX_GOLD := 9223372036854775807
 
 var _balance: GoldBalance
@@ -289,7 +290,7 @@ func _refresh_sell_rows() -> void:
 func _sell_price(definition: Dictionary) -> int:
 	if DataDB.is_key_item(definition):
 		return 0
-	return int(definition.get("price", 0)) >> 1
+	return OriginalNumbers.percent_of(int(definition.get("price", 0)), 60)
 
 
 func _sell_offer(kind: String, id: String, view_serial: int = -1) -> Dictionary:
