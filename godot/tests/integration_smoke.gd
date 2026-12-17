@@ -546,6 +546,41 @@ func _check_original_services() -> void:
 	var first: Dictionary = prayer._perform_prayer("scene-39-stone-oracle", [0])
 	_check(first.ok and GameState.item_count(stone) == 0 and first.message == prayer._feedback.text,
 		"stone debit or reward display failed")
+	const ASURA_WEAPON := "weapon-asura-abyss"
+	var bundles := []
+	for bundle in valid_tree.choices:
+		bundles.append(bundle.effects.map(func(effect): return int(effect.original_item_id)))
+	_check(bundles == [[88, 80, 72], [88, 81, 71], [88, 41, 89], [88, 52, 89], [88, 83, 89]],
+		"stone oracle must preserve original bundles and add only the Asura bundle")
+	var weapons := int(GameState.equipment_bag.get(ASURA_WEAPON, 0))
+	var gold := GameState.gold
+	GameState.inventory[stone] = 1
+	prayer.open_prayer("orig-39")
+	var rng_seed := 0
+	seed(rng_seed)
+	while randi_range(0, 4) != 4:
+		rng_seed += 1
+		seed(rng_seed)
+	seed(rng_seed)
+	var clicked := false
+	for button in prayer.find_children("*", "Button", true, false):
+		if button.text == "祈愿" and not button.disabled:
+			button.pressed.emit()
+			clicked = true
+			break
+	_check(clicked and GameState.item_count(stone) == 0 and GameState.gold == gold
+		and int(GameState.equipment_bag.get(ASURA_WEAPON, 0)) == weapons + 1
+		and prayer._feedback.text.contains("修罗战刀 ×1"),
+		"choosing the stone prayer must grant and display the weapon, spending exactly one stone")
+	var party_before := GameState.party.duplicate(true)
+	var active_before := GameState.active_party.duplicate()
+	GameState.recruit_hero("asura", -1, false)
+	_check(GameState.equip_item("asura", ASURA_WEAPON).ok
+		and GameState.party["asura"].equipment.weapon == ASURA_WEAPON
+		and int(GameState.equipment_bag.get(ASURA_WEAPON, 0)) == weapons,
+		"Asura can equip the weapon won from the prayer")
+	GameState.party = party_before
+	GameState.active_party = active_before
 	prayer.close_prayer()
 	var before_close := GameState.gold
 	_check(not prayer._perform_prayer("scene-39-stone-oracle", [0]).ok and GameState.gold == before_close,

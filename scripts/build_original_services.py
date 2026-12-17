@@ -217,6 +217,13 @@ def compile_services(source, service_data):
     stone["enabled"] = True
     stone.pop("unavailable_reason", None)
     stone["consume_original_items"] = stone["requires_original_items"]
+    # Remake extension: four original bundles plus a fifth equal-weight
+    # bundle that can award Asura's original weapon. Gold prayers are untouched.
+    service_data["mapping_notes"]["stone_oracle"] = "复刻新增第五组神石祈祷奖励（88、83、89）；五组等概率，原作四组内容不变。"
+    extra = {"effects": [{"type": "original_item", "original_item_id": item}
+                         for item in (88, 83, 89)]}
+    choices = stone["tree"]["choices"]
+    stone["tree"]["choices"] = [choice for choice in choices if choice != extra] + [extra]
     npcs, entry, victories, unlocks = {}, {}, {}, {}
     for s in source["scenes"]:
         scene = s["scene"]

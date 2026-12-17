@@ -35,7 +35,8 @@
   "mapping_notes": {
     "original_items": "使用 DataDB.original_item_target；未映射库存不静默替代。",
     "shops": "按场景和独立店铺引用选择商品；不回退到全局商品并集。",
-    "payment": "运营商付费门槛改为免费确认，保留正常游戏金币和材料代价。"
+    "payment": "运营商付费门槛改为免费确认，保留正常游戏金币和材料代价。",
+    "stone_oracle": "复刻新增第五组神石祈祷奖励（88、83、89）；五组等概率，原作四组内容不变。"
   },
   "shops": {
     "scene-26-main": {
@@ -491,6 +492,22 @@
               {
                 "type": "original_item",
                 "original_item_id": 52
+              },
+              {
+                "type": "original_item",
+                "original_item_id": 89
+              }
+            ]
+          },
+          {
+            "effects": [
+              {
+                "type": "original_item",
+                "original_item_id": 88
+              },
+              {
+                "type": "original_item",
+                "original_item_id": 83
               },
               {
                 "type": "original_item",
