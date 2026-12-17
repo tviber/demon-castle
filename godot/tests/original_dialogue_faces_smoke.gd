@@ -72,10 +72,16 @@ func _ready() -> void:
 
 	scene = await _fixture("gate-hall", 7, Vector2i(1, 19))
 	world = scene.world
-	await _tap(KEY_DOWN)
-	_check(world.player_tile == Vector2i(1, 19), "foyer tower alias respects the original gate")
-	_check_face(world, "kong")
-	_check("铁门钥匙" in world._hud.dialogue.body.text, "genuine tower warning")
+	for y in [19, 20]:
+		var approach := Vector2i(1, y)
+		_check(world.player_tile == approach and not world._hud.is_message_open(), "inside foyer lane stays open")
+		await _tap(KEY_LEFT)
+		_check(world.player_tile == approach, "tower warning blocks the west threshold")
+		_check_face(world, "kong")
+		_check("铁门钥匙" in world._hud.dialogue.body.text, "genuine tower warning")
+		await _tap(KEY_ENTER)
+		if y == 19:
+			await _tap(KEY_DOWN)
 	scene.queue_free()
 	await get_tree().process_frame
 	await _check_source_readables()
