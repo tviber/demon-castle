@@ -672,6 +672,7 @@ func _menu_scroll(summary: Control, on_back: Callable) -> ScrollContainer:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	UIStyle.apply_scroll_theme(scroll)
+	UIStyle.enable_touch_scroll(scroll)
 	box.add_child(scroll)
 	return scroll
 

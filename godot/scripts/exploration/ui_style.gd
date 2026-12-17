@@ -556,87 +556,88 @@ static func clear_children(node: Node) -> void:
 
 
 class _TouchScrollHelper extends Node:
-	var scroll: ScrollContainer
-	var _pressing := false
-	var _dragging := false
-	var _press_pos := Vector2.ZERO
-	var _last_y := 0.0
 	const DRAG_THRESHOLD := 8.0
+	const MOUSE := -1
+	const IDLE := -2
+
+	var scroll: ScrollContainer
+	var _pointer := IDLE
+	var _dragging := false
+	var _origin_y := 0.0
+	var _last_y := 0.0
 
 	func _init(target: ScrollContainer) -> void:
 		scroll = target
+		scroll.visibility_changed.connect(_finish)
 
-	func _is_excluded_control(pos: Vector2) -> bool:
-		var hovered := get_viewport().gui_get_hovered_control()
-		var cur: Control = hovered
-		while cur != null and cur != scroll:
-			if cur is Slider or cur is TextEdit or cur is LineEdit or cur is ScrollBar:
-				if cur.get_global_rect().has_point(pos):
-					return true
-			var p := cur.get_parent()
-			cur = p as Control if p is Control else null
-		return false
+	func _finish() -> void:
+		_pointer = IDLE
+		if _dragging:
+			_dragging = false
+			scroll.propagate_notification(Control.NOTIFICATION_SCROLL_END)
+
+	func _can_start(pos: Vector2) -> bool:
+		if not scroll.get_global_rect().has_point(pos):
+			return false
+		var current: Node = get_viewport().gui_get_hovered_control()
+		if current is Control and current.get_global_rect().has_point(pos) and current != scroll and not scroll.is_ancestor_of(current):
+			return false
+		while current != null and current != scroll:
+			if current is ScrollContainer or current is Slider or current is TextEdit or current is LineEdit or current is ScrollBar:
+				if current.get_global_rect().has_point(pos):
+					return false
+			current = current.get_parent()
+		return true
+
+	func _cancel_press() -> void:
+		if not _dragging:
+			_dragging = true
+			# Match native ScrollContainer: cancel BaseButton even if already at the edge.
+			scroll.propagate_notification(Control.NOTIFICATION_SCROLL_BEGIN)
 
 	func _input(event: InputEvent) -> void:
-		if scroll == null or not is_instance_valid(scroll) or not scroll.is_visible_in_tree():
-			_pressing = false
-			_dragging = false
+		if not scroll.is_visible_in_tree() or scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
 			return
-		var rect := scroll.get_global_rect()
-		if event is InputEventScreenTouch:
-			var te := event as InputEventScreenTouch
-			if te.index != 0:
-				return
-			if te.pressed:
-				if rect.has_point(te.position) and not _is_excluded_control(te.position):
-					_pressing = true
-					_dragging = false
-					_press_pos = te.position
-					_last_y = te.position.y
-			else:
-				var was_dragging := _dragging
-				_pressing = false
-				_dragging = false
-				if was_dragging:
+		if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT:
+			return
+		var touch := event is InputEventScreenTouch or event is InputEventScreenDrag
+		if not touch and not (event is InputEventMouseButton or event is InputEventMouseMotion):
+			return
+		var motion := event is InputEventScreenDrag or event is InputEventMouseMotion
+		var pos: Vector2 = event.position
+		# Godot sends emulated mouse events before the corresponding touch.
+		# Let GUI releases through for capture cleanup, but cancel before either one fires.
+		if event.device == InputEvent.DEVICE_ID_EMULATION:
+			if _pointer >= 0 and not touch:
+				if motion and (_dragging or absf(pos.y - _origin_y) >= DRAG_THRESHOLD):
 					get_viewport().set_input_as_handled()
-		elif event is InputEventScreenDrag:
-			var de := event as InputEventScreenDrag
-			if de.index != 0 or not _pressing:
-				return
-			var dy := de.position.y - _last_y
-			if not _dragging and absf(de.position.y - _press_pos.y) >= DRAG_THRESHOLD:
-				_dragging = true
-			if _dragging:
-				scroll.scroll_vertical = maxi(0, scroll.scroll_vertical - roundi(dy))
-				_last_y = de.position.y
+				elif not motion and not event.is_pressed():
+					_check_release(event, pos)
+			return
+		var pointer: int = event.index if touch else MOUSE
+		if not motion and event.is_pressed():
+			if _pointer == IDLE and _can_start(pos):
+				_pointer = pointer
+				_origin_y = pos.y
+				_last_y = pos.y
+			elif _pointer != IDLE and touch and pointer != _pointer and scroll.get_global_rect().has_point(pos):
 				get_viewport().set_input_as_handled()
-		elif event is InputEventMouseButton:
-			var me := event as InputEventMouseButton
-			if me.button_index != MOUSE_BUTTON_LEFT:
-				return
-			if me.pressed:
-				if rect.has_point(me.position) and not _is_excluded_control(me.position):
-					_pressing = true
-					_dragging = false
-					_press_pos = me.position
-					_last_y = me.position.y
-			else:
-				var was_dragging := _dragging
-				_pressing = false
-				_dragging = false
-				if was_dragging:
-					get_viewport().set_input_as_handled()
-		elif event is InputEventMouseMotion:
-			if not _pressing:
-				return
-			var mm := event as InputEventMouseMotion
-			var dy := mm.position.y - _last_y
-			if not _dragging and absf(mm.position.y - _press_pos.y) >= DRAG_THRESHOLD:
-				_dragging = true
-			if _dragging:
-				scroll.scroll_vertical = maxi(0, scroll.scroll_vertical - roundi(dy))
-				_last_y = mm.position.y
-				get_viewport().set_input_as_handled()
+			return
+		if pointer != _pointer:
+			return
+		if not motion:
+			_check_release(event, pos)
+			_finish()
+			return
+		if _dragging or absf(pos.y - _origin_y) >= DRAG_THRESHOLD:
+			_cancel_press()
+			scroll.scroll_vertical -= roundi(pos.y - _last_y)
+			_last_y = pos.y
+			get_viewport().set_input_as_handled()
+
+	func _check_release(event: InputEvent, pos: Vector2) -> void:
+		if event.is_canceled() or absf(pos.y - _origin_y) >= DRAG_THRESHOLD:
+			_cancel_press()
 
 
 static func enable_touch_scroll(scroll: ScrollContainer) -> void:
