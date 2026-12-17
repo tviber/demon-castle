@@ -9,7 +9,7 @@ from pathlib import Path
 from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any
 
-from normalize_room_portals import distance, main_floor, tile_of, trigger_tiles, reachable_tiles, TOWER_LANDINGS
+from normalize_room_portals import authored_span, distance, main_floor, tile_of, trigger_tiles, reachable_tiles, TOWER_LANDINGS
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = SCENE_SNAPSHOT
@@ -160,7 +160,7 @@ def validate_source_portals(
                 arrival = tile_of(link.get("arrival_tile"))
                 exact_time_maze = 108 <= scene_id <= 115 or source_key == (42, "hotspot:9:0")
                 exact_tower = 32 <= scene_id <= 38 and 32 <= target_scene <= 38
-                if exact_time_maze or exact_tower or source_key == (7, "hotspot:1:5"):
+                if exact_time_maze or exact_tower or authored_span(doorway, by_scene, floors[room_id]):
                     tiles = [tile, *(tile_of(coord) for coord in doorway.get("tiles", []))]
                     exact_tiles.setdefault(source_key, set()).update(coord for coord in tiles if coord is not None)
                 if exact_time_maze or exact_tower or "arrivalFacing" in link:

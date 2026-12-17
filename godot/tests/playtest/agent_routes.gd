@@ -71,7 +71,7 @@ func _run() -> void:
 		"schema_version": 1, "track": "agent", "passed": ok, "build": OS.get_environment("DEMON_CASTLE_PLAYTEST_BUILD"),
 		"godot": Engine.get_version_info().get("string", ""), "platform": OS.get_name(),
 		"provenance": "direct initial save/world fixture; subsequent keyboard and pointer events use production input",
-		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size() + (2 if DisplayServer.get_name() == "headless" else 3), "executed_count": results.size(),
+		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size() + (3 if DisplayServer.get_name() == "headless" else 4), "executed_count": results.size(),
 		"omissions": ["not a natural playthrough", "no device touch/gamepad or combat playthrough"],
 	}
 	if results.is_empty():
@@ -127,6 +127,9 @@ func _routes() -> Array:
 			[["left", ["orig-5", 5, 45, 14]], ["right", ["gate-hall", 7, 1, 19]]]))
 	routes.append(_case("tower-top", "tower-top-roundtrip", ["orig-37", 37, 19, 5],
 		[["up", ["orig-38", 38, 3, 27]], ["up", ["orig-37", 37, 19, 5]]]))
+	for x in [3, 4]:
+		routes.append(_case("basement-lanes", "basement-lanes-%d" % x, ["library-atrium", 27, x, 5],
+			[["down", ["library-stacks", 28, 21, 6]], ["right", ["library-atrium", 27, 5, 6]]]))
 	return routes
 
 func _snapshot(world: Node) -> Array:
@@ -142,7 +145,7 @@ func _replay(route: Dictionary) -> Dictionary:
 	elif str(route["id"]).begins_with("left-hall-south-"):
 		# Model revisiting the foyer after its one-time opening mission.
 		fixture_flags.assign(["original-event-96"])
-	elif route["id"] == "furnace-library-roundtrip":
+	elif route["id"] == "furnace-library-roundtrip" or route.group == "basement-lanes":
 		# Revisit. The first journey is covered by basement-portraits.
 		fixture_flags.assign(["original-event-30"])
 	for flag in fixture_flags:

@@ -373,6 +373,28 @@ def original_perpendicular_span(
     return min(values), max(values)
 
 
+def authored_span(door: dict[str, Any], scenes: dict[int, dict[str, Any]],
+                  floor: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    """A traced stair can be parallel to the direction of travel."""
+    if not door.get("originalCommand") or any(
+        key in door for key in ("originalRoutes", "sceneSpecific", "routeRequired", "unlock", "requires", "one_way")
+    ):
+        return set()
+    scene = scenes.get(door.get("originalSourceScene"), {})
+    source = next((t for t in scene.get("transitions", [])
+                   if t["command_ref"] == door["originalCommand"]), None)
+    if (not source or source["guards"] or source["source"]["kind"] != "hotspot"
+            or source["target_scene"] != door.get("originalTargetScene")):
+        return set()
+    cells = {tuple(c) for c in source["source"].get("coords") or []}
+    if len(cells) < 2 or not cells <= floor or tile_of(door.get("tile")) not in cells:
+        return set()
+    # Do not join separate triggers with the same command or bridge a gap.
+    if not any(len({p[axis] for p in cells}) == 1 for axis in (0, 1)):
+        return set()
+    return cells if distance(min(cells), max(cells)) == len(cells) - 1 else set()
+
+
 def derive_trigger_tiles(
     room: dict[str, Any],
     exit_data: dict[str, Any],
@@ -384,6 +406,9 @@ def derive_trigger_tiles(
     spawn = tile_of(exit_data.get("spawn_tile"))
     if tile is None or spawn is None:
         return None
+    exact = authored_span(exit_data, scenes, floor)
+    if exact:
+        return sorted(exact) if spawn not in exact and exact.isdisjoint(occupied) else None
     axis = 0 if abs(tile[1] - spawn[1]) >= abs(tile[0] - spawn[0]) else 1
     span = original_perpendicular_span(room, exit_data, scenes, axis)
     if span is None:

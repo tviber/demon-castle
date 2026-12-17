@@ -12372,7 +12372,17 @@
           ],
           "originalSourceScene": 27,
           "originalTargetScene": 28,
-          "originalCommand": "hotspot:1:0"
+          "originalCommand": "hotspot:1:0",
+          "tiles": [
+            [
+              3,
+              6
+            ],
+            [
+              4,
+              6
+            ]
+          ]
         }
       ],
       "transitions": [
