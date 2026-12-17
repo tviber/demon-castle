@@ -362,6 +362,7 @@ func run() -> void:
 	window.set_meta("test_dpi", 460)
 	window.size = Vector2i(922, 2048)
 	await sample("battle-narrow")
+	check_fighter_bounds(battle)
 	battle._on_skills_pressed()
 	await sample("skills-narrow")
 	check_bounds(button_in(battle._command_box, "施放"))
@@ -377,18 +378,90 @@ func run() -> void:
 	click(button_in(battle._command_box, "返回"))
 	battle._on_attack_pressed()
 	await sample("battle-target")
+	check_fighter_bounds(battle)
 	assert(battle._command_mode == "target")
 	for action: Button in battle._command_box.find_children("*", "Button", true, false):
 		check_bounds(action)
 	Display.apply(window, false)
 	window.size = Vector2i(1000, 680)
 	await sample("battle-landscape")
+	check_fighter_bounds(battle)
 	assert(not battle._ui._portrait_panel.visible)
 	main.queue_free()
 	await get_tree().process_frame
+	await check_fighter_layouts()
 	await check_results()
 	print("PORTRAIT_LAYOUT_OK")
 	get_tree().quit()
+
+
+func check_fighter_layouts() -> void:
+	var window := get_window()
+	var trio := [{"id": "kong", "level": 8}, {"id": "helen", "level": 8}, {"id": "asura", "level": 25}]
+	for composition in [Vector2i(3, 3), Vector2i(3, 1), Vector2i(6, 3)]:
+		var battle := preload("res://scenes/battle.tscn").instantiate()
+		var party := trio.duplicate()
+		if composition.x == 6:
+			party.append_array(["william", "simpe", "barbara"])
+		var encounter := "gate-gargoyle" if composition.y == 1 else "prologue-hall-mobs"
+		battle.setup(encounter, {"apply_rewards": false, "party_override": party})
+		add_child(battle)
+		battle.finished = true  # Hold the stage while exercising the real layout and resize callbacks.
+		assert(battle.allies.size() == party.size() and battle.enemies.size() == composition.y)
+		var asura: Control = battle.allies[2].view
+		assert(asura.character_id == "asura" and asura.level == 25)
+		asura.set_active(true)
+		battle.enemies[0].view.set_targetable(true)
+		battle.enemies[0].view.set_targeted(true)
+		for resolution in [Vector2i(922, 2048), Vector2i(320, 560), Vector2i(640, 360), Vector2i(1280, 720)]:
+			Display.apply(window, resolution.x < resolution.y)
+			window.size = resolution
+			battle._refresh_ui()
+			asura.update_status(300, 300, 230, 230)
+			battle.allies[0].view.update_status(12345, 12345, 20, 30)
+			await sample("party-%s-%s" % [composition, resolution.x])
+			assert(asura._plate_value.text == "300/300")
+			check_fighter_bounds(battle)
+			asura.update_status(0, 12345, 0, 230, {"iron_wall": 2, "burn": 2, "chill": 1}, false)
+			battle.enemies[0].view.update_status(1, 150, 0, 0, {"shield": 2, "chill": 2})
+			await sample("party-status-%s-%s" % [composition, resolution.x])
+			check_fighter_bounds(battle)
+		battle.queue_free()
+		await get_tree().process_frame
+
+
+func check_fighter_bounds(battle: Control) -> void:
+	var slots: Array[Rect2] = []
+	var header: Rect2 = battle._encounter_panel.get_global_rect()
+	var turns: Rect2 = battle._turn_panel.get_global_rect()
+	assert(not header.intersects(turns))
+	for chip in battle._turn_row.get_children():
+		if chip.visible:
+			check_bounds(chip)
+			assert(turns.grow(1).encloses(chip.get_global_rect()))
+	for unit in battle._all_units():
+		var view: Control = unit.view
+		var slot := view.get_global_rect()
+		assert(view._plate_hp.is_visible_in_tree())
+		var plate: Rect2 = view._plate.get_global_rect()
+		assert(slot.grow(1).encloses(plate), str(view.display_name, " plate ", plate, " outside ", slot))
+		for other in slots:
+			assert(not other.intersects(slot.grow(-1)), str(slot, " overlaps ", other))
+		slots.append(slot)
+		if battle._ui._portrait_panel.visible:
+			assert(plate.end.y <= battle._ui._portrait_panel.get_global_rect().position.y)
+		else:
+			assert(not plate.intersects(battle._command_panel.get_global_rect()))
+		assert(view._plate_mp.visible == (view.kind == "ally" and int(unit.max_mp) > 0))
+		for bar: ProgressBar in [view._plate_hp, view._plate_mp]:
+			if bar == view._plate_mp and not bar.visible:
+				continue
+			check_bounds(bar)
+			assert(plate.grow(1).encloses(bar.get_global_rect()))
+		if view.kind == "ally":
+			var label: Label = view._plate_value
+			var font := label.get_theme_font("font")
+			assert(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x <= label.size.x)
 
 
 func check_results() -> void:
