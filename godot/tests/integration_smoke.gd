@@ -429,6 +429,7 @@ func _check_original_services() -> void:
 	)
 	_check(bool(blessing.get("ok", false)), "one-time blessing 102 did not execute")
 	_check(GameState.gold == 600, "blessing 102 did not apply its 200 G reward")
+	_check(prayer._balance.amount.text == "600 G", "prayer balance did not include the reward")
 	_check(
 		bool(GameState.flags.get("original-prayer-51-blessing-102", false)),
 		"blessing 102 did not persist its one-time flag"

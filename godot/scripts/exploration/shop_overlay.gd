@@ -3,12 +3,13 @@ extends Control
 signal closed
 signal purchase_made(message: String)
 
+const GoldBalance = preload("res://scripts/exploration/gold_balance.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const EquipmentText := preload("res://scripts/exploration/equipment_text.gd")
 const MAX_GOLD := 9223372036854775807
 
-var _gold_label: Label
+var _balance: GoldBalance
 var _title_label: Label
 var _stock_list: VBoxContainer
 var _feedback: Label
@@ -86,9 +87,8 @@ func _build_interface() -> void:
 	_title_label = UIStyle.make_heading("商店", 32, UIStyle.TEXT)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_title_label)
-	var gold_row := HBoxContainer.new()
-	gold_row.add_theme_constant_override("separation", 5)
-	header.add_child(gold_row)
+	_balance = GoldBalance.new()
+	header.add_child(_balance)
 	_mode_button = UIStyle.action("", UIStyle.PRIMARY_ACTION_FONT)
 	_mode_button.custom_minimum_size = Vector2(64, 44)
 	_mode_button.pressed.connect(func() -> void:
@@ -99,9 +99,6 @@ func _build_interface() -> void:
 		_refresh()
 	)
 	header.add_child(_mode_button)
-	gold_row.add_child(UIStyle.make_icon("coins", 20, UIStyle.GOLD))
-	_gold_label = UIStyle.make_label("0 G", 18, UIStyle.GOLD)
-	gold_row.add_child(_gold_label)
 
 	content.add_child(HSeparator.new())
 
@@ -129,7 +126,7 @@ func _build_interface() -> void:
 func _refresh() -> void:
 	# Retire every callback from the previous rows, including after a trade.
 	_view_serial += 1
-	_gold_label.text = "%d G" % maxi(GameState.gold, 0)
+	_balance.refresh()
 	UIStyle.clear_children(_stock_list)
 	_mode_button.text = "购买" if _selling else "卖出"
 	if _selling:
