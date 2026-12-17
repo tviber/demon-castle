@@ -23,6 +23,20 @@ func _ready() -> void:
 		_finish()
 		return
 
+	# A closed warning must block both lanes before a movement ticket exists.
+	GameState.flags["original-event-96"] = true
+	GameState.flags.erase("original-event-38")
+	for y in [19, 20]:
+		var approach := Vector2i(1, y)
+		await _place(main, world, "gate-hall", approach, "left")
+		world._try_step("left")
+		_check(world._hud.is_message_open() and not world._rules.moving()
+			and world.player_tile == approach, "missing tower warning at " + str(approach))
+		world._hud.close_message()
+		await _settle(main, world)
+		_check(world._rules.chosen_exit_at(Vector2i(0, y), "right").is_empty(), "reverse exit step")
+		_check(not world._rules.is_exit_tile(approach), "inside lane became a trigger")
+
 	# Keep independent expected landings. Deriving them from the map would hide a broken map.
 	var cases := [
 		["clock-bell", Vector2i(4, 7), "up", "clock-sanctum", Vector2i(12, 15)],

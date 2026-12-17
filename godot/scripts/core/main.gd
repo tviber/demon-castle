@@ -823,6 +823,7 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 
 	_cutscene_stage_actors = Node2D.new()
 	_cutscene_stage_actors.name = "StageActors"
+	_cutscene_stage_actors.y_sort_enabled = true
 	_cutscene_stage_world.add_child(_cutscene_stage_actors)
 
 	var bottom_grad := Gradient.new()
@@ -1064,6 +1065,10 @@ func _render_cutscene_stage(line: Dictionary) -> void:
 	):
 		_animate_stage_walk(walk_actors_v, tile_size, float(line.get("walk_time", 0.55)), speaker_id)
 		return
+	var reveal := _cutscene_stage_world.get_node_or_null("StageReveal")
+	if reveal != null:
+		_cutscene_stage_world.remove_child(reveal)
+		reveal.queue_free()
 	for child in _cutscene_stage_actors.get_children():
 		_cutscene_stage_actors.remove_child(child)
 		child.queue_free()
@@ -1266,7 +1271,8 @@ func _play_stage_reveal(cue: Dictionary) -> void:
 	var effect := Node2D.new()
 	effect.name = "StageReveal"
 	effect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_cutscene_stage_actors.add_child(effect)
+	# Keep beams above all actors, but below the dialogue UI.
+	_cutscene_stage_world.add_child(effect)
 	var beams: Array[Sprite2D] = []
 	for tile in cue["tiles"]:
 		var beam := Sprite2D.new()
