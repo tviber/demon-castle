@@ -217,13 +217,18 @@ def compile_services(source, service_data):
     stone["enabled"] = True
     stone.pop("unavailable_reason", None)
     stone["consume_original_items"] = stone["requires_original_items"]
-    # Remake extension: four original bundles plus a fifth equal-weight
-    # bundle that can award Asura's original weapon. Gold prayers are untouched.
-    service_data["mapping_notes"]["stone_oracle"] = "复刻新增第五组神石祈祷奖励（88、83、89）；五组等概率，原作四组内容不变。"
-    extra = {"effects": [{"type": "original_item", "original_item_id": item}
-                         for item in (88, 83, 89)]}
+    # Keep the four original bundles and the fifth bundle's probability.
+    service_data["mapping_notes"]["stone_oracle"] = "复刻第五组神石祈祷奖励（88、83、89、84、14、15）；五组等概率，原作四组内容不变。"
     choices = stone["tree"]["choices"]
-    stone["tree"]["choices"] = [choice for choice in choices if choice != extra] + [extra]
+    legacy = [{"type": "original_item", "original_item_id": item} for item in (88, 83, 89)]
+    extra = {"effects": legacy + [{"type": "original_item", "original_item_id": item}
+                                  for item in (84, 14, 15)]}
+    if len(choices) == 5 and choices[-1] in ({"effects": legacy}, extra):
+        choices[-1] = extra
+    elif len(choices) == 4:
+        choices.append(extra)
+    else:
+        raise ValueError("unexpected stone oracle reward tree")
     npcs, entry, victories, unlocks = {}, {}, {}, {}
     for s in source["scenes"]:
         scene = s["scene"]

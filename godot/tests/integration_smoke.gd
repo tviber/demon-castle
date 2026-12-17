@@ -547,12 +547,16 @@ func _check_original_services() -> void:
 	_check(first.ok and GameState.item_count(stone) == 0 and first.message == prayer._feedback.text,
 		"stone debit or reward display failed")
 	const ASURA_WEAPON := "weapon-asura-abyss"
+	const ASURA_ARMOR := "armor-asura-demon"
 	var bundles := []
 	for bundle in valid_tree.choices:
 		bundles.append(bundle.effects.map(func(effect): return int(effect.original_item_id)))
-	_check(bundles == [[88, 80, 72], [88, 81, 71], [88, 41, 89], [88, 52, 89], [88, 83, 89]],
+	_check(bundles == [[88, 80, 72], [88, 81, 71], [88, 41, 89], [88, 52, 89], [88, 83, 89, 84, 14, 15]],
 		"stone oracle must preserve original bundles and add only the Asura bundle")
 	var weapons := int(GameState.equipment_bag.get(ASURA_WEAPON, 0))
+	var armors := int(GameState.equipment_bag.get(ASURA_ARMOR, 0))
+	var power_fruits := GameState.item_count("power-fruit")
+	var wisdom_fruits := GameState.item_count("wisdom-fruit")
 	var gold := GameState.gold
 	GameState.inventory[stone] = 1
 	prayer.open_prayer("orig-39")
@@ -570,8 +574,14 @@ func _check_original_services() -> void:
 			break
 	_check(clicked and GameState.item_count(stone) == 0 and GameState.gold == gold
 		and int(GameState.equipment_bag.get(ASURA_WEAPON, 0)) == weapons + 1
-		and prayer._feedback.text.contains("修罗战刀 ×1"),
-		"choosing the stone prayer must grant and display the weapon, spending exactly one stone")
+		and int(GameState.equipment_bag.get(ASURA_ARMOR, 0)) == armors + 1
+		and GameState.item_count("power-fruit") == power_fruits + 1
+		and GameState.item_count("wisdom-fruit") == wisdom_fruits + 1
+		and prayer._feedback.text.contains("修罗战刀 ×1")
+		and prayer._feedback.text.contains("修罗战甲 ×1")
+		and prayer._feedback.text.contains("力量果实 ×1")
+		and prayer._feedback.text.contains("智慧果实 ×1"),
+		"choosing the stone prayer must grant and display the Asura gear and both fruits for one stone")
 	var party_before := GameState.party.duplicate(true)
 	var active_before := GameState.active_party.duplicate()
 	GameState.recruit_hero("asura", -1, false)
@@ -579,6 +589,10 @@ func _check_original_services() -> void:
 		and GameState.party["asura"].equipment.weapon == ASURA_WEAPON
 		and int(GameState.equipment_bag.get(ASURA_WEAPON, 0)) == weapons,
 		"Asura can equip the weapon won from the prayer")
+	_check(GameState.equip_item("asura", ASURA_ARMOR).ok
+		and GameState.party["asura"].equipment.armor == ASURA_ARMOR
+		and int(GameState.equipment_bag.get(ASURA_ARMOR, 0)) == armors,
+		"Asura can equip the armor won from the prayer")
 	GameState.party = party_before
 	GameState.active_party = active_before
 	prayer.close_prayer()
