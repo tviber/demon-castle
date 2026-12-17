@@ -61,20 +61,22 @@ func _build_world() -> void:
 	exp._room_sprite.z_index = -10
 	exp.add_child(exp._room_sprite)
 
+	# Sort ground anchors across both groups and the player. Each holder is
+	# atomic: shadows, sprite offsets and idle bobbing never change depth.
+	exp.y_sort_enabled = true
 	exp._marker_layer = Node2D.new()
 	exp._marker_layer.name = "RoomMarkers"
-	exp._marker_layer.z_index = 4
+	exp._marker_layer.y_sort_enabled = true
 	exp.add_child(exp._marker_layer)
 
 	exp._roam_layer = Node2D.new()
 	exp._roam_layer.name = "RoamMonsters"
-	exp._roam_layer.z_index = 5
+	exp._roam_layer.y_sort_enabled = true
 	exp.add_child(exp._roam_layer)
 
 	exp._boss_marker = Node2D.new()
 	exp._boss_marker.name = "BossMarker"
 	exp._boss_marker.visible = false
-	exp._boss_marker.z_index = 5
 	exp._marker_layer.add_child(exp._boss_marker)
 	exp._boss_aura = _make_ellipse(30.0, 12.0, Color(0.75, 0.14, 0.22, 0.42))
 	exp._boss_aura.position = Vector2(0.0, 18.0)
@@ -90,7 +92,6 @@ func _build_world() -> void:
 
 	exp._player = Node2D.new()
 	exp._player.name = "Player"
-	exp._player.z_index = 6
 	exp.add_child(exp._player)
 
 	var shadow := _make_ellipse(22.0, 7.0, Color(0, 0, 0, 0.38))
@@ -330,7 +331,7 @@ func _add_door(location: Dictionary, lock: Dictionary) -> void:
 	door.rows = lock["doorFrames"]
 	if location.has("unlock"):
 		door.columns = maxi(1, location.get("tiles", []).size())
-	door.position = Vector2(tile.x, tile.y + 1) * exp.tile_size
+	door.position = exp._tile_center(tile)
 	door.scale = Vector2.ONE * exp.tile_size
 	exp._marker_layer.add_child(door)
 
@@ -557,7 +558,7 @@ class LockedDoor extends Node2D:
 				continue
 			var src := Rect2(PANEL[int(rows[y])] * CELL, clipped * CELL, CELL, (1.0 - clipped) * CELL)
 			for x in columns:
-				var dst := Rect2(x, y - rows.size() - rise + clipped, 1.0, 1.0 - clipped)
+				var dst := Rect2(x - 0.5, y + 0.5 - rows.size() - rise + clipped, 1.0, 1.0 - clipped)
 				draw_texture_rect_region(SHEET, dst, src)
 
 
