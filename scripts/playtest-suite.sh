@@ -54,6 +54,7 @@ scenes/exploration/smoke_test SMOKE_OK
 tests/original_items_smoke ORIGINAL_ITEMS_OK
 tests/original_skills_smoke ORIGINAL_SKILLS_OK
 tests/item_icon_views_smoke ITEM_ICON_VIEWS_OK
+tests/scroll_gesture_smoke SCROLL_GESTURE_OK
 tests/original_dialogue_faces_smoke ORIGINAL_DIALOGUE_FACES_OK
 tests/issue_2_regression ISSUE_2_REGRESSION_OK
 CASES

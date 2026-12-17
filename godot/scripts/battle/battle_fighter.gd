@@ -48,6 +48,7 @@ var _has_frames := false
 var _has_art := false
 var _plate: PanelContainer = null
 var _plate_name: Label = null
+var _plate_value: Label = null
 var _plate_hp: ProgressBar = null
 var _plate_mp: ProgressBar = null
 var _plate_status: Label = null
@@ -74,7 +75,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	gui_input.connect(_on_gui_input)
-	resized.connect(_update_content_positions)
+	resized.connect(_on_slot_resized)
 	_ground = Node2D.new()
 	_ground.name = "GroundMarker"
 	_ground.self_modulate = self_modulate
@@ -82,7 +83,7 @@ func _ready() -> void:
 	add_child(_ground)
 	move_child(_ground, 0)
 	set_process(is_boss or _targeted)
-	_update_content_positions()
+	_on_slot_resized()
 	_start_idle_loop()
 
 
@@ -166,6 +167,7 @@ func _uses_cached_ground() -> bool:
 
 
 func update_status(hp: int, max_hp: int, mp: int = 0, max_mp: int = 0, statuses: Dictionary = {}, alive: bool = true) -> void:
+	var cap_changed := _plate_hp != null and int(_plate_hp.max_value) != maxi(1, max_hp)
 	if _plate_hp != null:
 		_plate_hp.max_value = maxi(1, max_hp)
 		_plate_hp.value = clampi(hp, 0, maxi(1, max_hp))
@@ -173,11 +175,10 @@ func update_status(hp: int, max_hp: int, mp: int = 0, max_mp: int = 0, statuses:
 		_plate_mp.visible = kind == "ally" and max_mp > 0
 		_plate_mp.max_value = maxi(1, max_mp)
 		_plate_mp.value = clampi(mp, 0, maxi(1, max_mp))
-	if _plate_name != null:
-		if kind == "ally":
-			_plate_name.text = "Lv.%d %s  %d/%d" % [level, display_name, hp, maxi(1, max_hp)]
-		else:
-			_plate_name.text = display_name
+	if _plate_value != null:
+		_plate_value.text = "%d/%d" % [hp, maxi(1, max_hp)]
+		if cap_changed:
+			_fit_plate_text()
 	if _plate_status != null:
 		var status_parts: Array[String] = []
 		for id in statuses.keys():
@@ -185,10 +186,8 @@ func update_status(hp: int, max_hp: int, mp: int = 0, max_mp: int = 0, statuses:
 			if turns > 0:
 				var label := str(STATUS_NAMES.get(id, id))
 				status_parts.append("%s%d" % [label, turns])
-		if not alive:
-			status_parts.append("倒下")
-		elif hp <= 0:
-			status_parts.append("倒下")
+		if not alive or hp <= 0:
+			status_parts.push_front("倒下")
 		_plate_status.text = " · ".join(status_parts)
 		_plate_status.visible = not _plate_status.text.is_empty()
 	self_modulate = Color(1.0, 1.0, 1.0, 1.0) if alive else Color(0.82, 0.78, 0.76, 0.68)
@@ -319,12 +318,14 @@ func play_hero_defeat() -> void:
 		return
 	var tween := _begin_defeat()
 	tween.tween_property(self, "modulate", Color(0.7, 0.65, 0.65, 0.36), 0.35)
-	tween.tween_property(self, "rotation", 0.08, 0.35).set_trans(Tween.TRANS_SINE)
+	if _sprite != null:
+		tween.tween_property(_sprite, "rotation", 0.08, 0.35).set_trans(Tween.TRANS_SINE)
 
 
 func restore_from_defeat() -> void:
 	_defeated = false
-	rotation = 0.0
+	if _sprite != null:
+		_sprite.rotation = 0.0
 	scale = Vector2.ONE
 	modulate = Color.WHITE
 	self_modulate = Color.WHITE
@@ -439,19 +440,12 @@ func _build_plate() -> void:
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.add_child(body)
 
-	_plate_name = Label.new()
-	_plate_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_plate_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_plate_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_plate_name.max_lines_visible = 2
-	_plate_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_plate_name.add_theme_color_override("font_color", INK)
-	_plate_name.add_theme_font_override("font", UIStyle.get_heading_font())
-	_plate_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	_plate_name.add_theme_constant_override("shadow_offset_x", 0)
-	_plate_name.add_theme_constant_override("shadow_offset_y", 2)
-	_plate_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate_name = _plate_label()
+	_plate_name.text = "Lv.%d %s" % [level, display_name] if kind == "ally" else display_name
 	body.add_child(_plate_name)
+	if kind == "ally":
+		_plate_value = _plate_label()
+		body.add_child(_plate_value)
 
 	_plate_hp = ProgressBar.new()
 	_plate_hp.show_percentage = false
@@ -485,6 +479,8 @@ func _build_plate() -> void:
 	body.add_child(_plate_mp)
 
 	_plate_status = Label.new()
+	_plate_status.clip_text = true
+	_plate_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_plate_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_plate_status.add_theme_color_override("font_color", UIStyle.BLOOD_SOFT)
 	_plate_status.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
@@ -492,23 +488,72 @@ func _build_plate() -> void:
 	_plate_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate_status.visible = false
 	body.add_child(_plate_status)
+	body.move_child(_plate_status, 0)
 
 	add_child(_plate)
+	_plate.minimum_size_changed.connect(_layout_plate)
 	_apply_plate_fonts()
 
 
 func _apply_plate_fonts() -> void:
 	if _plate_name == null:
 		return
-	var name_size := roundi(17.0 * _ui_scale * _plate_scale) if _compact else roundi(18.0 * _plate_scale)
-	if is_boss:
-		name_size += 2
-	_plate_name.add_theme_font_size_override("font_size", maxi(11, name_size))
+	_fit_plate_text()
 	_plate_hp.custom_minimum_size = Vector2(0.0, maxf(3.0, (6.0 * _ui_scale if _compact else 6.0) * _plate_scale))
 	if _plate_mp != null:
 		_plate_mp.custom_minimum_size = Vector2(0.0, maxf(2.0, (4.0 * _ui_scale if _compact else 4.0) * _plate_scale))
 	var status_size := roundi(15.0 * _ui_scale * _plate_scale) if _compact else roundi(14.0 * _plate_scale)
 	_plate_status.add_theme_font_size_override("font_size", maxi(11, status_size))
+
+
+func _plate_label() -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.add_theme_color_override("font_color", INK)
+	label.add_theme_font_override("font", UIStyle.get_heading_font())
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	label.add_theme_constant_override("shadow_offset_x", 0)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _fit_plate_text() -> void:
+	if _plate == null or size.x <= 0:
+		return
+	var preferred := roundi((17.0 * _ui_scale if _compact else 18.0) * _plate_scale)
+	_fit_line(_plate_name, _plate_name.text, preferred + (2 if is_boss else 0))
+	if _plate_value != null:
+		# Reserve the full-health width so taking damage never grows the digits.
+		var cap := int(_plate_hp.max_value)
+		_fit_line(_plate_value, "%d/%d" % [cap, cap], preferred)
+
+
+func _fit_line(label: Label, sample: String, preferred: int) -> void:
+	var font := label.get_theme_font("font")
+	var width := size.x - _plate.get_theme_stylebox("panel").get_minimum_size().x - 2.0
+	var minimum := maxi(11, roundi(10.0 * _ui_scale * _plate_scale))
+	var point_size := maxi(minimum, preferred)
+	while point_size > minimum and font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, point_size).x > width:
+		point_size -= 1
+	label.add_theme_font_size_override("font_size", point_size)
+
+
+func _on_slot_resized() -> void:
+	_fit_plate_text()
+	_layout_plate()
+
+
+func _layout_plate() -> void:
+	# Measure the actual labels, status, bars and theme margins. The bottom
+	# stays attached to the slot even as status effects appear or expire.
+	if _plate != null:
+		_plate.size = Vector2(size.x, _plate.get_combined_minimum_size().y)
+		_plate.position = Vector2(0, size.y - _plate.size.y)
+	_update_content_positions()
+	queue_redraw()
 
 
 func _update_content_positions() -> void:
@@ -525,9 +570,6 @@ func _update_content_positions() -> void:
 	if _art_rect != null:
 		_art_rect.position = Vector2(4.0, 2.0) + total_offset
 		_art_rect.size = Vector2(maxf(1.0, size.x - 8.0), maxf(1.0, size.y - plate_height - 6.0))
-	if _plate != null:
-		_plate.position = Vector2(0.0, size.y - plate_height)
-		_plate.size = Vector2(size.x, plate_height)
 	if _ground != null:
 		_ground.visible = _uses_cached_ground()
 		if _ground.visible:
@@ -539,16 +581,7 @@ func _update_content_positions() -> void:
 
 
 func _plate_height() -> float:
-	if not _show_plate:
-		return 0.0
-	var base_height := 52.0 if is_boss else (54.0 if kind == "ally" else 47.0)
-	if display_name.length() >= 6:
-		base_height = 62.0 if is_boss else 58.0
-	elif display_name.length() >= 4:
-		base_height = 58.0 if is_boss else 55.0
-	if _compact:
-		return base_height * _ui_scale * _plate_scale
-	return base_height * _plate_scale
+	return _plate.size.y if _plate != null else 0.0
 
 
 func _draw() -> void:

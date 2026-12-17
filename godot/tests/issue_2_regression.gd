@@ -278,11 +278,66 @@ func _hut_variant() -> void:
 		_check(false, "runtime cannot query the active hut variant")
 		return
 	_check(int(DataDB.call("active_scene_for_room", "orig-50")) == 104, "clock bridge arrival did not activate the original 104 scene")
+	await _hut_depth()
 	var purchases: Dictionary = DataDB.shop_stock_for_room("orig-50", 104, "scene-104-potions")
 	var early: Dictionary = DataDB.shop_stock_for_room("orig-50", 50, "scene-50-potions")
 	var large_potion := str(DataDB.original_item_target(7).get("target_id", ""))
 	_check(not large_potion.is_empty() and large_potion in purchases.get("items", []) and not large_potion in early.get("items", []), "hut variant 104 stock leaked into the early scene 50 stock")
 	_check(GameState.save_game() and GameState.load_game() and int(DataDB.call("active_scene_for_room", "orig-50")) == 104, "hut scene variant did not survive reload")
+
+
+func _hut_depth() -> void:
+	var asura := _world._marker_layer.get_node_or_null("asura") as Sprite2D
+	_check(asura != null, "missing Asura at the hut")
+	if asura == null:
+		return
+	var player: Node2D = _world._player
+	_check(asura.position == _world._tile_center(Vector2i(2, 8)), "Asura is not sorted at his ground tile")
+	for layer: Node2D in [_world, _world._marker_layer, _world._roam_layer]:
+		_check(layer.y_sort_enabled, "isolated depth group: " + str(layer.name))
+	for node: Node2D in [player, _world._marker_layer, _world._roam_layer, _world._boss_marker, asura]:
+		_check(node.z_index == 0, "fixed depth overrides feet: " + str(node.name))
+	if DisplayServer.get_name() == "headless":
+		return
+	# Compare overlapping artwork shared by both poses, not the actor names or tree order.
+	var saved := player.position
+	for side in [-1, 1]:
+		player.position = asura.position + Vector2(0, side * _world.tile_size)
+		_world._camera.position = player.position
+		_world._camera.reset_smoothing()
+		await get_tree().process_frame
+		var front: Node2D = asura if side < 0 else player
+		var back: Node2D = player if side < 0 else asura
+		await RenderingServer.frame_post_draw
+		var both := get_viewport().get_texture().get_image()
+		back.hide()
+		await RenderingServer.frame_post_draw
+		var foreground := get_viewport().get_texture().get_image()
+		front.hide()
+		await RenderingServer.frame_post_draw
+		var empty := get_viewport().get_texture().get_image()
+		back.show()
+		await RenderingServer.frame_post_draw
+		var background := get_viewport().get_texture().get_image()
+		front.show()
+		var overlap := 0
+		var correct := 0
+		var center := Vector2i(back.get_global_transform_with_canvas().origin)
+		var area := Rect2i(center - Vector2i(24, 24), Vector2i(48, 56)).intersection(Rect2i(Vector2i.ZERO, both.get_size()))
+		for y in range(area.position.y, area.end.y):
+			for x in range(area.position.x, area.end.x):
+				var a := foreground.get_pixel(x, y)
+				var b := background.get_pixel(x, y)
+				var ground := empty.get_pixel(x, y)
+				if a != b and a != ground and b != ground:
+					overlap += 1
+					if both.get_pixel(x, y) == a:
+						correct += 1
+		print("HUT_DEPTH ", front.name, " in front: ", correct, "/", overlap)
+		_check(overlap > 20 and correct > overlap * 0.6, "wrong front actor %s: %d/%d" % [front.name, correct, overlap])
+	player.position = saved
+	_world._camera.position = saved
+	_world._camera.reset_smoothing()
 
 
 func _press_map_key(code: Key) -> void:

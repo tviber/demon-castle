@@ -2426,10 +2426,10 @@
         {
           "room": "orig-5",
           "label": "前往塔楼长廊",
-          "direction": "south",
+          "direction": "west",
           "tile": [
-            1,
-            20
+            0,
+            19
           ],
           "spawn_tile": [
             1,
@@ -2445,13 +2445,16 @@
           ],
           "target_scene": 5,
           "door_group_id": "gate-hall:door:1,20",
+          "originalSourceScene": 7,
+          "originalTargetScene": 5,
+          "originalCommand": "hotspot:1:5",
           "tiles": [
             [
               0,
-              20
+              19
             ],
             [
-              1,
+              0,
               20
             ]
           ]
@@ -12369,7 +12372,17 @@
           ],
           "originalSourceScene": 27,
           "originalTargetScene": 28,
-          "originalCommand": "hotspot:1:0"
+          "originalCommand": "hotspot:1:0",
+          "tiles": [
+            [
+              3,
+              6
+            ],
+            [
+              4,
+              6
+            ]
+          ]
         }
       ],
       "transitions": [
@@ -17943,25 +17956,29 @@
         {
           "room": "orig-38",
           "label": "前往塔楼五层",
-          "direction": "east",
+          "direction": "north",
           "tile": [
-            21,
-            7
+            19,
+            4
           ],
           "spawn_tile": [
-            20,
-            7
+            19,
+            5
           ],
           "arrival_tile": [
-            5,
-            15
+            3,
+            27
           ],
           "target_tile": [
             3,
             27
           ],
           "target_scene": 38,
-          "door_group_id": "orig-37:door:19,2"
+          "door_group_id": "orig-37:door:19,2",
+          "originalSourceScene": 37,
+          "originalTargetScene": 38,
+          "originalCommand": "hotspot:1:0",
+          "arrivalFacing": "south"
         },
         {
           "room": "orig-34",
@@ -18327,25 +18344,29 @@
         {
           "room": "orig-37",
           "label": "前往塔楼四层",
-          "direction": "west",
+          "direction": "north",
           "tile": [
-            4,
-            15
+            3,
+            26
           ],
           "spawn_tile": [
-            5,
-            15
+            3,
+            27
           ],
           "arrival_tile": [
-            20,
-            7
+            19,
+            5
           ],
           "target_tile": [
             19,
             5
           ],
           "target_scene": 37,
-          "door_group_id": "orig-38:door:3,24"
+          "door_group_id": "orig-38:door:3,24",
+          "originalSourceScene": 38,
+          "originalTargetScene": 37,
+          "originalCommand": "hotspot:0:0",
+          "arrivalFacing": "south"
         }
       ],
       "transitions": [

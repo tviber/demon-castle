@@ -76,6 +76,7 @@ func _ready() -> void:
 func _sample_walk() -> void:
 	for id in _main._cutscene_actor_holders:
 		var actor: Node2D = _main._cutscene_actor_holders[id]
+		_check(actor.get_parent().y_sort_enabled and actor.z_index == 0, "stage actor ignores ground depth: " + str(id))
 		if not actor.has_node("WalkSheet"):
 			continue
 		var sheet: Sprite2D = actor.get_node("WalkSheet")

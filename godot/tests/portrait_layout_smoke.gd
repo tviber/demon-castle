@@ -109,6 +109,112 @@ func check_switch(scene: int, event: int, feedback: String) -> void:
 		assert(not is_instance_valid(overlay))
 
 
+func check_shop_sales(shop: Control) -> void:
+	var gear := "weapon-kong-moon"
+	var gear_name := str(DataDB.equipment[gear]["name"])
+	var potion_name := str(DataDB.items["potion"]["name"])
+	var potion_price := int(DataDB.items["potion"]["price"]) >> 1
+	var gear_price := int(DataDB.equipment[gear]["price"]) >> 1
+	var original_gold := GameState.gold
+	var original_inventory := GameState.inventory.duplicate()
+	var original_bag := GameState.equipment_bag.duplicate()
+	var original_equipment: Dictionary = GameState.party["kong"]["equipment"].duplicate()
+	GameState.inventory = {"potion": 4, "wood-key": 2}
+	GameState.equipment_bag = {gear: 4}
+	GameState.party["kong"]["equipment"]["weapon"] = gear
+	var trades := [0]
+	shop.purchase_made.connect(func(_message: String) -> void: trades[0] += 1)
+	click(shop._mode_button)
+	await sample("sell")
+	assert(shop._selling)
+	shop._sell("item", "wood-key")
+	assert(GameState.item_count("wood-key") == 2 and GameState.gold == original_gold)
+	click(shop_sale_button(shop, potion_name))
+	await sample("sell-quantity")
+	assert(shop._quantity_count.text == "1 / 4")
+	assert(shop._quantity_total.text == "共获得 %d G" % potion_price)
+	for button: Button in shop._quantity_modal.find_children("*", "Button", true, false):
+		check_bounds(button)
+		assert(button.size.y >= 44.0)
+	var expired: Callable = shop._confirm_sale.bind(shop._sale_serial)
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	get_window().push_input(back)
+	assert(not shop._quantity_modal.visible and GameState.gold == original_gold)
+	assert(GameState.item_count("potion") == 4 and trades[0] == 0)
+	await sample("sell-cancelled")
+	click(shop_sale_button(shop, potion_name))
+	await sample("sell-quantity-again")
+	expired.call()
+	assert(shop._quantity_modal.visible and trades[0] == 0)
+	var right := InputEventAction.new()
+	right.action = "ui_right"
+	right.pressed = true
+	get_window().push_input(right)
+	assert(shop._quantity_count.text == "2 / 4")
+	click(shop._quantity_all)
+	click(shop._quantity_minus)
+	assert(shop._quantity_count.text == "3 / 4")
+	assert(shop._quantity_total.text == "共获得 %d G" % (3 * potion_price))
+	click(shop._quantity_sell)
+	assert(not shop._quantity_modal.visible and GameState.item_count("potion") == 1)
+	assert(GameState.gold == original_gold + 3 * potion_price and trades[0] == 1)
+	await sample("sell-partial")
+	click(shop_sale_button(shop, potion_name))
+	assert(not shop._quantity_modal.visible and not GameState.inventory.has("potion"))
+	assert(GameState.gold == original_gold + 4 * potion_price and trades[0] == 2)
+	await sample("sell-single")
+	click(shop_sale_button(shop, gear_name))
+	await sample("sell-gear")
+	click(shop._quantity_all)
+	assert(shop._quantity_count.text == "4 / 4" and shop._quantity_plus.disabled)
+	GameState.equipment_bag[gear] = 2 # Goods changed while the quote was open.
+	click(shop._quantity_sell)
+	assert(GameState.equipment_bag[gear] == 2 and trades[0] == 2)
+	await sample("sell-stale-stock")
+	click(shop_sale_button(shop, gear_name))
+	await sample("sell-gear-again")
+	click(shop._quantity_all)
+	click(shop._quantity_sell)
+	assert(not GameState.equipment_bag.has(gear) and trades[0] == 3)
+	assert(GameState.party["kong"]["equipment"]["weapon"] == gear)
+	assert(GameState.gold == original_gold + 4 * potion_price + 2 * gear_price)
+	assert(shop._feedback.text.contains("×2") and shop._feedback.text.contains("%d G" % (2 * gear_price)))
+	await sample("sell-result")
+	var before_limit := GameState.gold
+	GameState.equipment_bag[gear] = 9223372036854775807
+	shop._refresh()
+	await sample("sell-huge-stack")
+	click(shop_sale_button(shop, gear_name))
+	await sample("sell-huge-open")
+	click(shop._quantity_all)
+	assert(shop._quantity_sell.disabled and shop._quantity_total.text.contains("超出上限"))
+	assert(GameState.equipment_bag[gear] == 9223372036854775807 and GameState.gold == before_limit and trades[0] == 3)
+	click(shop._quantity_cancel)
+	GameState.equipment_bag[gear] = 1
+	GameState.gold = 9223372036854775807
+	shop._refresh()
+	await sample("sell-gold-limit")
+	click(shop_sale_button(shop, gear_name))
+	assert(GameState.equipment_bag[gear] == 1 and GameState.gold == 9223372036854775807 and trades[0] == 3)
+	assert(shop._feedback.text.contains("超出上限"))
+	GameState.inventory = original_inventory
+	GameState.equipment_bag = original_bag
+	GameState.party["kong"]["equipment"] = original_equipment
+	GameState.gold = original_gold
+	assert(GameState.save_game())
+
+
+func shop_sale_button(shop: Control, display_name: String) -> Button:
+	for panel in shop._stock_list.get_children():
+		for label: Label in panel.find_children("*", "Label", true, false):
+			if label.text == display_name:
+				return button_in(panel, "卖出")
+	assert(false, "Missing sell row: " + display_name)
+	return null
+
+
 func run() -> void:
 	var window := get_window()
 	for arg in OS.get_cmdline_user_args():
@@ -323,9 +429,7 @@ func run() -> void:
 	shop.open_shop("orig-50", "all", "", "scene-50-potions")
 	await sample("shop")
 	check_bounds(shop._stock_list.find_children("*", "Button", true, false)[0])
-	click(shop._mode_button)
-	await sample("sell")
-	assert(shop._selling)
+	await check_shop_sales(shop)
 	click(button_in(shop, "离开商店"))
 	var prayer := preload("res://scripts/exploration/prayer_overlay.gd").new()
 	world._open_overlay(prayer)
@@ -362,6 +466,7 @@ func run() -> void:
 	window.set_meta("test_dpi", 460)
 	window.size = Vector2i(922, 2048)
 	await sample("battle-narrow")
+	check_fighter_bounds(battle)
 	battle._on_skills_pressed()
 	await sample("skills-narrow")
 	check_bounds(button_in(battle._command_box, "施放"))
@@ -377,18 +482,90 @@ func run() -> void:
 	click(button_in(battle._command_box, "返回"))
 	battle._on_attack_pressed()
 	await sample("battle-target")
+	check_fighter_bounds(battle)
 	assert(battle._command_mode == "target")
 	for action: Button in battle._command_box.find_children("*", "Button", true, false):
 		check_bounds(action)
 	Display.apply(window, false)
 	window.size = Vector2i(1000, 680)
 	await sample("battle-landscape")
+	check_fighter_bounds(battle)
 	assert(not battle._ui._portrait_panel.visible)
 	main.queue_free()
 	await get_tree().process_frame
+	await check_fighter_layouts()
 	await check_results()
 	print("PORTRAIT_LAYOUT_OK")
 	get_tree().quit()
+
+
+func check_fighter_layouts() -> void:
+	var window := get_window()
+	var trio := [{"id": "kong", "level": 8}, {"id": "helen", "level": 8}, {"id": "asura", "level": 25}]
+	for composition in [Vector2i(3, 3), Vector2i(3, 1), Vector2i(6, 3)]:
+		var battle := preload("res://scenes/battle.tscn").instantiate()
+		var party := trio.duplicate()
+		if composition.x == 6:
+			party.append_array(["william", "simpe", "barbara"])
+		var encounter := "gate-gargoyle" if composition.y == 1 else "prologue-hall-mobs"
+		battle.setup(encounter, {"apply_rewards": false, "party_override": party})
+		add_child(battle)
+		battle.finished = true  # Hold the stage while exercising the real layout and resize callbacks.
+		assert(battle.allies.size() == party.size() and battle.enemies.size() == composition.y)
+		var asura: Control = battle.allies[2].view
+		assert(asura.character_id == "asura" and asura.level == 25)
+		asura.set_active(true)
+		battle.enemies[0].view.set_targetable(true)
+		battle.enemies[0].view.set_targeted(true)
+		for resolution in [Vector2i(922, 2048), Vector2i(320, 560), Vector2i(640, 360), Vector2i(1280, 720)]:
+			Display.apply(window, resolution.x < resolution.y)
+			window.size = resolution
+			battle._refresh_ui()
+			asura.update_status(300, 300, 230, 230)
+			battle.allies[0].view.update_status(12345, 12345, 20, 30)
+			await sample("party-%s-%s" % [composition, resolution.x])
+			assert(asura._plate_value.text == "300/300")
+			check_fighter_bounds(battle)
+			asura.update_status(0, 12345, 0, 230, {"iron_wall": 2, "burn": 2, "chill": 1}, false)
+			battle.enemies[0].view.update_status(1, 150, 0, 0, {"shield": 2, "chill": 2})
+			await sample("party-status-%s-%s" % [composition, resolution.x])
+			check_fighter_bounds(battle)
+		battle.queue_free()
+		await get_tree().process_frame
+
+
+func check_fighter_bounds(battle: Control) -> void:
+	var slots: Array[Rect2] = []
+	var header: Rect2 = battle._encounter_panel.get_global_rect()
+	var turns: Rect2 = battle._turn_panel.get_global_rect()
+	assert(not header.intersects(turns))
+	for chip in battle._turn_row.get_children():
+		if chip.visible:
+			check_bounds(chip)
+			assert(turns.grow(1).encloses(chip.get_global_rect()))
+	for unit in battle._all_units():
+		var view: Control = unit.view
+		var slot := view.get_global_rect()
+		assert(view._plate_hp.is_visible_in_tree())
+		var plate: Rect2 = view._plate.get_global_rect()
+		assert(slot.grow(1).encloses(plate), str(view.display_name, " plate ", plate, " outside ", slot))
+		for other in slots:
+			assert(not other.intersects(slot.grow(-1)), str(slot, " overlaps ", other))
+		slots.append(slot)
+		if battle._ui._portrait_panel.visible:
+			assert(plate.end.y <= battle._ui._portrait_panel.get_global_rect().position.y)
+		else:
+			assert(not plate.intersects(battle._command_panel.get_global_rect()))
+		assert(view._plate_mp.visible == (view.kind == "ally" and int(unit.max_mp) > 0))
+		for bar: ProgressBar in [view._plate_hp, view._plate_mp]:
+			if bar == view._plate_mp and not bar.visible:
+				continue
+			check_bounds(bar)
+			assert(plate.grow(1).encloses(bar.get_global_rect()))
+		if view.kind == "ally":
+			var label: Label = view._plate_value
+			var font := label.get_theme_font("font")
+			assert(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x <= label.size.x)
 
 
 func check_results() -> void:

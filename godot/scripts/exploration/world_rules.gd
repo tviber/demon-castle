@@ -131,10 +131,6 @@ func finish(ticket: int) -> Dictionary:
 
 func _hotspot(tile: Vector2i, before: bool) -> Dictionary:
 	var scene: int = db.active_scene_for_room(state.current_room)
-	if scene == 7 and before:
-		var exit := chosen_exit_at(tile, state.player_direction)
-		if int(exit.get("originalTargetScene", exit.get("target_scene", -1))) == 5:
-			tile = Vector2i(0, 20)
 	if scene == 54 and not before and tile == Vector2i(4, 6):
 		return {} if state.flags.get("original-event-70", false) else {"kind": "cutscene", "id": "william-sighting"}
 	var pages: Array = missions.original_hotspot_dialogue(scene, tile, before)

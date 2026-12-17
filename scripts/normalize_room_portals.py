@@ -373,6 +373,28 @@ def original_perpendicular_span(
     return min(values), max(values)
 
 
+def authored_span(door: dict[str, Any], scenes: dict[int, dict[str, Any]],
+                  floor: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    """A traced stair can be parallel to the direction of travel."""
+    if not door.get("originalCommand") or any(
+        key in door for key in ("originalRoutes", "sceneSpecific", "routeRequired", "unlock", "requires", "one_way")
+    ):
+        return set()
+    scene = scenes.get(door.get("originalSourceScene"), {})
+    source = next((t for t in scene.get("transitions", [])
+                   if t["command_ref"] == door["originalCommand"]), None)
+    if (not source or source["guards"] or source["source"]["kind"] != "hotspot"
+            or source["target_scene"] != door.get("originalTargetScene")):
+        return set()
+    cells = {tuple(c) for c in source["source"].get("coords") or []}
+    if len(cells) < 2 or not cells <= floor or tile_of(door.get("tile")) not in cells:
+        return set()
+    # Do not join separate triggers with the same command or bridge a gap.
+    if not any(len({p[axis] for p in cells}) == 1 for axis in (0, 1)):
+        return set()
+    return cells if distance(min(cells), max(cells)) == len(cells) - 1 else set()
+
+
 def derive_trigger_tiles(
     room: dict[str, Any],
     exit_data: dict[str, Any],
@@ -384,6 +406,9 @@ def derive_trigger_tiles(
     spawn = tile_of(exit_data.get("spawn_tile"))
     if tile is None or spawn is None:
         return None
+    exact = authored_span(exit_data, scenes, floor)
+    if exact:
+        return sorted(exact) if spawn not in exact and exact.isdisjoint(occupied) else None
     axis = 0 if abs(tile[1] - spawn[1]) >= abs(tile[0] - spawn[0]) else 1
     span = original_perpendicular_span(room, exit_data, scenes, axis)
     if span is None:
@@ -463,11 +488,89 @@ def build_reverse_index(
     return index
 
 
+Tile = tuple[int, int]
+Record = dict[str, Any]
+
+
+def source_mouth(
+    room: Record, door: Record, scenes: dict[int, Record], floor: set[Tile],
+) -> tuple[dict[Tile, Tile], str, Record, int] | None:
+    """Match a legacy doorway to a unique, one-cell-deep source threshold.
+
+    A source hotspot defines *which* cells; collision only proves their approach
+    direction. A matching parallel projection one step inside is intentional.
+    Never infer new links from an empty corridor, dialogue or the target alone.
+    """
+    group = door.get("door_group_id")
+    if not group or door.get("room") == room["id"] or any(
+        key in door for key in ("one_way", "originalRoutes", "sceneSpecific", "routeRequired", "unlock", "requires")
+    ):
+        return None
+    bindings = [t for t in room.get("transitions", []) if t.get("door_group_id") == group]
+    if len(bindings) != 1:
+        return None
+    binding = bindings[0]
+    if (binding.get("reciprocal_scope") != "exact-scene" or not binding.get("is_canonical")
+            or binding["target_room"] != door["room"] or binding["target_scene"] != door.get("target_scene")):
+        return None
+    scene = scenes.get(binding["source_scene"], {})
+    if (not scene or scene.get("map") != room.get("source_map")
+            or binding["source_scene"] != room.get("primary_scene")):
+        return None
+    matches = [t for t in scene["transitions"] if t["source"]["kind"] == "hotspot"
+               and t["target_scene"] == binding["target_scene"]]
+    if len(matches) != 1:
+        return None
+    command = matches[0]
+    if (command["guards"] or [command["x"], command["y"]] != door.get("target_tile")
+            or door.get("originalCommand", command["command_ref"]) != command["command_ref"]):
+        return None
+    cells = {tuple(c) for c in command["source"].get("coords") or []}
+    if not cells or not cells <= floor:
+        return None
+    # Each lane must have exactly one way in, and the same normal. This
+    # excludes corners, gaps, crossings and scripts spanning unrelated areas.
+    approaches = {}
+    for cell in cells:
+        inside = set(adjacent_walkable(room, cell)) - cells
+        if len(inside) != 1 or not inside <= floor:
+            return None
+        approaches[cell] = inside.pop()
+    directions = {step_direction(c, p) for c, p in approaches.items()}
+    if len(directions) != 1 or distance(min(cells), max(cells)) != len(cells) - 1:
+        return None
+    direction = directions.pop()
+    axis = 1 if direction in ("east", "west") else 0
+    if len({c[1 - axis] for c in cells}) != 1:
+        return None
+    return approaches, direction, command, binding["source_scene"]
+
+
+def align_mouth(
+    room: Record, door: Record, scenes: dict[int, Record], floor: set[Tile], occupied: set[Tile],
+) -> None:
+    match = source_mouth(room, door, scenes, floor)
+    if not match:
+        return
+    approaches, direction, command, scene = match
+    tile = tile_of(door.get("tile"))
+    spawn = tile_of(door.get("spawn_tile"))
+    if (tile in approaches or tile in approaches.values()) and spawn and step_direction(tile, spawn) == direction:
+        return  # Preserve deliberately inset art and its reciprocal landing.
+    if (set(approaches) | set(approaches.values())) & occupied:
+        return
+    primary = min(approaches, key=lambda c: (approaches[c] != spawn, c != tile, c))
+    door.update(tile=json_tile(primary), spawn_tile=json_tile(approaches[primary]), direction=direction,
+                originalSourceScene=scene, originalTargetScene=command["target_scene"],
+                originalCommand=command["command_ref"])
+
+
 def normalize(fix: bool) -> list[str]:
     data = json.loads(ROOM_PATH.read_text(encoding="utf-8"))
     rooms: dict[str, dict[str, Any]] = data.get("rooms", {})
     floors = {room_id: main_floor(room) for room_id, room in rooms.items()}
     problems: list[str] = []
+    scenes = load_original_scenes()
     order_hint: dict[str, list[dict[str, Any]]] = {}
 
     for room_id, room in rooms.items():
@@ -493,10 +596,7 @@ def normalize(fix: bool) -> list[str]:
             if not target:
                 problems.append(f"{room_id}: exit without target room")
                 continue
-            # Multi-tile doorways made accidental transitions trivial: the
-            # approach tile was itself a trigger.  One door tile plus its
-            # inside tile is enough.
-            exit_data.pop("tiles", None)
+            align_mouth(room, exit_data, scenes, floor, (avoid_tiles - {tile_of(raw_exit["tile"])}) | used_spawn)
             tile = tile_of(exit_data.get("tile"))
             spawn = tile_of(exit_data.get("spawn_tile"))
             if tile is None or tile not in floor:
@@ -618,7 +718,6 @@ def normalize(fix: bool) -> list[str]:
     # is therefore only kept while it leaves every other door walkable; when
     # the full width would fence another exit off, the doorway falls back to
     # its single primary tile instead of creating an unreachable door.
-    scenes = load_original_scenes()
     for room_id, room in rooms.items():
         floor = floors[room_id]
         exits = room.get("exits", [])
@@ -748,6 +847,12 @@ def normalize(fix: bool) -> list[str]:
                 )) if expected is not None else back
                 if not has_exact_source_arrival(exit_data):
                     exit_data["arrival_tile"] = list(best["spawn_tile"])
+                    # Use the command's facing only for an exact reciprocal
+                    # landing. Inset destinations keep the movement heading.
+                    if exit_data.get("originalCommand") and exit_data["arrival_tile"] == exit_data.get("target_tile"):
+                        mouth = source_mouth(room, exit_data, scenes, floors[room_id])
+                        if mouth and tile_of(exit_data["tile"]) in mouth[0]:
+                            exit_data["arrivalFacing"] = ("north", "east", "south", "west")[mouth[2]["mode"]]
 
     for room_id, room in rooms.items():
         exits = room.get("exits", [])
@@ -774,6 +879,7 @@ def check() -> list[str]:
     rooms: dict[str, dict[str, Any]] = data.get("rooms", {})
     problems: list[str] = []
     floors = {room_id: main_floor(room) for room_id, room in rooms.items()}
+    scenes = load_original_scenes()
     for room_id, room in rooms.items():
         floor = floors[room_id]
         seen_tiles: set[tuple[int, int]] = set()
@@ -820,6 +926,13 @@ def check() -> list[str]:
                         problems.append(
                             f"{room_id} -> {target}: trigger tiles must include the door tile {tile}"
                         )
+            match = source_mouth(room, exit_data, scenes, floor)
+            if match:
+                approaches, normal, _, _ = match
+                actual = {tile, *width_tiles}
+                if (step_direction(tile, spawn) != normal
+                        or actual not in (set(approaches), set(approaches.values()))):
+                    problems.append(f"{room_id} -> {target}: expected {normal} threshold {sorted(approaches)} or parallel inset")
             for width_tile in width_tiles:
                 if width_tile in seen_tiles and width_tile != tile:
                     problems.append(

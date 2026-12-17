@@ -5,6 +5,10 @@ const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const BattleStageScript := preload("res://scripts/battle/battle_stage.gd")
 const BattlePanelScript := preload("res://scripts/battle/battle_panel.gd")
 
+const COMPACT_BAR_HEIGHT := 92.0
+const TARGET_HINT_HEIGHT := 27.0
+const COMPACT_BAR_MARGIN := 10.0
+
 const HONEY := UIStyle.GOLD
 const SKY := UIStyle.STEEL
 const SKY_LIGHT := UIStyle.STEEL_SOFT
@@ -146,13 +150,18 @@ func build_header() -> void:
 	var encounter_box := VBoxContainer.new()
 	encounter_box.add_theme_constant_override("separation", 0)
 	b._encounter_panel.add_child(encounter_box)
+	var target_row := HBoxContainer.new()
+	encounter_box.add_child(target_row)
 	b._target_name = _make_label("", 22, INK)
 	b._target_name.name = "TargetName"
 	b._target_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	encounter_box.add_child(b._target_name)
+	b._target_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b._target_name.clip_text = true
+	target_row.add_child(b._target_name)
 	b._target_health = _make_label("", 15, INK)
 	b._target_health.name = "TargetHealth"
-	encounter_box.add_child(b._target_health)
+	b._target_health.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	target_row.add_child(b._target_health)
 	b._target_hp = ProgressBar.new()
 	b._target_hp.name = "TargetHP"
 	b._target_hp.show_percentage = false
@@ -171,6 +180,7 @@ func build_header() -> void:
 	b._turn_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	turn_root.add_child(b._turn_title)
 	b._turn_row = HBoxContainer.new()
+	b._turn_row.resized.connect(refresh_turn_chips)
 	b._turn_row.add_theme_constant_override("separation", 5)
 	b._turn_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	turn_root.add_child(b._turn_row)
@@ -326,6 +336,9 @@ func layout_ui() -> void:
 	b._fighter_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b._fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b._flash_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	apply_responsive_fonts()
+	# Header containers still report their previous minimum during a rotation.
+	# Apply the requested sizes after their labels and pooled chips reflow.
 	if b._compact:
 		b._encounter_panel.configure(Color(UIStyle.BG, 0.78), roundi(14.0 * scale), 5.0 * scale, true)
 		b._turn_panel.configure(Color.TRANSPARENT, roundi(14.0 * scale), 1.0 * scale, false)
@@ -337,25 +350,25 @@ func layout_ui() -> void:
 
 	if b._compact:
 		b._encounter_panel.position = Vector2(margin, 6.0) * scale
-		b._encounter_panel.size = Vector2(240.0, 58.0) * scale
+		b._encounter_panel.set_deferred("size", Vector2(240.0, 58.0) * scale)
 		b._auto_button.position = Vector2(design_size.x - margin - 112.0, 8.0) * scale
 		b._auto_button.size = Vector2(112.0, 44.0) * scale
 		var turn_x := margin + 248.0
 		b._turn_panel.position = Vector2(turn_x, 6.0) * scale
 		var turn_width := maxf(250.0, design_size.x - turn_x - margin - 118.0)
-		b._turn_panel.size = Vector2(turn_width, 48.0) * scale
+		b._turn_panel.set_deferred("size", Vector2(turn_width, 48.0) * scale)
 		b._turn_title.visible = false
 		b._turn_row.add_theme_constant_override("separation", roundi(px(4.0, 5.0)))
-		b._log_panel.position = Vector2(margin, 92.0) * scale
-		b._log_panel.size = Vector2(240.0, 84.0) * scale
+		b._log_panel.position = Vector2(margin, 68.0) * scale
+		b._log_panel.size = Vector2(design_size.x * 0.5 - margin, 40.0) * scale
 		layout_command_panel()
 	else:
 		b._encounter_panel.position = Vector2(margin, 12.0)
-		b._encounter_panel.size = Vector2(330.0, 60.0)
+		b._encounter_panel.set_deferred("size", Vector2(330.0, 60.0))
 		b._auto_button.position = Vector2(view_size.x - margin - 126.0, 14.0)
 		b._auto_button.size = Vector2(126.0, 44.0)
 		b._turn_panel.position = Vector2(404.0, 12.0)
-		b._turn_panel.size = Vector2(maxf(340.0, b._auto_button.position.x - 420.0), 46.0)
+		b._turn_panel.set_deferred("size", Vector2(maxf(340.0, b._auto_button.position.x - 420.0), 46.0))
 		b._turn_title.visible = true
 		b._turn_row.add_theme_constant_override("separation", 5)
 		b._log_panel.position = Vector2(margin, 92.0)
@@ -374,13 +387,12 @@ func layout_ui() -> void:
 		b._auto_button.position = slot.position * scale
 		b._auto_button.size = slot.size * scale
 		b._encounter_panel.position = (safe.position + Vector2(8, 8)) * scale
-		b._encounter_panel.size = Vector2(safe.size.x - 16, 58) * scale
+		b._encounter_panel.set_deferred("size", Vector2(safe.size.x - 16, 58) * scale)
 		b._turn_panel.position = (safe.position + Vector2(8, 70)) * scale
-		b._turn_panel.size = Vector2(safe.size.x - 16, 48) * scale
+		b._turn_panel.set_deferred("size", Vector2(safe.size.x - 16, 48) * scale)
 		b._log_panel.position = (dock.position + Vector2(8, 10)) * scale
 		b._log_panel.size = Vector2(safe.size.x - slot.size.x - 38, 55) * scale
 
-	apply_responsive_fonts()
 	layout_result()
 	layout_fighters(view_size)
 	if not b.turn_order.is_empty():
@@ -397,8 +409,8 @@ func apply_responsive_fonts() -> void:
 	var b = battle
 	if b._target_name == null:
 		return
-	b._target_name.add_theme_font_size_override("font_size", font_size(20, 22))
-	b._target_health.add_theme_font_size_override("font_size", font_size(15, 16))
+	b._target_name.add_theme_font_size_override("font_size", font_size(20, 18))
+	b._target_health.add_theme_font_size_override("font_size", font_size(15, 14))
 	b._turn_title.add_theme_font_size_override("font_size", 15)
 	b._command_title.add_theme_font_size_override("font_size", font_size(17, 17))
 	b._command_notice.add_theme_font_size_override("font_size", font_size(15, 16))
@@ -422,15 +434,12 @@ func layout_fighters(view_size: Vector2) -> void:
 		var dock := UILayout.portrait_dock(b, view_size)
 		var top: float = minf(safe.position.y + px(119.0, 119.0), dock.position.y * 0.5)
 		var region := Rect2(Vector2(safe.position.x, top), Vector2(safe.size.x, dock.position.y - top))
-		var card := Vector2(region.size.x / 3.0, region.size.y * 0.49)
-		var foes: Array[Vector2] = []
-		var heroes := []
-		for i in b.enemies.size():
-			foes.append(Vector2(region.get_center().x + (i - b.enemies.size() * 0.5) * card.x, top))
-		for i in b.allies.size():
-			heroes.append({"position": Vector2(region.get_center().x + (i - b.allies.size() * 0.5) * card.x,
-				dock.position.y - card.y - 3.0), "size": card, "plate_scale": 0.9})
-		_position_fighters(foes, card, heroes, 1.0)
+		var hero_rows := ceili(b.allies.size() / 3.0)
+		var gap := Vector2(0, px(3, 3))
+		var card := Vector2(region.size.x / 3.0, region.size.y / (1 + hero_rows) - gap.y)
+		var heroes := Rect2(region.position + Vector2(0, card.y + gap.y), region.size)
+		_place_slots(b.enemies, _grid_slots(b.enemies.size(), region, card, gap, 1.0))
+		_place_slots(b.allies, _grid_slots(b.allies.size(), heroes, card, gap, 0.9 if hero_rows == 1 else 0.72))
 		return
 	if b._compact:
 		layout_compact_fighters()
@@ -449,77 +458,47 @@ func layout_fighters(view_size: Vector2) -> void:
 	elif b.enemies.size() == 1:
 		enemy_positions = [Vector2(300.0, 222.0)]
 
-	_position_fighters(enemy_positions, enemy_size, ally_card_layout(b.allies.size(), view_size, false), 1.0)
+	var foe_slots: Array = []
+	for position in enemy_positions:
+		foe_slots.append({"position": position, "size": enemy_size, "plate_scale": 1.0})
+	_place_slots(b.enemies, foe_slots)
+	_place_slots(b.allies, ally_card_layout(b.allies.size(), view_size))
 
 
-func _position_fighters(enemy_positions: Array[Vector2], enemy_size: Vector2, ally_layout: Array, scale: float) -> void:
-	var b = battle
-	for index in range(b.enemies.size()):
-		var view: Control = b.enemies[index].get("view", null)
+func _place_slots(units: Array, slots: Array) -> void:
+	for i in mini(units.size(), slots.size()):
+		var view: Control = units[i].get("view")
 		if view != null:
-			view.position = enemy_positions[mini(index, enemy_positions.size() - 1)] * scale
-			view.size = enemy_size * scale
-	for index in range(b.allies.size()):
-		var view: Control = b.allies[index].get("view", null)
-		if view != null and not ally_layout.is_empty():
-			var slot: Dictionary = ally_layout[mini(index, ally_layout.size() - 1)]
-			view.position = slot["position"]
-			view.size = slot["size"]
-			view.set_plate_scale(float(slot["plate_scale"]))
+			view.position = slots[i].position
+			view.size = slots[i].size
+			view.set_plate_scale(slots[i].plate_scale)
 
 
-func ally_card_layout(count: int, view_size: Vector2, compact: bool) -> Array:
-	var b = battle
+func ally_card_layout(count: int, view_size: Vector2) -> Array:
 	if count <= 0:
 		return []
-	if not compact:
-		if count <= 3:
-			var positions: Array[Vector2] = [
-				Vector2(675.0, 300.0),
-				Vector2(860.0, 274.0),
-				Vector2(1045.0, 312.0),
-			]
-			if count == 2:
-				positions = [Vector2(760.0, 304.0), Vector2(955.0, 278.0)]
-			elif count == 1:
-				positions = [Vector2(825.0, 294.0)]
-			var slots: Array = []
-			for index in range(count):
-				slots.append({"position": positions[index], "size": Vector2(205.0, 238.0), "plate_scale": 1.0})
-			return slots
-		var zone := Rect2(maxf(600.0, view_size.x - 662.0), 168.0, 640.0, 396.0)
-		var gap := Vector2(22.0, 20.0)
-		var card := Vector2((zone.size.x - gap.x * 2.0) / 3.0, (zone.size.y - gap.y) * 0.5)
-		return _grid_slots(count, 3, zone, card, gap, clampf(card.y / 238.0, 0.6, 1.0), 1.0)
-	var design := view_size / maxf(0.001, b._ui_scale)
 	if count <= 3:
-		var compact_positions: Array[Vector2] = [
-			Vector2(570.0, 132.0),
-			Vector2(650.0, 114.0),
-			Vector2(730.0, 132.0),
+		var positions: Array[Vector2] = [
+			Vector2(675.0, 300.0),
+			Vector2(860.0, 274.0),
+			Vector2(1045.0, 312.0),
 		]
 		if count == 2:
-			compact_positions = [Vector2(620.0, 132.0), Vector2(720.0, 114.0)]
+			positions = [Vector2(760.0, 304.0), Vector2(955.0, 278.0)]
 		elif count == 1:
-			compact_positions = [Vector2(700.0, 118.0)]
-		var compact_slots: Array = []
+			positions = [Vector2(825.0, 294.0)]
+		var slots: Array = []
 		for index in range(count):
-			compact_slots.append({
-				"position": compact_positions[index] * b._ui_scale,
-				"size": Vector2(102.0, 116.0) * b._ui_scale,
-				"plate_scale": 1.0,
-			})
-		return compact_slots
-	var compact_zone := Rect2(design.x * 0.56, design.y * 0.38, design.x * 0.42, design.y * 0.34)
-	var compact_gap := Vector2(4.0, 8.0)
-	var compact_card := Vector2(
-		(compact_zone.size.x - compact_gap.x * 2.0) / 3.0,
-		(compact_zone.size.y - compact_gap.y) * 0.5
-	)
-	return _grid_slots(count, 3, compact_zone, compact_card, compact_gap, 0.55, b._ui_scale)
+			slots.append({"position": positions[index], "size": Vector2(184.0, 238.0), "plate_scale": 1.0})
+		return slots
+	var zone := Rect2(maxf(600.0, view_size.x - 662.0), 168.0, 640.0, 396.0)
+	var gap := Vector2(22.0, 20.0)
+	var card := Vector2((zone.size.x - gap.x * 2.0) / 3.0, (zone.size.y - gap.y) * 0.5)
+	return _grid_slots(count, zone, card, gap, clampf(card.y / 238.0, 0.6, 1.0))
 
 
-func _grid_slots(count: int, columns: int, zone: Rect2, card: Vector2, gap: Vector2, plate_scale: float, scale: float) -> Array:
+func _grid_slots(count: int, zone: Rect2, card: Vector2, gap: Vector2, plate_scale: float) -> Array:
+	const columns := 3
 	var slots: Array = []
 	var rows := int(ceil(float(count) / float(columns)))
 	for row in range(rows):
@@ -529,8 +508,8 @@ func _grid_slots(count: int, columns: int, zone: Rect2, card: Vector2, gap: Vect
 		var row_y := zone.position.y + float(row) * (card.y + gap.y)
 		for col in range(row_count):
 			slots.append({
-				"position": Vector2(start_x + float(col) * (card.x + gap.x), row_y) * scale,
-				"size": card * scale,
+				"position": Vector2(start_x + float(col) * (card.x + gap.x), row_y),
+				"size": card,
 				"plate_scale": plate_scale,
 			})
 	return slots
@@ -538,21 +517,18 @@ func _grid_slots(count: int, columns: int, zone: Rect2, card: Vector2, gap: Vect
 
 func layout_compact_fighters() -> void:
 	var b = battle
-	var scale: float = b._ui_scale
-	var enemy_positions: Array[Vector2] = [
-		Vector2(312.0, 96.0),
-		Vector2(414.0, 76.0),
-		Vector2(516.0, 96.0),
-	]
-	# Same fixed enemy size in compact mode too; encounter size only changes
-	# where the enemies stand, never how big each one is drawn.
-	var enemy_size := Vector2(98.0, 125.0)
-	if b.enemies.size() == 2:
-		enemy_positions = [Vector2(320.0, 90.0), Vector2(485.0, 64.0)]
-	elif b.enemies.size() == 1:
-		enemy_positions = [Vector2(340.0, 48.0)]
-
-	_position_fighters(enemy_positions, enemy_size, ally_card_layout(b.allies.size(), b.size, true), scale)
+	# Leave room for target selection without shifting units mid-turn.
+	var bottom: float = b.size.y - px(COMPACT_BAR_HEIGHT + TARGET_HINT_HEIGHT + COMPACT_BAR_MARGIN + 4, 0)
+	var half: float = b.size.x * 0.5
+	var gap := Vector2(0, px(2, 0))
+	var width := minf(px(120, 0), (half - px(8, 0)) / 3.0)
+	var foe_zone := Rect2(0, b._log_panel.get_rect().end.y, half, 0)
+	var hero_zone := Rect2(half, b._log_panel.position.y, half, 0)
+	var rows := maxi(1, ceili(b.allies.size() / 3.0))
+	var foe_card := Vector2(width, maxf(1, bottom - foe_zone.position.y))
+	var hero_card := Vector2(width, maxf(1, (bottom - hero_zone.position.y) / rows - gap.y))
+	_place_slots(b.enemies, _grid_slots(b.enemies.size(), foe_zone, foe_card, gap, 0.85))
+	_place_slots(b.allies, _grid_slots(b.allies.size(), hero_zone, hero_card, gap, 0.85 if rows == 1 else 0.60))
 
 
 func layout_command_panel() -> void:
@@ -580,10 +556,10 @@ func layout_command_panel() -> void:
 		b._command_panel.size = Vector2(panel_w, panel_h) * (scale if b._compact else 1.0)
 	else:
 		var bar_w := minf(640.0, design_size.x - 24.0) if b._compact else minf(680.0, view_size.x - 40.0)
-		var bar_h := 92.0 if b._compact else 102.0
+		var bar_h := COMPACT_BAR_HEIGHT if b._compact else 102.0
 		if b._command_mode == "target":
-			bar_h += 27.0
-		var margin_b := 10.0 if b._compact else 16.0
+			bar_h += TARGET_HINT_HEIGHT
+		var margin_b := COMPACT_BAR_MARGIN if b._compact else 16.0
 		var px_pos: float = ((design_size.x - bar_w) * 0.5) * scale if b._compact else (view_size.x - bar_w) * 0.5
 		var py_pos: float = (design_size.y - margin_b - bar_h) * scale if b._compact else (view_size.y - margin_b - bar_h)
 		b._command_panel.position = Vector2(px_pos, py_pos)
@@ -672,6 +648,7 @@ func _menu_scroll(summary: Control, on_back: Callable) -> ScrollContainer:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	UIStyle.apply_scroll_theme(scroll)
+	UIStyle.enable_touch_scroll(scroll)
 	box.add_child(scroll)
 	return scroll
 
@@ -884,12 +861,10 @@ func refresh_turn_chips() -> void:
 	if _turn_waiting_label.visible:
 		_turn_waiting_label.add_theme_font_size_override("font_size", font_size(15, 15))
 	var shown_count := mini(b.turn_order.size(), 6)
-	var chip_width := px(84.0, 94.0)
+	var chip_width := 94.0
 	if b._compact:
-		var available := maxf(px(52.0, 64.0), b._turn_panel.size.x - px(10.0, 16.0))
-		var gap := px(4.0, 5.0)
-		var fitted := floorf((available - gap * float(maxi(0, shown_count - 1))) / float(maxi(1, shown_count)))
-		chip_width = clampf(fitted, px(54.0, 64.0), px(82.0, 94.0))
+		var gap: int = b._turn_row.get_theme_constant("separation")
+		chip_width = floorf((b._turn_row.size.x - gap * maxi(0, shown_count - 1)) / maxi(1, shown_count))
 	var used := 0
 	for index in range(shown_count):
 		var uid := str(b.turn_order[index])
@@ -937,9 +912,10 @@ func _configure_turn_chip(slot: Dictionary, unit: Dictionary, active: bool, chip
 	var portrait: TextureRect = slot["portrait"]
 	var label: Label = slot["label"]
 	var uid := str(unit.get("uid", ""))
-	chip.custom_minimum_size = Vector2(chip_width, px(32.0, 34.0))
+	chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL if b._compact else Control.SIZE_FILL
+	chip.custom_minimum_size = Vector2(0 if b._compact else chip_width, px(32.0, 34.0))
 	content.add_theme_constant_override("separation", 4)
-	if slot["active"] != active:
+	if slot["active"] != active or slot.get("scale") != b._ui_scale:
 		chip.configure(
 			Color(0.874, 0.741, 0.510, 0.15) if active else Color(0, 0, 0, 0.32),
 			roundi(px(12.0, 12.0)),
@@ -947,6 +923,7 @@ func _configure_turn_chip(slot: Dictionary, unit: Dictionary, active: bool, chip
 			false
 		)
 		slot["active"] = active
+		slot["scale"] = b._ui_scale
 	var portrait_path := ""
 	if str(unit.get("kind", "")) == "ally":
 		portrait_path = "res://assets/characters/%s/portrait.png" % str(unit.get("id", ""))
@@ -965,7 +942,9 @@ func _configure_turn_chip(slot: Dictionary, unit: Dictionary, active: bool, chip
 	label.text = chip_text
 	label.add_theme_color_override("font_color", UIStyle.GOLD_BRIGHT if active else INK)
 	label.add_theme_font_size_override("font_size", physical_font_size(14, 14))
-	label.custom_minimum_size = Vector2(px(30.0, 56.0), 0.0)
+	label.visible = not portrait.visible or chip_width >= px(62, 70)
+	label.clip_text = true
+
 
 
 func turn_chip_name(value: String, limit: int) -> String:

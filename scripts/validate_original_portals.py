@@ -9,7 +9,7 @@ from pathlib import Path
 from scene_snapshot import SCENE_SNAPSHOT, read_snapshot
 from typing import Any
 
-from normalize_room_portals import distance, main_floor, tile_of, trigger_tiles, reachable_tiles, TOWER_LANDINGS
+from normalize_room_portals import authored_span, distance, main_floor, tile_of, trigger_tiles, reachable_tiles, TOWER_LANDINGS
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = SCENE_SNAPSHOT
@@ -18,6 +18,7 @@ SNAPSHOT = SCENE_SNAPSHOT
 # removed binding as an error, not as a reduction in the sample denominator.
 REQUIRED_REFS = {
     6: ("hotspot:1:0",),
+    7: ("hotspot:1:5",),
     8: ("hotspot:2:0", "hotspot:3:0", "hotspot:4:0", "hotspot:5:1",
         "hotspot:5:5", "hotspot:5:8"),
     9: ("hotspot:1:0", "hotspot:2:0", "hotspot:3:0"),
@@ -89,7 +90,7 @@ def tower_errors(rooms):
         area = reachable_tiles(room, start, trigger_tiles(room))
         seen.update((key, tile) for tile in area)
         for door in room["exits"]:
-            if door.get("originalTargetScene") in range(32, 38) and tile_of(door.get("spawn_tile")) in area:
+            if door.get("originalTargetScene") in range(32, 39) and tile_of(door.get("spawn_tile")) in area:
                 pending.append((door.get("room"), tile_of(door.get("arrival_tile"))))
     chests = json.loads((ROOT / "godot/data/original_chests.json").read_text())["rooms"]
     for key, landings in TOWER_LANDINGS.items():
@@ -158,8 +159,8 @@ def validate_source_portals(
                     problems.append(f"{room_id}: {source_key} door {tile} is not at original threshold {coords}")
                 arrival = tile_of(link.get("arrival_tile"))
                 exact_time_maze = 108 <= scene_id <= 115 or source_key == (42, "hotspot:9:0")
-                exact_tower = 32 <= scene_id <= 37 and 32 <= target_scene <= 37
-                if exact_time_maze or exact_tower:
+                exact_tower = 32 <= scene_id <= 38 and 32 <= target_scene <= 38
+                if exact_time_maze or exact_tower or authored_span(doorway, by_scene, floors[room_id]):
                     tiles = [tile, *(tile_of(coord) for coord in doorway.get("tiles", []))]
                     exact_tiles.setdefault(source_key, set()).update(coord for coord in tiles if coord is not None)
                 if exact_time_maze or exact_tower or "arrivalFacing" in link:
@@ -180,7 +181,7 @@ def validate_source_portals(
     required.update(
         (scene_id, ref)
         for (scene_id, ref), command in refs.items()
-        if ((32 <= scene_id <= 37 and 32 <= command["target_scene"] <= 37) or 60 <= scene_id <= 91 or (scene_id, ref) in {(40, "hotspot:2:0"), (92, "hotspot:0:0")})
+        if ((32 <= scene_id <= 38 and 32 <= command["target_scene"] <= 38) or 60 <= scene_id <= 91 or (scene_id, ref) in {(40, "hotspot:2:0"), (92, "hotspot:0:0")})
         and command["source"]["kind"] == "hotspot"
     )
     for source_key in sorted(required - checked):
