@@ -182,6 +182,23 @@ func check_shop_sales(shop: Control) -> void:
 	assert(GameState.gold == original_gold + 4 * potion_price + 2 * gear_price)
 	assert(shop._feedback.text.contains("×2") and shop._feedback.text.contains("%d G" % (2 * gear_price)))
 	await sample("sell-result")
+	var before_limit := GameState.gold
+	GameState.equipment_bag[gear] = 9223372036854775807
+	shop._refresh()
+	await sample("sell-huge-stack")
+	click(shop_sale_button(shop, gear_name))
+	await sample("sell-huge-open")
+	click(shop._quantity_all)
+	assert(shop._quantity_sell.disabled and shop._quantity_total.text.contains("超出上限"))
+	assert(GameState.equipment_bag[gear] == 9223372036854775807 and GameState.gold == before_limit and trades[0] == 3)
+	click(shop._quantity_cancel)
+	GameState.equipment_bag[gear] = 1
+	GameState.gold = 9223372036854775807
+	shop._refresh()
+	await sample("sell-gold-limit")
+	click(shop_sale_button(shop, gear_name))
+	assert(GameState.equipment_bag[gear] == 1 and GameState.gold == 9223372036854775807 and trades[0] == 3)
+	assert(shop._feedback.text.contains("超出上限"))
 	GameState.inventory = original_inventory
 	GameState.equipment_bag = original_bag
 	GameState.party["kong"]["equipment"] = original_equipment

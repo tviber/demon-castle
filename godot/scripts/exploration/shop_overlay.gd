@@ -6,6 +6,7 @@ signal purchase_made(message: String)
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const EquipmentText := preload("res://scripts/exploration/equipment_text.gd")
+const MAX_GOLD := 9223372036854775807
 
 var _gold_label: Label
 var _title_label: Label
@@ -365,17 +366,32 @@ func _complete_sale(offer: Dictionary, quantity: int) -> void:
 		_set_feedback("持有数量或价格已变化，请重新选择。", false)
 		_refresh()
 		return
+	var total := _sale_proceeds(int(current["price"]), quantity)
+	if total < 0:
+		_set_feedback("卖出后金币将超出上限，请减少数量。", false)
+		return
 	var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory
 	var remaining := int(current["count"]) - quantity
 	if remaining == 0:
 		bag.erase(id)
 	else:
 		bag[id] = remaining
-	var total := int(current["price"]) * quantity
 	GameState.gold += total
 	var scroll_position := _scroll.scroll_vertical
 	_commit_trade("卖出了 %s ×%d，获得 %d G。" % [current["name"], quantity, total])
 	_scroll.set_deferred("scroll_vertical", scroll_position)
+
+
+func _sale_proceeds(price: int, quantity: int) -> int:
+	if price <= 0 or quantity <= 0:
+		return -1
+	# Check the exact integer bound before multiplying, not after wraparound.
+	@warning_ignore("integer_division")
+	var max_quantity := MAX_GOLD / price
+	if quantity > max_quantity:
+		return -1
+	var total := price * quantity
+	return total if GameState.gold <= MAX_GOLD - total else -1
 
 
 func _build_quantity_modal() -> void:
@@ -397,6 +413,7 @@ func _build_quantity_modal() -> void:
 	_quantity_count = UIStyle.make_label("", 20, UIStyle.TEXT)
 	_quantity_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_quantity_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_quantity_count.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_quantity_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stepper.add_child(_quantity_count)
 	_quantity_plus = UIStyle.row_action("+", 44, UIStyle.PRIMARY_ACTION_FONT)
@@ -437,7 +454,10 @@ func _set_quantity(value: int) -> void:
 func _update_quantity() -> void:
 	var count := int(_sale_offer["count"])
 	_quantity_count.text = "%d / %d" % [_sale_quantity, count]
-	_quantity_total.text = "共获得 %d G" % (int(_sale_offer["price"]) * _sale_quantity)
+	_quantity_count.tooltip_text = _quantity_count.text
+	var total := _sale_proceeds(int(_sale_offer["price"]), _sale_quantity)
+	_quantity_total.text = "共获得 %d G" % total if total >= 0 else "卖出后金币将超出上限。"
+	_quantity_sell.disabled = total < 0
 	_quantity_minus.disabled = _sale_quantity == 1
 	_quantity_plus.disabled = _sale_quantity == count
 	_quantity_all.disabled = _sale_quantity == count
