@@ -9,7 +9,7 @@ while (($#)); do
     --screenshots) screenshots="${2:?missing directory}"; shift 2 ;;
     --gui) gui=1; shift ;;
     -h|--help)
-      echo "Usage: scripts/playtest-agent.sh [--case ID|furnace|left-hall|hut|ice-prison|gallery-library|feedback|indigo-actions|npc-choices] [--report FILE] [--gui [--screenshots DIR]]"
+      echo "Usage: scripts/playtest-agent.sh [--case ID|furnace|left-hall|hut|ice-prison|gallery-library|feedback|portal-graybox|indigo-actions|npc-choices] [--report FILE] [--gui [--screenshots DIR]]"
       echo "Runs fixture-start keyboard replays in an isolated save profile. Prints PLAYTEST_RESULT <JSON>; exits 1 on a failed route. GODOT selects Godot 4."
       exit 0 ;;
     *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
@@ -35,6 +35,7 @@ project="$root/godot"
 # shellcheck source=playtest-common.sh
 source "$root/scripts/playtest-common.sh"
 playtest_init
+python3 "$root/scripts/portal_reference.py" > "$test_project/dev/portal_reference.json"
 playtest_import >&2
 # The complete replay includes the late-game routes and timed credits.
 # Keep the existing ceiling for individually selected routes.
