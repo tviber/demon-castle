@@ -1,6 +1,6 @@
 # 发布与导出
 
-[下载 GitHub Release](https://github.com/tviber/demon-castle/releases)。新版桌面包采用 `.tar.xz`，在空目录中执行 `tar -xf 文件名.tar.xz`（旧版 Windows 可用 7-Zip 依次解开 xz 和 tar 两层）。Windows x86_64 版请完整解压，保持同名 EXE 和 PCK 在一起。macOS 通用版仅有临时签名，未经开发者 ID 签名及公证，Gatekeeper 可能阻止启动。Android 仅提供 arm64 Release APK，CI 每次生成临时签名，不能覆盖旧签名版本；卸载会清除应用数据。
+[下载 GitHub Release](https://github.com/tviber/demon-castle/releases)。新版桌面包采用 `.tar.xz`，在空目录中执行 `tar -xf 文件名.tar.xz`（旧版 Windows 可用 7-Zip 依次解开 xz 和 tar 两层）。Windows x86_64 版请完整解压，保持同名 EXE 和 PCK 在一起。macOS 通用版仅有临时签名，未经开发者 ID 签名及公证，Gatekeeper 可能阻止启动。Android 仅提供 arm64 Release APK，使用[固定签名](android-signing.md)，可从 v0.0.6 固定签名版或 v0.0.7 覆盖升级。临时签名包须先导出存档并确认备份可用，再卸载迁移。
 
 ## 本地导出精简 macOS ZIP
 
@@ -12,7 +12,7 @@
 2. 提交并合并到 `main`。从待发布的提交推送匹配的标签，例如 `git tag v0.0.3 && git push origin v0.0.3`；也可在 Actions → Test and release → Run workflow 选择 `main`，填写 `v0.0.3`，由工作流创建标签。也可在 `main` 提交标题中明确写 `Publish vX.Y.Z`（必须和项目版本完全一致），由工作流测试、打包并发布。
 3. 在 Release 下载对应平台的安装包及 `SHA256SUMS.macos`、`SHA256SUMS.windows` 或 `SHA256SUMS.android`。例如把 macOS 安装包与清单放在同一目录，运行 `shasum -a 256 -c SHA256SUMS.macos`；Linux 可用 `sha256sum -c SHA256SUMS.android` 校验 APK。如果旧版仅提供 `SHA256SUMS`，下载它列出的所有文件，再用该文件名替换命令里的清单名。已发布的资产不覆盖；标签指向其他提交时发布失败。
 
-PR 和普通 main 推送只跑内容、场景、人工试玩入口自检、按键回放和三套预设的导出数据检查。发版额外构建三个平台，检查 APK 签名并计算摘要。只有发布任务有仓库写权限，无需设置发布密钥。自动检查不等于真人通关或真机测试；长流程模拟、人工巡图及验收边界见[试玩说明](PLAYTEST.md)。
+PR 和普通 main 推送只跑内容、场景、人工试玩入口自检、按键回放和三套预设的导出数据检查。发版额外构建三个平台，检查 APK 签名并计算摘要。只有发布任务有仓库写权限。Android 构建另需配置长期签名密钥和证书指纹。自动检查不等于真人通关或真机测试；长流程模拟、人工巡图及验收边界见[试玩说明](PLAYTEST.md)。
 
 ## Linux 本地复现
 
@@ -58,5 +58,5 @@ scripts/ci.sh --release   # 从头执行检查并打包，不上传
 - 每个平台发布自己的 `SHA256SUMS.<平台>`。无需等其他平台，不生成依赖全部平台的总清单。已上传资产不覆盖；重复上传只有字节一致才判为成功。发布标签必须解析到本次构建 SHA。
 - 平台失败时，可重跑失败的 job（保留原 SHA）；若 main 仍是同一发布提交，也可手动运行「Test and release」，只选对应平台。macOS 默认 `macos-26`，Apple Silicon 排队长或 runner 镜像故障可手动选 `macos-15` 或 `xcode-27`，不重新打包其他平台；不保证 GitHub 队列时延。平台构件保留 14 天。
 - 若仓库或组织启用了 Immutable Releases，已发布版本不能追加资产。此流程不会关闭该设置或覆盖文件；需要立即公开已完成平台与版本发布后不可追加这两个要求无法同时满足。
-- 比如 Android APK 用了临时签名，重打后字节可能不同。上传先放校验和再放包；若上传一半失败，请在原运行中选该平台发布 job 重跑，保留同批构件和同一 SHA，不能靠重新打包来覆盖。若原构件已过期又不能重现完全相同的字节，应更换版本，不动旧资产。
+- 重新打包后字节可能不同。上传先放校验和再放包；若上传一半失败，请在原运行中选该平台发布 job 重跑，保留同批构件和同一 SHA，不能靠重新打包来覆盖。若原构件已过期又不能重现完全相同的字节，应更换版本，不动旧资产。
 - 只有上传作业进入同版本队列（GitHub Actions `queue: max`），打包和验证仍并行。首个平台先创建带构建 SHA 标记的草稿，校验和与包均成功后才公开；初次上传失败时，重跑原发布 job 可以续传，不会遗留空的公开版本。
