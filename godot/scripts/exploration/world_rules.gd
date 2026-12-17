@@ -88,7 +88,9 @@ func step(direction: String) -> Dictionary:
 	if not warning.is_empty():
 		return warning
 	# Shelves and counters are solid: resolve interactions before collision.
-	var hit: Dictionary = interaction_at(room, target, false)
+	var hit := interaction_at(room, target, false, true)
+	if hit.get("type") == "occupied":
+		return {"kind": "blocked"}
 	if not hit.is_empty():
 		return _operate(hit)
 	if not terrain_walkable(room, target):
@@ -168,6 +170,13 @@ func claim(chest: Dictionary) -> Dictionary:
 static func projection(snapshot: Dictionary, flags: Dictionary) -> Dictionary:
 	var gate: Dictionary = snapshot.get("tile_switch", {})
 	var base: Dictionary = snapshot.get("geometry", {})
+	var replay: Dictionary = snapshot.get("entry_patch", {})
+	if not replay.is_empty() and int(snapshot.get("_source_scene", -1)) == int(replay.scene):
+		for flag in replay.flags:
+			if flags.get(flag, false):
+				base = base.duplicate()
+				base["patches"] = base.get("patches", []) + replay.patches
+				break
 	if gate.is_empty():
 		return base
 	var active := bool(flags.get(gate.flag, false))
@@ -178,6 +187,17 @@ static func projection(snapshot: Dictionary, flags: Dictionary) -> Dictionary:
 	if active:
 		patches.append_array(gate.patches)
 	return {"blocked": blocked, "patches": patches}
+
+
+# Resolve the persistent entry mask after item consumption. Item-guarded
+# masks are only steps in the lighting sequence, not saved visibility.
+func has_darkness() -> bool:
+	var scene := str(int(room.get("_source_scene", -1)))
+	var entries: Dictionary = db.original_services.get("entry_scripts", {})
+	for cmd in entries.get(scene, []):
+		if cmd.get("op") == "mask" and cmd.get("args") == ["2"] and events_match(cmd.get("guards", []), state.flags):
+			return true
+	return false
 
 
 func patches() -> Array:
@@ -414,7 +434,7 @@ func default_spawn_for_room(room_data: Dictionary) -> Vector2i:
 
 
 func is_tile_walkable_in(room_data: Dictionary, tile: Vector2i) -> bool:
-	return terrain_walkable(room_data, tile) and interaction_at(room_data, tile, false).is_empty()
+	return terrain_walkable(room_data, tile) and interaction_at(room_data, tile, false, true).is_empty()
 
 
 func terrain_walkable(room_data: Dictionary, tile: Vector2i) -> bool:
@@ -553,7 +573,11 @@ func encounter_active(data: Dictionary) -> bool:
 	)
 
 
-func interaction_at(room_data: Dictionary, tile: Vector2i, stepped: bool = false) -> Dictionary:
+func physical_chest(marker: Dictionary) -> bool:
+	return marker.get("chest") is Dictionary and not bool(marker.chest.get("hidden", false))
+
+
+func interaction_at(room_data: Dictionary, tile: Vector2i, stepped := false, include_solids := false) -> Dictionary:
 	if boss_event_active(room_data):
 		var event: Dictionary = room_data["event"]
 		if bool(event.get("hotspot", false)) == stepped:
@@ -573,6 +597,15 @@ func interaction_at(room_data: Dictionary, tile: Vector2i, stepped: bool = false
 		if bool(candidate.get("hotspot", false)) != stepped or (not bound and not exit_matches_tile(candidate, tile)):
 			continue
 		var type_value := str(candidate.get("type", ""))
+		# Consuming a pickup retires its action, not its visible footprint.
+		# Hidden finds (including book aliases) leave no obstacle behind.
+		if candidate.has("chest"):
+			if not bound and not room_data.has("_source_scene"):
+				var source := int(candidate.get("originalSourceScene", candidate.get("scene", -1)))
+				if source > 0 and source != db.active_scene_for_room(str(room_data.get("id", ""))):
+					continue
+			if include_solids and physical_chest(candidate) and db.chest_opened(candidate):
+				return {"type": "occupied"}
 		match type_value:
 			"npc":
 				if not db.npc_active(str(room_data.get("id", "")), candidate, int(room_data.get("_source_scene", -1))):

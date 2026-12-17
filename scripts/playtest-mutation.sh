@@ -27,7 +27,7 @@ from pathlib import Path
 from shutil import copytree, ignore_patterns
 
 source, copy = map(Path, sys.argv[1:])
-for dirname in ("godot", "scripts"):
+for dirname in ("godot", "scripts", "reference"):
     copytree(source / dirname, copy / dirname, ignore=ignore_patterns(".godot", ".git", "build"))
 cache = source / ".godot/imported"
 if cache.is_dir():

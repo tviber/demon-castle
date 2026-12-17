@@ -23,6 +23,16 @@ const ELEMENT_NAMES := BattleRules.ELEMENT_NAMES
 const SHAKE_HIT := 2.0
 const SHAKE_CRITICAL := 14.25
 
+# A beat is one simultaneous wave, not an entire skill or a render frame.
+class ImpactBeat:
+	var landed := false
+	var critical := false
+
+	func record(is_critical: bool) -> void:
+		landed = true
+		critical = critical or is_critical
+
+
 var encounter_id := ""
 var encounter: Dictionary = {}
 var options: Dictionary = {}
@@ -56,6 +66,7 @@ var _target_index := 0
 var _auto_token := 0
 var _result_waiting := false
 var _result_timeout_token := 0
+var _rng: RandomNumberGenerator
 var _fx = BattleFxScript.new()
 var _ui := BattleUIScript.new(self)
 var _ui_scale := 1.0
@@ -112,6 +123,8 @@ func setup(next_encounter_id: String, setup_options: Dictionary = {}) -> void:
 	_configured = true
 	encounter_id = next_encounter_id
 	options = setup_options.duplicate(true)
+	_rng = BattleRules.new_rng(int(options.battle_seed)) if options.has("battle_seed") else BattleRules.new_rng()
+	_fx.detail = options.get("fx_detail", BattleFxScript.Detail.FULL)
 	_base_pacing = clampf(float(options.get("pacing", 1.0)), 0.05, 4.0)
 	_pacing = _base_pacing
 	if is_node_ready():
@@ -440,7 +453,7 @@ func _build_turn_order() -> Array[String]:
 			continue
 		entries.append({
 			"uid": str(unit.get("uid", "")),
-			"speed": BattleRules.effective_spd(unit) + randf_range(0.0, 4.0),
+			"speed": BattleRules.effective_spd(unit) + _rng.randf_range(0.0, 4.0),
 		})
 	entries.sort_custom(_sort_speed_desc)
 	var order: Array[String] = []
@@ -917,7 +930,7 @@ func _perform_attack(actor: Dictionary, command: Dictionary) -> void:
 		view.play_attack(_pacing)
 		_lunge_view(view, target_view)
 	await _delay(0.12)
-	var hit := BattleRules.calculate_damage(actor, target, 1.0, false)
+	var hit := BattleRules.calculate_damage(actor, target, 1.0, false, _rng)
 	if bool(hit.get("missed", false)):
 		_log("%s 闪避了 %s 的攻击。" % [
 			str(target.get("name", "敌人")),
@@ -1087,40 +1100,57 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 		await _delay(0.1)
 	if kind == "physical" and actor_view != null:
 		actor_view.play_attack(_pacing)
-	var total_heal := 0
-	for target in targets:
-		_track_enemy(target)
-		var target_damage := 0
-		var critical := false
-		var target_view: Control = target.get("view", null)
-		if kind != "physical":
-			_spawn_cast_aura(target_view, BattleRules.element_color(element))
-		for hit_index in range(hits):
+	var totals := PackedInt64Array()
+	totals.resize(targets.size())
+	var crits := PackedByteArray()
+	crits.resize(targets.size())
+	for hit_index in range(hits):
+		var beat := ImpactBeat.new()
+		var survivors := false
+		for index in targets.size():
+			var target := targets[index]
 			if int(target.get("hp", 0)) <= 0:
-				break
-			var hit := BattleRules.calculate_damage(actor, target, power, magic)
+				continue
+			_track_enemy(target)
+			var target_view: Control = target.get("view", null)
+			if hit_index == 0 and kind != "physical":
+				_spawn_cast_aura(target_view, element_color)
+			var hit := BattleRules.calculate_damage(actor, target, power, magic, _rng)
 			if bool(hit.get("missed", false)):
 				_log("%s 闪避了攻击。" % str(target.get("name", "敌人")), "system")
+				survivors = true
 				continue
 			var hit_amount := int(hit.get("amount", 1))
 			var hit_critical := bool(hit.get("critical", false))
-			target_damage += hit_amount
-			critical = critical or hit_critical
+			totals[index] += hit_amount
+			if hit_critical:
+				crits[index] = 1
 			target["hp"] = maxi(0, int(target.get("hp", 0)) - hit_amount)
 			_refresh_target_hp()
-			if hit_amount > 0:
-				if not animation.is_empty() and animation != "slash":
-					if hit_index == 0:
-						_spawn_skill_effect(animation, target_view, element_color)
-				elif kind == "physical" and targets.size() == 1:
-					_spawn_sword_slash(actor_view, target_view, element_color, hit_critical)
-					if actor_view != null:
-						actor_view.apply_hitstop(0.035 * _pacing)
-				if target_view != null:
-					_show_damage_feedback(target, hit_amount, hit_critical, element)
-					target_view.apply_hitstop(0.04 * _pacing)
-				if hit_index < hits - 1 and int(target.get("hp", 0)) > 0:
-					await _delay(0.075)
+			if not animation.is_empty() and animation != "slash":
+				if hit_index == 0:
+					_spawn_skill_effect(animation, target_view, element_color)
+			elif kind == "physical" and targets.size() == 1:
+				_spawn_sword_slash(actor_view, target_view, element_color, hit_critical)
+				if actor_view != null:
+					actor_view.apply_hitstop(0.035 * _pacing)
+			_show_damage_feedback(target, hit_amount, hit_critical, element, beat)
+			if target_view != null:
+				target_view.apply_hitstop(0.04 * _pacing)
+			if target.hp <= 0:
+				_handle_unit_death(target)
+			else:
+				survivors = true
+		_play_beat(beat)
+		if not survivors:
+			break
+		if hit_index < hits - 1:
+			await _delay(0.075)
+	var total_heal := 0
+	for index in targets.size():
+		var target := targets[index]
+		var target_damage := totals[index]
+		var critical := crits[index] != 0
 		if target_damage <= 0:
 			continue
 		total_heal += target_damage
@@ -1141,8 +1171,6 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 				int(skill.get("statusTurns", 2)),
 				float(skill.get("statusChance", 0.25))
 			)
-		if int(target.get("hp", 0)) <= 0 and target_view != null:
-			_handle_unit_death(target)
 	if kind == "drain" and total_heal > 0:
 		var drain_ratio := float(skill.get("healRatio", 0.45))
 		var drain_heal := maxi(1, roundi(float(total_heal) * drain_ratio))
@@ -1307,7 +1335,7 @@ func _attempt_flee(actor: Dictionary) -> void:
 	if not _living_enemies().is_empty():
 		enemy_speed /= float(_living_enemies().size())
 	var chance := clampf(0.56 + (party_speed - enemy_speed) * 0.012 + party_flee / 100.0, 0.25, 0.95)
-	if randf() <= chance:
+	if _rng.randf() <= chance:
 		_log("队伍抓住了空隙，成功脱离战斗。", "system")
 		await _delay(0.38)
 		_complete_flee()
@@ -1367,8 +1395,8 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 	if move_kind == "aoe" or str(move.get("target", "")) == "all":
 		targets = living_allies
 	else:
-		var chosen_index := randi_range(0, living_allies.size() - 1)
-		if randf() < 0.35:
+		var chosen_index := _rng.randi_range(0, living_allies.size() - 1)
+		if _rng.randf() < 0.35:
 			var lowest_ratio := 2.0
 			for index in range(living_allies.size()):
 				var ally := living_allies[index]
@@ -1384,8 +1412,9 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 		await _delay(0.12)
 	var magic := move_kind == "magic" or move_kind == "drain" or bool(move.get("magic", false))
 	var total_damage := 0
+	var beat := ImpactBeat.new()
 	for target in targets:
-		var hit := BattleRules.calculate_damage(enemy, target, float(move.get("power", 1.0)), magic)
+		var hit := BattleRules.calculate_damage(enemy, target, float(move.get("power", 1.0)), magic, _rng)
 		if bool(hit.get("missed", false)):
 			_log("%s 闪避了攻击。" % str(target.get("name", "同伴")), "system")
 			continue
@@ -1404,7 +1433,7 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 		var target_view: Control = target.get("view", null)
 		if move_kind == "physical" and targets.size() == 1:
 			_spawn_sword_slash(enemy_view, target_view, BattleRules.element_color(element), critical)
-		_apply_damage_to_unit(target, amount, critical, element)
+		_apply_damage_to_unit(target, amount, critical, element, beat)
 		if move_kind == "physical" and enemy_view != null:
 			enemy_view.apply_hitstop(0.05 * _pacing)
 		if target_view != null:
@@ -1427,6 +1456,7 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 				_sync_unit_to_state(target)
 				_refresh_ui()
 				_log("%s 被抽走了 %d 点魔力。" % [str(target.get("name", "同伴")), actual_loss], "bad")
+	_play_beat(beat)
 	var drain_ratio := float(move.get("drain", 0.42)) if move_kind == "drain" else float(move.get("drain", 0.0))
 	if drain_ratio > 0.0 and total_damage > 0:
 		var drain := maxi(1, roundi(float(total_damage) * drain_ratio))
@@ -1447,7 +1477,7 @@ func _pick_enemy_move(enemy: Dictionary, moves: Array) -> Dictionary:
 		var entry: Variant = sequence[index % sequence.size()]
 		if entry is Dictionary and int((entry as Dictionary).get("random", 0)) > 0:
 			var window := maxi(1, int((entry as Dictionary).get("random", 1)))
-			entry = sequence[(index + randi_range(1, window)) % sequence.size()]
+			entry = sequence[(index + _rng.randi_range(1, window)) % sequence.size()]
 			enemy["ai_index"] = index + window + 1
 		else:
 			enemy["ai_index"] = index + 1
@@ -1466,23 +1496,28 @@ func _pick_enemy_move(enemy: Dictionary, moves: Array) -> Dictionary:
 				var move: Dictionary = raw_move
 				if str(move.get("name", "")) == move_name:
 					return move
-	return BattleRules.pick_enemy_move(enemy, moves)
+	return BattleRules.pick_enemy_move(enemy, moves, _rng)
 
 
-func _apply_damage_to_unit(target: Dictionary, amount: int, critical: bool, element: String) -> void:
+func _apply_damage_to_unit(target: Dictionary, amount: int, critical: bool, element: String, beat: ImpactBeat = null) -> void:
 	if int(target.get("hp", 0)) <= 0:
 		return
 	var was_alive := int(target.get("hp", 0)) > 0
 	target["hp"] = maxi(0, int(target.get("hp", 0)) - maxi(0, amount))
 	_track_enemy(target)
-	_show_damage_feedback(target, amount, critical, element)
+	_show_damage_feedback(target, amount, critical, element, beat)
 	if int(target.get("hp", 0)) <= 0 and was_alive:
 		_handle_unit_death(target)
 	_sync_allies_to_state()
 	_refresh_ui()
 
 
-func _show_damage_feedback(target: Dictionary, amount: int, critical: bool, element: String) -> void:
+func _play_beat(beat: ImpactBeat) -> void:
+	if beat.landed:
+		_fx.play_impact(beat.critical, SHAKE_CRITICAL if beat.critical else SHAKE_HIT, _pacing)
+
+
+func _show_damage_feedback(target: Dictionary, amount: int, critical: bool, element: String, beat: ImpactBeat) -> void:
 	var view: Control = target.get("view", null)
 	var color := BattleRules.element_color(element)
 	if critical:
@@ -1495,10 +1530,12 @@ func _show_damage_feedback(target: Dictionary, amount: int, critical: bool, elem
 		_fx.spawn_impact_streak(view, color, critical, _pacing)
 		if critical:
 			_fx.spawn_critical_blood(view, _pacing)
-		AudioManager.play_sfx("critical" if critical else "hit")
-		if critical:
-			_flash_screen(Color(0.92, 0.10, 0.14, 0.24), 0.20)
-	_shake_stage(SHAKE_HIT if not critical else SHAKE_CRITICAL)
+	var immediate := beat == null
+	if immediate:
+		beat = ImpactBeat.new()
+	beat.record(critical)
+	if immediate:
+		_play_beat(beat)
 
 
 func _heal_unit(target: Dictionary, amount: int) -> int:
@@ -1520,7 +1557,7 @@ func _heal_unit(target: Dictionary, amount: int) -> int:
 func _apply_status(target: Dictionary, status_id: String, turns: int, chance: float) -> bool:
 	if status_id.is_empty() or int(target.get("hp", 0)) <= 0:
 		return false
-	if randf() > clampf(chance, 0.0, 1.0):
+	if _rng.randf() > clampf(chance, 0.0, 1.0):
 		return false
 	var statuses: Dictionary = target.get("statuses", {})
 	var previous := int(statuses.get(status_id, 0))
@@ -1694,7 +1731,7 @@ func _collect_rewards() -> Dictionary:
 	for enemy in enemies:
 		if int(enemy.get("hp", 0)) <= 0 and not bool(enemy.get("fled", false)):
 			defeated.append(enemy)
-	return BattleRules.collect_rewards(defeated, DataDB.items, DataDB.equipment)
+	return BattleRules.collect_rewards(defeated, DataDB.items, DataDB.equipment, _rng)
 
 
 func _party_snapshot() -> Dictionary:

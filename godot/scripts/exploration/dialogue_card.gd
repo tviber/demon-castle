@@ -43,6 +43,8 @@ func _ready() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Keep wrapping stable when feedback makes the scrollbar appear or disappear.
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	_scroll.follow_focus = choice_count > 1
 	UIStyle.apply_scroll_theme(_scroll)
 	UIStyle.enable_touch_scroll(_scroll)

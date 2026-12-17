@@ -335,6 +335,32 @@ def compile_services(source, service_data):
     return service_data
 
 
+def entry_patch(room, scene):
+    # Existing thresholds project the source portals to the near edge of the
+    # pruned component. Replay the art behind them, not new disconnected paths.
+    # (scene, source tile) -> packed atlas index, as for bedroom_switch().
+    atlas = {4: {50: 283, 52: 285, 12: 0}, 10: {1: 131}}[scene["scene"]]
+    maps = [c for c in scene["script"]["commands"] if c["op"] == "map"]
+    guard, = {tuple(c["guards"]) for c in maps}
+    match = re.fullmatch(r"event\[(\d+)\]", guard[0]) if len(guard) == 1 else None
+    if not match:
+        raise ValueError(f"unexpected map guard: {guard}")
+    event = int(match[1])
+    cells = []
+    for command in maps:
+        layer, x, y, value = map(int, command["args"][1:])
+        if layer == 0:
+            cells.append([x, y, atlas[value]])
+        elif layer != 2 or value != 0:
+            raise ValueError(f"unsupported entry map command: {command}")
+    flags = [f"original-event-{event}"]
+    for portal in room["exits"]:
+        lock = portal.get("unlock", {})
+        if lock.get("originalTrigger") == event:
+            flags.append(lock["flag"])  # old saves may contain just the lock
+    return {"scene": scene["scene"], "flags": flags, "patches": cells}
+
+
 def place(doc, services, source):
     """One placement per NPC per candidate room; runtime filters by scene."""
     scenes = defaultdict(list)
@@ -368,6 +394,9 @@ def place(doc, services, source):
             if event:
                 event["originalSourceScene"] = 114
                 event["source_ref"] = "hotspot:1"
+        if room["primary_scene"] in (4, 10):
+            scene = next(s for s in source["scenes"] if s["scene"] == room["primary_scene"])
+            room["entry_patch"] = entry_patch(room, scene)
         if not assigned:
             continue
         if room["primary_scene"] == 15:

@@ -25,7 +25,7 @@ func _run() -> void:
 		print("PLAYTEST_CASE " + JSON.stringify(result))
 		ok = bool(result["passed"]) and ok
 	var feedback_cases := {
-		"tower-branch": "run_tower_branch",
+		"tower-branch": "run_tower_branch", "map-state": "run_map_state",
 		"escort-library-wood-door": "run", "hut-vendors": "run_hut", "hidden-reward": "run_hidden_reward",
 		"healing-light": "run_healing_light", "stone-merchant": "run_stone_merchant",
 		"original-table-book": "run_original_book", "original-foyer": "run_original_foyer",
@@ -55,6 +55,11 @@ func _run() -> void:
 		results.append(finale)
 		print("PLAYTEST_CASE " + JSON.stringify(finale))
 		ok = bool(finale["passed"]) and ok
+	if only in ["", "feedback", "portal-graybox"]:
+		var grid := await preload("res://tests/playtest/portal_graybox_route.gd").new().run(self, OS.get_environment("DC_PLAYTEST_SCREENSHOT"))
+		results.append(grid)
+		print("PLAYTEST_CASE " + JSON.stringify(grid))
+		ok = bool(grid["passed"]) and ok
 	if only in ["", "feedback", "library-portrait"]:
 		var library := await preload("res://tests/playtest/library_portrait_route.gd").new().run(self, OS.get_environment("DC_PLAYTEST_SCREENSHOT"))
 		results.append(library)
@@ -71,7 +76,7 @@ func _run() -> void:
 		"schema_version": 1, "track": "agent", "passed": ok, "build": OS.get_environment("DEMON_CASTLE_PLAYTEST_BUILD"),
 		"godot": Engine.get_version_info().get("string", ""), "platform": OS.get_name(),
 		"provenance": "direct initial save/world fixture; subsequent keyboard and pointer events use production input",
-		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size() + (3 if DisplayServer.get_name() == "headless" else 4), "executed_count": results.size(),
+		"selected": only, "coverage": results, "fixture_count": routes.size() + feedback_cases.size() + (4 if DisplayServer.get_name() == "headless" else 5), "executed_count": results.size(),
 		"omissions": ["not a natural playthrough", "no device touch/gamepad or combat playthrough"],
 	}
 	if results.is_empty():

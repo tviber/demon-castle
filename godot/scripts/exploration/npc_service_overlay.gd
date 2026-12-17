@@ -4,6 +4,7 @@ signal closed
 signal service_committed(result: Dictionary)
 
 const Rules = preload("res://scripts/exploration/world_rules.gd")
+const GoldBalance = preload("res://scripts/exploration/gold_balance.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const DialogueCard = preload("res://scripts/exploration/dialogue_card.gd")
 const Portraits = preload("res://scripts/exploration/dialogue_portraits.gd")
@@ -33,6 +34,11 @@ func show_npc(npc: Dictionary) -> void:
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feedback.hide()
 	dialogue.content.add_child(_feedback)
+	# Scripted services price the NPC; mixed services price individual actions.
+	if not options.is_empty() and (GoldBalance.costs_gold(npc) or options.any(GoldBalance.costs_gold)):
+		var balance := GoldBalance.new()
+		balance.size_flags_horizontal = SIZE_EXPAND_FILL
+		dialogue.footer.add_child(balance)
 	var actions: Container = dialogue.footer
 	if vertical:
 		actions = VBoxContainer.new()

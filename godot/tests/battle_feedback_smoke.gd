@@ -20,6 +20,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await _run_feedback_checks()
 	await _run_battle_ui_checks()
+	await _seeded_replay_checks()
+	await _legacy_rescue_battle()
 	if _failures.is_empty():
 		print("BATTLE_FEEDBACK_OK")
 		get_tree().quit(0)
@@ -175,6 +177,42 @@ func _run_feedback_checks() -> void:
 
 	await get_tree().create_timer(0.35).timeout
 	_check(_fx_layer.get_child_count() == 0, "temporary impact effects clean themselves up")
+
+
+func _legacy_rescue_battle() -> void:
+	GameState.new_game()
+	GameState.enter_room("orig-50", Vector2i(10, 13), false, 105)
+	GameState.flags.merge({"joined-simpe": true, "sigilFire": true, "original-event-55": true})
+	GameState.recruit_hero("simpe", 24, false).hp = 215
+	GameState.party.kong.hp = 0
+	GameState.party.helen.hp = 40
+	GameState.active_party = ["kong", "simpe"]
+	var raw := GameState.export_save_json()
+	_check(GameState.import_save_json(raw, false).ok and GameState.load_game()
+		and GameState.save_game() and GameState.load_game() and GameState.active_party == ["kong", "helen"]
+		and GameState.party.kong.hp == 0 and GameState.party.helen.hp == 40,
+		"legacy rescue promotes the living reserve once without healing the leader")
+	var battle = BattleScene.instantiate()
+	battle.setup("gate-patrol", {"battle_seed": 147, "pacing": 0.05})
+	add_child(battle)
+	_check(await _until(func() -> bool: return battle._waiting_for_command or battle.finished)
+		and battle._waiting_for_command and battle.active_uid == "ally-helen",
+		"the migrated party can act in the next battle")
+	battle.queue_free()
+	await get_tree().process_frame
+	var old: Dictionary = JSON.parse_string(raw)
+	old.party.helen.hp = 0
+	_check(GameState.import_save_json(JSON.stringify(old)).ok and GameState.save_game() and GameState.load_game()
+		and GameState.active_party == ["kong"] and GameState.party.kong.hp == 1 and GameState.party.helen.hp == 0,
+		"last living rescue removed with no reserve restores only one HP")
+	old.party.simpe.hp = 0
+	_check(GameState.import_save_json(JSON.stringify(old)).ok and GameState.party.kong.hp == 0,
+		"already defeated legacy party stays defeated")
+	old.party.simpe.hp = 215
+	old.active_party = ["kong"]
+	old.party.helen.hp = 40
+	_check(GameState.import_save_json(JSON.stringify(old)).ok and GameState.active_party == ["kong"]
+		and GameState.party.kong.hp == 0, "removing a benched rescue does not change the formation")
 
 
 func _run_battle_ui_checks() -> void:
@@ -357,3 +395,81 @@ func _check(condition: bool, description: String) -> void:
 		_failures.append(description)
 	else:
 		print("BATTLE_FEEDBACK_CHECK=" + description)
+
+
+class ReplayFx extends BattleFxScript:
+	var numbers: Array = []
+	var beats: Array = []
+
+	func spawn_damage_number(view: Control, amount: int, color: Color, prefix: String,
+			critical: bool, font_size: int, pacing: float) -> void:
+		numbers.append([view.uid, amount, critical])
+		super.spawn_damage_number(view, amount, color, prefix, critical, font_size, pacing)
+
+	func play_impact(critical: bool, strength: float, pacing: float) -> void:
+		beats.append([numbers.size(), critical, strength])
+		super.play_impact(critical, strength, pacing)
+
+
+func _seeded_replay_checks() -> void:
+	var baseline: Array = []
+	var counts: Array = []
+	for detail in [BattleFxScript.Detail.FULL, BattleFxScript.Detail.REDUCED, BattleFxScript.Detail.OFF]:
+		GameState.new_game()
+		var battle = BattleScene.instantiate()
+		var fx := ReplayFx.new()
+		battle._fx = fx
+		battle.setup("prologue-hall-mobs", {
+			"battle_seed": 147, "fx_detail": detail, "apply_rewards": false,
+			"party_override": ["kong", "helen", "asura"], "pacing": 0.05,
+		})
+		add_child(battle)
+		var spawned: Array = []
+		battle._fx_layer.child_entered_tree.connect(func(node): spawned.append(node.get_class()))
+		for unit in battle._all_units():
+			unit.hp = 9999
+			unit.max_hp = 9999
+			unit.dodge_bonus = 0
+		var actor: Dictionary = battle.allies[0]
+		actor.spd = 999
+		actor.crit_bonus = 45
+		if not await _until(func() -> bool: return battle._waiting_for_command):
+			_check(false, "replay reaches battle input")
+			battle.queue_free()
+			return
+		seed(1000 + detail) # Global random calls must not affect a seeded encounter.
+		var wave: Dictionary = DataDB.skills["holy-orb"].duplicate(true)
+		wave.merge({"hits": 2, "status": "burn", "statusChance": 1.0}, true)
+		await battle._resolve_damage_skill(actor, wave, "")
+		_check(fx.beats.map(func(b): return b[0]) == [3, 6], "one shared impact per hit wave")
+		_check(fx.beats.all(func(b): return b[1]), "critical takes precedence in mixed waves")
+		_check(battle.enemies.all(func(e): return e.statuses.has("burn")), "per-target status")
+		_check(fx.numbers.any(func(n): return n[2]) and fx.numbers.any(func(n): return not n[2]), "mixed critical hits")
+		var enemy: Dictionary = battle.enemies[0]
+		enemy.ai = {}
+		enemy.moves = [{"kind": "aoe", "power": 1.0}]
+		await battle._perform_enemy_turn(enemy)
+		_check(fx.beats.size() == 3 and fx.numbers.size() == 9, "enemy group shares one impact")
+		for target in battle.enemies:
+			target.dodge_bonus = 70
+		await battle._resolve_damage_skill(actor, wave, "")
+		_check(fx.numbers.size() < 15, "replay includes dodge")
+		for target in battle.enemies:
+			target.hp = 1
+			target.dodge_bonus = 0
+			target.definition = {"drops": [{"item": "potion", "chance": 0.5}]}
+		await battle._perform_skill(actor, "holy-orb", "")
+		battle._check_outcome()
+		battle.command_submitted.emit()
+		_check(battle.result_data.get("victory", false), "replay settles victory")
+		var trace := [fx.numbers, fx.beats, battle.result_data, battle._rng.state]
+		_check(battle.result_data.rewards.items.get("potion", 0) == 2, "seeded partial drop")
+		if baseline.is_empty():
+			baseline = trace
+		else:
+			_check(trace == baseline, "seeded damage, dodge, critical, rewards and outcome match")
+		counts.append(spawned.size())
+		battle._dismiss_result()
+		battle.queue_free()
+		await get_tree().process_frame
+	_check(counts[0] > counts[1] and counts[1] > counts[2] and counts[2] == 0, "distinct FX workloads")

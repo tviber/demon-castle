@@ -4,12 +4,14 @@ signal closed
 signal teleport_requested(room_id: String)
 signal rested
 
+const GoldBalance = preload("res://scripts/exploration/gold_balance.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 
 var _current_room_id := ""
 var _prayer_refs: Array = []
 var _current_room_label: Label
+var _balance: GoldBalance
 var _prayer_list: VBoxContainer
 var _teleport_list: VBoxContainer
 var _feedback: Label
@@ -45,12 +47,14 @@ func _build_interface() -> void:
 	var minimum := Vector2(880, 620)
 	var content := UIStyle.add_centered_panel(self, minimum, 6 if compact else 8)
 
-	var header := HBoxContainer.new()
+	var header := HFlowContainer.new()
 	content.add_child(header)
 	header.add_child(UIStyle.make_icon("moon", 24, UIStyle.GOLD))
 	var title := UIStyle.make_heading("祈祷与传送", 26 if compact else 30, UIStyle.TEXT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
+	_balance = GoldBalance.new()
+	header.add_child(_balance)
 
 	content.add_child(UIStyle.indigo_rule())
 	_current_room_label = UIStyle.make_label("", 17, UIStyle.GOLD)
@@ -112,6 +116,8 @@ func _refresh() -> void:
 
 func _refresh_prayers() -> void:
 	var prayers := _available_prayers()
+	_balance.visible = prayers.any(GoldBalance.costs_gold)
+	_balance.refresh()
 	if prayers.is_empty():
 		return
 	_prayer_list.add_child(UIStyle.make_label("祈祷", 16, UIStyle.SAGE))

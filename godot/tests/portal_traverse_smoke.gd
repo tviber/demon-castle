@@ -55,7 +55,37 @@ func _ready() -> void:
 		if route.size() > 4:
 			_check(world.player_tile == route[4], "wrong arrival tile: " + str(route))
 
+	await _check_corridor_light(main, world)
 	_finish()
+
+
+func _check_corridor_light(main: Node, world: Node) -> void:
+	var door := Vector2i(20, 7)
+	await _place(main, world, "orig-42", door, "up")
+	var mask := world._player.get_node_or_null("Darkness") as Sprite2D
+	if mask == null:
+		_failures.append("Missing unlit corridor mask")
+		return
+	_check(mask.is_visible_in_tree(), "Corridor should be dark without a flame")
+	_check(GameState.save_game(), "Save unlit corridor")
+	await _place(main, world, "orig-50", Vector2i(10, 13), "down")
+	_check(not mask.visible, "Darkness leaked into another room")
+	_check(GameState.load_game(), "Load unlit corridor")
+	world.refresh_room()
+	_check(mask.visible and world.player_tile == door, "Darkness not restored")
+	GameState.apply_loot({"items": {"candle-flame": 1}})
+	world._activate_room("orig-42", door, "up", false, false, false)
+	_check(GameState.flags.get("original-event-58", false) and not GameState.has_item("candle-flame"),
+		"Entry should light candles and consume the flame")
+	_check(not mask.visible, "Consuming the flame should leave the corridor lit")
+	world._hud.close_message()
+	_check(GameState.save_game(), "Save lit corridor")
+	GameState.flags.erase("original-event-58")
+	world.refresh_room()
+	_check(mask.visible, "Refresh must recompute lighting")
+	_check(GameState.load_game(), "Load lit corridor")
+	world.refresh_room()
+	_check(not mask.visible, "Lit corridor became dark after load")
 
 
 func _place(main: Node, world: Node, room_id: String, tile: Vector2i, direction: String) -> void:

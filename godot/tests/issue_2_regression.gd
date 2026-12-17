@@ -165,11 +165,14 @@ func _doors() -> void:
 	var before: Dictionary = GameState.flags.duplicate(true)
 	_check(not _step_into_lock(door) and GameState.flags == before, "cross door opened or set flags without a cross")
 	GameState.inventory[cross] = 1
+	_check(_world._room_renderer._drawn_cells.is_empty(), "stairs appeared before the seal opened")
 	await _open_door(door, "封印已解除。")
+	_check(_world._room_renderer._drawn_cells.size() == 8, "cross did not reveal source stairs")
 	_check(_step_into_lock(door) and GameState.item_count(cross) == 0 and bool(GameState.flags.get("door-cross-66", false)), "cross door did not consume exactly one cross and persist its trigger")
 	await _settle_world()
 	_check(GameState.save_game() and GameState.load_game(), "couldn't round-trip cross door")
 	await _stand_at_lock(str(fixture["room"]), door)
+	_check(_world._room_renderer._drawn_cells.size() == 8, "stairs lost on return after reload")
 	_check(_step_into_lock(door) and GameState.item_count(cross) == 0, "saved cross door required another cross")
 	await _settle_world()
 

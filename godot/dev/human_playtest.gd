@@ -126,7 +126,7 @@ func _build_tools() -> void:
 	add_child(overlay)
 	_banner = Label.new()
 	_banner.position = Vector2(20, 20)
-	_banner.text = "开发试玩 · F7 选房 · F8 取证 · F9 启用剧情战"
+	_banner.text = "开发试玩 · F6 门格 · F7 选房 · F8 取证 · F9 启用剧情战"
 	_banner.add_theme_color_override("font_shadow_color", Color.BLACK)
 	_banner.add_theme_constant_override("shadow_offset_y", 2)
 	overlay.add_child(_banner)
@@ -223,6 +223,14 @@ func _input(event: InputEvent) -> void:
 	if not _approved or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.keycode:
+		KEY_F6:
+			if is_instance_valid(world) and not _selector.visible:
+				get_viewport().set_input_as_handled()
+				var grid = world.get_node_or_null("PortalGraybox")
+				if grid == null:
+					world.add_child(preload("res://dev/portal_graybox.gd").new())
+				else:
+					grid.queue_free()
 		KEY_F7:
 			get_viewport().set_input_as_handled()
 			_toggle_selector()
@@ -232,7 +240,7 @@ func _input(event: InputEvent) -> void:
 		KEY_F9:
 			get_viewport().set_input_as_handled()
 			_normal_scripted = not _normal_scripted
-			_banner.text = "剧情战：%s · F7 选房 · F8 取证" % ("正常运行" if _normal_scripted else "暂停且不结算")
+			_banner.text = "剧情战：%s · F6 门格 · F7 选房 · F8 取证" % ("正常运行" if _normal_scripted else "暂停且不结算")
 			_note("scripted_enabled" if _normal_scripted else "scripted_blocked")
 			if _normal_scripted and not _deferred_battle.is_empty() and not _selector.visible:
 				var deferred := _deferred_battle

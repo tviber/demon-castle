@@ -10,6 +10,7 @@ elif [[ $# != 0 ]]; then
     echo "Usage: $0 [--verify]" >&2; exit 2
 fi
 playtest_init
+python3 "$base/scripts/portal_reference.py" > "$test_project/dev/portal_reference.json"
 playtest_import
 if [[ "$verify" == 1 ]]; then
     captures="$(mktemp -d "$profile/dc-human-captures.XXXXXXXX")"
@@ -17,7 +18,7 @@ else
     captures="$(mktemp -d "${TMPDIR:-/tmp}/dc-human-captures.XXXXXXXX")"
 fi
 export DEMON_CASTLE_PLAYTEST_CAPTURE_DIR="$(cd "$captures" && pwd -P)"
-printf 'F8 screenshots/context: %s\nKeys: F7 room picker · F8 evidence · F9 scripted fights/剧情\n' "$DEMON_CASTLE_PLAYTEST_CAPTURE_DIR"
+printf 'F8 screenshots/context: %s\nKeys: F6 portal grid · F7 room picker · F8 evidence · F9 scripted fights/剧情\n' "$DEMON_CASTLE_PLAYTEST_CAPTURE_DIR"
 if [[ "$verify" == 1 ]]; then
     export DEMON_CASTLE_PLAYTEST_VERIFY=1
     playtest_run 60 --headless --path "$test_project" res://dev/human_playtest.tscn

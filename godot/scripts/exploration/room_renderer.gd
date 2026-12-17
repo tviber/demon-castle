@@ -20,6 +20,7 @@ const FAIRY_PALETTES := {
 const FAIRY_FRAMES := [Rect2(0, 60, 18, 30), Rect2(18, 60, 18, 30)]
 var _fairy_textures: Dictionary = {}
 var _maze_tiles: Node2D
+var _darkness: Sprite2D
 var _drawn_cells: Array = []
 
 var exp
@@ -160,8 +161,43 @@ func _rebuild_room(preserve_roamers: bool = false) -> void:
 	exp._player.position = exp._tile_center(exp.player_tile)
 	exp._walk_row = exp._walk_row_for_direction(exp.player_direction)
 	exp._set_walk_column(1)
+	_sync_darkness(map_size)
 	_configure_camera(map_width, map_height)
 	exp._hud.refresh_world_hud(exp.room)
+
+
+func _sync_darkness(map_size: Vector2) -> void:
+	if not exp._rules.has_darkness():
+		if _darkness != null:
+			_darkness.hide()
+		return
+	# World space follows the stride, even at camera limits. The HUD, menus
+	# and dialogue live in separate CanvasLayers and never receive the mask.
+	if _darkness == null:
+		var shade := Color("#060613")
+		var ramp := Gradient.new()
+		ramp.offsets = PackedFloat32Array([0.0, 0.29, 0.49, 0.73, 1.0])
+		ramp.colors = PackedColorArray([Color(shade, 0), Color(shade, 0),
+			Color(shade, 0.24), Color(shade, 0.76), Color(shade, 0.98)])
+		var mask := GradientTexture2D.new()
+		mask.width = 512
+		mask.height = 512
+		mask.gradient = ramp
+		mask.fill = GradientTexture2D.FILL_RADIAL
+		mask.fill_from = Vector2(0.5, 0.5)
+		_darkness = Sprite2D.new()
+		_darkness.name = "Darkness"
+		_darkness.texture = mask
+		_darkness.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_darkness.z_index = 20
+		exp._player.add_child(_darkness)
+	var tile: float = exp.tile_size
+	var diameter := 2.0 * (maxf(map_size.x, map_size.y) + tile * 2.0)
+	var texture := _darkness.texture as GradientTexture2D
+	texture.fill_to = texture.fill_from + Vector2.RIGHT * (4.5 * tile / diameter)
+	_darkness.scale = Vector2.ONE * diameter / texture.width
+	_darkness.position.y = -0.4 * tile
+	_darkness.show()
 
 
 func _rebuild_tile_patches() -> void:
@@ -294,7 +330,7 @@ func _rebuild_markers() -> void:
 					type_value = "chest"
 				elif not active:
 					continue
-			if type_value == "chest" and interactable.get("chest", {}).get("hidden", false):
+			if type_value == "chest" and not exp._rules.physical_chest(interactable):
 				continue
 			if type_value == "battle":
 				if interactable.get("hotspot", false) or not exp._rules.encounter_active(interactable):
@@ -337,6 +373,7 @@ func _add_door(location: Dictionary, lock: Dictionary) -> void:
 
 
 func open_door(flag: String) -> void:
+	_rebuild_tile_patches()
 	var door := exp._marker_layer.get_node_or_null(flag) as LockedDoor
 	if flag.begins_with("door-cross-"):
 		# A seal, not a gate drawn across the cemetery path.
