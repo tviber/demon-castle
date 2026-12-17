@@ -369,8 +369,26 @@ func _build_status_view() -> void:
 		var mp_label := UIStyle.make_label("MP %d" % int(skill.get("mp", 0)), 15, UIStyle.STEEL_SOFT if unlocked else UIStyle.TEXT_DIM)
 		mp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		s_row.add_child(mp_label)
+		if unlocked and GameState.is_field_skill(skill_id):
+			var group: bool = skill.target == "all-allies"
+			var use := UIStyle.row_action("对全队施放" if group else "施放", 112 if group else 76, UIStyle.DENSE_ACTION_FONT)
+			use.name = "FieldSkill_" + skill_id
+			use.focus_mode = Control.FOCUS_NONE
+			use.disabled = int(hero.hp) <= 0 or int(hero.mp) < int(skill.mp)
+			use.pressed.connect(exp._begin_skill_target.bind(exp._selected_id, skill_id))
+			s_row.add_child(use)
 	if skill_count == 0 and unlocks.is_empty():
 		exp._content_box.add_child(UIStyle.make_label("暂无技能数据。", 15, UIStyle.TEXT_MUTED))
+
+
+func _build_skill_target_view() -> void:
+	var skill_id: String = exp._pending_skill_id
+	var skill: Dictionary = DataDB.skills[skill_id]
+	exp._content_box.add_child(UIStyle.make_label("选择同伴 · 消耗 %d MP" % int(skill.mp), 17, UIStyle.STEEL_SOFT))
+	for raw_id in GameState.field_skill_targets(skill_id):
+		var id := str(raw_id)
+		var action: Callable = exp._apply_skill_to_hero.bind(skill_id, id)
+		exp._content_box.add_child(exp._make_hero_card(id, GameState.active_party.has(id), action, "施放"))
 
 
 func _build_formation_view() -> void:

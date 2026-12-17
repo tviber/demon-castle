@@ -12,6 +12,7 @@ const PARTY_VIEWS = preload("res://scripts/exploration/party_menu_views.gd")
 const LAYER_MAIN := "main"
 const LAYER_ITEMS := "items"
 const LAYER_ITEM_TARGET := "item_target"
+const LAYER_SKILL_TARGET := "skill_target"
 const LAYER_EQUIPMENT := "equipment"
 const LAYER_STATUS := "status"
 const LAYER_FORMATION := "formation"
@@ -30,6 +31,8 @@ const STAT_LABELS := EquipmentText.STAT_LABELS
 var _selected_id := ""
 var _layer := LAYER_MAIN
 var _pending_item_id := ""
+var _pending_skill_id := ""
+var _skill_list_scroll := 0
 
 var _page_title: Label
 var _header_meta: Label
@@ -61,6 +64,7 @@ func open_menu() -> void:
 	visible = true
 	_layer = LAYER_MAIN
 	_pending_item_id = ""
+	_pending_skill_id = ""
 	var heroes := GameState.party_heroes()
 	if not heroes.is_empty() and not heroes.has(_selected_id):
 		_selected_id = str(heroes[0])
@@ -79,11 +83,15 @@ func close_menu() -> void:
 func handle_back() -> bool:
 	if not visible:
 		return false
-	if _layer == LAYER_ITEM_TARGET:
+	if _layer in [LAYER_ITEM_TARGET, LAYER_SKILL_TARGET]:
+		var is_skill := _layer == LAYER_SKILL_TARGET
 		_pending_item_id = ""
-		_layer = LAYER_ITEMS
+		_pending_skill_id = ""
+		_layer = LAYER_STATUS if is_skill else LAYER_ITEMS
 		_set_feedback("", true)
 		_refresh()
+		if is_skill:
+			_workspace.set_deferred("scroll_vertical", _skill_list_scroll)
 		return true
 	if _layer != LAYER_MAIN:
 		_layer = LAYER_MAIN
@@ -249,6 +257,7 @@ func _select_layer(next_layer: String) -> void:
 	UIStyle.haptic_tap()
 	AudioManager.play_sfx("confirm")
 	_pending_item_id = ""
+	_pending_skill_id = ""
 	_layer = next_layer
 	_set_feedback("", true)
 	_workspace.scroll_horizontal = 0
@@ -259,7 +268,7 @@ func _select_layer(next_layer: String) -> void:
 func _on_back_pressed() -> void:
 	UIStyle.haptic_tap()
 	AudioManager.play_sfx("cancel")
-	if _layer == LAYER_ITEM_TARGET:
+	if _layer in [LAYER_ITEM_TARGET, LAYER_SKILL_TARGET]:
 		handle_back()
 	else:
 		close_menu()
@@ -285,6 +294,8 @@ func _refresh() -> void:
 			_menu_views._build_items_view()
 		LAYER_ITEM_TARGET:
 			_menu_views._build_item_target_view()
+		LAYER_SKILL_TARGET:
+			_menu_views._build_skill_target_view()
 		LAYER_EQUIPMENT:
 			_menu_views._build_equipment_view()
 		LAYER_STATUS:
@@ -301,6 +312,8 @@ func _refresh() -> void:
 
 func _update_nav_styles() -> void:
 	var active_nav := LAYER_ITEMS if _layer == LAYER_ITEM_TARGET else _layer
+	if _layer == LAYER_SKILL_TARGET:
+		active_nav = LAYER_STATUS
 	for key in _nav_buttons.keys():
 		var button: Button = _nav_buttons[key]
 		var selected := str(key) == active_nav
@@ -328,7 +341,7 @@ func _style_nav(button: Button, selected: bool) -> void:
 
 
 func _update_title_and_back() -> void:
-	_back_button.text = "返回道具栏" if _layer == LAYER_ITEM_TARGET else "退出"
+	_back_button.text = "返回道具栏" if _layer == LAYER_ITEM_TARGET else ("返回技能" if _layer == LAYER_SKILL_TARGET else "退出")
 	match _layer:
 		LAYER_MAIN:
 			_page_title.text = "队伍总览"
@@ -337,6 +350,8 @@ func _update_title_and_back() -> void:
 		LAYER_ITEM_TARGET:
 			var item_name := str(DataDB.items.get(_pending_item_id, {}).get("name", "道具"))
 			_page_title.text = "使用 %s" % item_name
+		LAYER_SKILL_TARGET:
+			_page_title.text = "使用 %s" % str(DataDB.skills[_pending_skill_id].name)
 		LAYER_EQUIPMENT:
 			_page_title.text = "装备"
 		LAYER_STATUS:
@@ -389,6 +404,44 @@ func _apply_item_to_hero(hero_id: String) -> void:
 		_pending_item_id = ""
 		_layer = LAYER_ITEMS
 	_refresh()
+
+
+func _begin_skill_target(caster_id: String, skill_id: String) -> void:
+	if _layer != LAYER_STATUS or _selected_id != caster_id:
+		return
+	var targets := GameState.field_skill_targets(skill_id)
+	if targets.is_empty() or DataDB.skills[skill_id].target == "all-allies":
+		_cast_field_skill(skill_id, "")
+		return
+	UIStyle.haptic_tap()
+	AudioManager.play_sfx("confirm")
+	_pending_skill_id = skill_id
+	_skill_list_scroll = _workspace.scroll_vertical
+	_layer = LAYER_SKILL_TARGET
+	_set_feedback("", true)
+	_workspace.scroll_vertical = 0
+	_refresh()
+
+
+func _apply_skill_to_hero(skill_id: String, hero_id: String) -> void:
+	if _layer != LAYER_SKILL_TARGET or _pending_skill_id != skill_id:
+		return
+	_cast_field_skill(skill_id, hero_id)
+
+
+func _cast_field_skill(skill_id: String, hero_id: String) -> void:
+	UIStyle.haptic_tap()
+	var result := GameState.cast_field_skill(_selected_id, skill_id, hero_id)
+	var ok := bool(result.get("ok", false))
+	AudioManager.play_sfx("confirm" if ok else "cancel")
+	_set_feedback(str(result.get("message", "")), ok)
+	var return_to_skill_list := ok and _layer == LAYER_SKILL_TARGET
+	if return_to_skill_list:
+		_pending_skill_id = ""
+		_layer = LAYER_STATUS
+	_refresh()
+	if return_to_skill_list:
+		_workspace.set_deferred("scroll_vertical", _skill_list_scroll)
 
 
 func _equip(equipment_id: String) -> void:
