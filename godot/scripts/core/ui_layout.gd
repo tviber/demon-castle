@@ -44,8 +44,8 @@ static func is_compact(context: Node) -> bool:
 
 
 static func design_scale(context: Node) -> float:
-	if is_portrait(context) and OS.has_feature("android"):
-		var dpi := maxf(160.0, float(DisplayServer.screen_get_dpi()))
+	if is_portrait(context) and (OS.has_feature("android") or context.get_window().has_meta("test_dpi")):
+		var dpi := maxf(160.0, float(context.get_window().get_meta("test_dpi", DisplayServer.screen_get_dpi())))
 		var design_width := clampf(window_size(context).x * 160.0 / dpi, 320.0, 540.0)
 		return viewport_size(context).x / design_width
 	var stretch := window_to_viewport_scale(context)
@@ -71,6 +71,9 @@ static func is_portrait(context: Node) -> bool:
 
 
 static func portrait_safe_rect(context: Node, view_size: Vector2) -> Rect2:
+	if context.get_window().has_meta("test_safe_fraction"):
+		var safe: Rect2 = context.get_window().get_meta("test_safe_fraction")
+		return Rect2(safe.position * view_size, safe.size * view_size)
 	if not OS.has_feature("android"):
 		return Rect2(Vector2.ZERO, view_size)
 	var window := context.get_window()
@@ -110,5 +113,40 @@ static func add_portrait_dock(parent: Control) -> Panel:
 
 
 static func fit_portrait_dock(panel: Control, dock: Rect2, view_size: Vector2) -> void:
-	panel.position = Vector2(0, dock.position.y)
-	panel.size = Vector2(view_size.x, view_size.y - dock.position.y)
+	# Godot rounds the stretched viewport and the canvas independently. Bleed
+	# the opaque surface past all three edges, not the safe touch coordinates.
+	var bleed := Vector2(2, 2)
+	panel.position = Vector2(-bleed.x, floorf(dock.position.y))
+	panel.size = view_size.ceil() + bleed - panel.position
+
+
+# A preferred extent is a ceiling, never a minimum captured before OS rotation.
+# A zero axis follows content; only scale if the natural minimum still cannot fit.
+static func bind_panel(host: Control, panel: PanelContainer, preferred: Vector2, inset := Vector2(12, 12), at_bottom := false) -> void:
+	var fit := func() -> void:
+		if not panel.is_inside_tree() or host.size.x < 1 or host.size.y < 1:
+			return
+		var safe := portrait_safe_rect(host, host.size)
+		var available := (safe.size - inset * 2).max(Vector2.ONE)
+		var extent := preferred.min(available).max(panel.get_combined_minimum_size()).max(Vector2.ONE)
+		var ratio := minf(1.0, minf(available.x / extent.x, available.y / extent.y))
+		panel.size = extent
+		panel.scale = Vector2.ONE * ratio
+		panel.position = (safe.get_center() - extent * ratio * 0.5).floor()
+		if at_bottom:
+			panel.position.y = floorf(safe.end.y - inset.y - extent.y * ratio)
+	host.resized.connect(fit)
+	panel.minimum_size_changed.connect(fit)
+	fit.call()
+
+
+# Depend on the available parent width, never the row's own intrinsic minimum.
+static func adaptive_row(host: Control, stack_below: float = 440.0) -> BoxContainer:
+	var row := BoxContainer.new()
+	var adapt := func() -> void:
+		if is_instance_valid(row):
+			row.vertical = host.size.x < stack_below
+	host.resized.connect(adapt)
+	row.tree_exiting.connect(host.resized.disconnect.bind(adapt), CONNECT_ONE_SHOT)
+	adapt.call()
+	return row

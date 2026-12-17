@@ -401,20 +401,13 @@ static func make_scrim(alpha: float = 0.60) -> ColorRect:
 
 
 static func add_centered_panel(
-	host: Control, minimum: Vector2, separation: int, dim: float = 0.24, dock_right: bool = false
+	host: Control, preferred: Vector2, separation: int, dim: float = 0.24
 ) -> VBoxContainer:
 	host.add_child(make_scrim(dim))
-	var frame := HBoxContainer.new()
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame.alignment = BoxContainer.ALIGNMENT_END if dock_right else BoxContainer.ALIGNMENT_CENTER
-	if dock_right:
-		frame.offset_right = -22.0
-	host.add_child(frame)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = minimum
-	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	panel.add_theme_stylebox_override("panel", indigo_frame())
-	frame.add_child(panel)
+	host.add_child(panel)
+	UILayout.bind_panel(host, panel, preferred)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", separation)
 	panel.add_child(content)
@@ -423,7 +416,7 @@ static func add_centered_panel(
 
 static func add_service_footer(content: VBoxContainer, caption: String, close: Callable) -> Label:
 	content.add_child(indigo_rule())
-	var footer := HBoxContainer.new()
+	var footer := UILayout.adaptive_row(content, 410)
 	footer.add_theme_constant_override("separation", 12)
 	content.add_child(footer)
 	var feedback := make_label("", 16, SAGE)
@@ -434,6 +427,7 @@ static func add_service_footer(content: VBoxContainer, caption: String, close: C
 	footer.add_child(feedback)
 	var button := action(caption, PRIMARY_ACTION_FONT)
 	button.custom_minimum_size = Vector2(150, 44)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	apply_button_icon(button, "back", 18)
 	indigo_action(button, true)
@@ -526,6 +520,14 @@ static func action(caption: String, font_size: int = ACTION_FONT) -> Button:
 	button.text = caption
 	button.add_theme_font_override("font", get_heading_font())
 	button.add_theme_font_size_override("font_size", font_size)
+	return button
+
+
+static func row_action(caption: String, width := 88, font_size := ACTION_FONT) -> Button:
+	var button := action(caption, font_size)
+	button.custom_minimum_size = Vector2(width, 44)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	return button
 
 

@@ -26,12 +26,72 @@ func touch(point: Vector2, pressed: bool) -> InputEventScreenTouch:
 	return event
 
 
+func button_in(root: Node, caption: String) -> Button:
+	for button: Button in root.find_children("*", "Button", true, false):
+		if button.text == caption and button.is_visible_in_tree():
+			return button
+	assert(false, "Missing action: " + caption)
+	return null
+
+
+func check_bounds(control: Control) -> void:
+	var safe := Layout.portrait_safe_rect(self, Layout.viewport_size(self))
+	assert(control.is_visible_in_tree() and control.size.x > 0 and control.size.y > 0)
+	assert(safe.grow(1).encloses(control.get_global_rect()), str(control, control.get_global_rect(), safe))
+	var parent := control.get_parent()
+	while parent is Control:
+		if parent.clip_contents:
+			assert(parent.get_global_rect().grow(1).encloses(control.get_global_rect()), str(control, control.get_global_rect(), " clipped by ", parent.get_global_rect()))
+		parent = parent.get_parent()
+
+
+func click(button: Button) -> void:
+	check_bounds(button)
+	var point := button.get_global_rect().get_center()
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		get_window().push_input(event, true)
+
+
+func check_settings(root: Node) -> void:
+	for control in root.find_children("*", "Control", true, false):
+		if control is Button or control is HSlider:
+			check_bounds(control)
+	for slider: HSlider in root.find_children("*", "HSlider", true, false):
+		slider.value = 50
+		click(button_in(slider.get_parent(), "＋"))
+		assert(slider.value == 60)
+		click(button_in(slider.get_parent(), "－"))
+		assert(slider.value == 50)
+
+
+func check_dock(panel: Control) -> void:
+	var rect := panel.get_global_rect()
+	var view := Layout.viewport_size(self)
+	assert(rect.position.x < 0 and rect.end.x > view.x and rect.end.y > view.y)
+
+
+func check_items(menu: Control) -> void:
+	var actions: Array[Button] = []
+	for button: Button in menu._content_box.find_children("*", "Button", true, false):
+		if button.text == "使用":
+			actions.append(button)
+			check_bounds(button)
+			assert(absf(button.get_rect().get_center().y - button.get_parent().size.y / 2) <= 1)
+	assert(actions.size() == 2 and actions[0].size == actions[1].size)
+	assert(actions[0].size.y >= 44 and actions[0].size.y < actions[1].get_parent().size.y)
+
+
 func run() -> void:
 	var window := get_window()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshots="):
 			screenshots = arg.trim_prefix("--screenshots=")
-	window.size = Vector2i(390, 844)
+	window.size = Vector2i(2048, 922)
+	window.set_meta("test_dpi", 460)
 	assert(not Display.supported(window))
 	assert(not Layout.is_portrait(self))
 	window.set_meta("test_mobile_layout", true)
@@ -45,11 +105,33 @@ func run() -> void:
 	main._show_settings()
 	var toggle := main._modal_overlay.find_child("PortraitMode", true, false) as CheckButton
 	toggle.set_pressed_no_signal(false)
-	toggle.button_pressed = true
+	await sample("settings-landscape")
+	check_settings(main._modal_overlay)
+	click(toggle)
+	await sample("rotation-pending")
+	window.size = Vector2i(922, 2048)
+	await sample("settings-rotated")
+	check_settings(main._modal_overlay)
 	Display.apply(window, false)
 	Display.restore(window)
 	await sample("title-settings")
 	assert(Layout.is_portrait(self))
+	check_settings(main._modal_overlay)
+	click(button_in(main._modal_overlay, "导入存档"))
+	await sample("import")
+	var editor := main._modal_overlay.find_child("SaveTransferText", true, false) as TextEdit
+	editor.text = "not json"
+	click(button_in(main._modal_overlay, "导入存档"))
+	window.size = Vector2i(1039, 2309)
+	await sample("invalid-import")
+	assert(editor.text == "not json")
+	click(button_in(main._modal_overlay, "返回"))
+	await sample("settings-362")
+	check_settings(main._modal_overlay)
+	click(button_in(main._modal_overlay, "返回"))
+	assert(main._modal_overlay == null)
+	window.remove_meta("test_dpi")
+	window.size = Vector2i(390, 844)
 	main._start_world()
 	await sample("dialogue")
 	var world: Node = main.world
@@ -103,10 +185,31 @@ func run() -> void:
 	world._unhandled_input(touch(p, false))
 	window.size = Vector2i(390, 844)
 	await sample("exploration")
+	window.set_meta("test_safe_fraction", Rect2(0.025, 0.037, 0.96, 0.91))
+	window.size = Vector2i(391, 869)
+	await sample("dock-odd")
+	check_dock(hud._portrait_panel)
+	check_bounds(hud._map_button)
+	check_bounds(hud._menu_button)
+	assert(hud._map_button.size == hud._menu_button.size)
 	world._open_map()
 	await sample("map")
 	assert(world._overlay_open and not hud._root.visible)
-	world._close_overlay()
+	var map: Control = world._active_overlay
+	assert(map._switch.get_global_rect().position.y >= map._map.get_global_rect().end.y)
+	click(map._switch)
+	assert(map._upper)
+	window.size = Vector2i(869, 391)
+	await sample("map-landscape")
+	assert(map._upper and map._switch.get_global_rect().end.y <= map._map.get_global_rect().position.y)
+	window.size = Vector2i(391, 869)
+	await sample("map-return")
+	assert(map._upper)
+	click(button_in(map, "返回"))
+	assert(not world._overlay_open)
+	window.remove_meta("test_safe_fraction")
+	window.size = Vector2i(390, 844)
+	await sample("restore")
 	var choices := Services.new()
 	world._open_overlay(choices)
 	choices.show_npc(DataDB.original_npc("npc-s022-00"))
@@ -118,10 +221,50 @@ func run() -> void:
 	world._open_menu()
 	await sample("party-menu")
 	assert(world._overlay_open and world._active_overlay._menu_columns.vertical)
-	world._active_overlay._select_layer("system")
+	window.set_meta("test_dpi", 460)
+	window.size = Vector2i(922, 2048)
+	GameState.inventory = {"potion": 2, "golden-potion": 1}
+	world._active_overlay._select_layer("items")
+	await sample("items")
+	var menu: Control = world._active_overlay
+	check_items(menu)
+	window.size = Vector2i(1280, 720)
+	await sample("items-landscape")
+	check_items(menu)
+	window.size = Vector2i(922, 2048)
+	await sample("items-rotated")
+	click(button_in(menu, "使用"))
+	assert(menu._layer == "item_target")
+	await sample("target")
+	check_bounds(button_in(menu, "返回道具栏"))
+	var use := button_in(menu, "使用")
+	menu._workspace.ensure_control_visible(use)
+	menu._workspace.scroll_vertical += 6
+	await sample("target-scroll")
+	GameState.party["kong"]["hp"] = 1
+	click(use)
+	assert(GameState.item_count("potion") == 1)
+	await sample("consumed")
+	menu._select_layer("system")
 	await sample("party-settings")
 	assert(world._active_overlay.find_child("PortraitMode", true, false) != null)
-	world._close_overlay()
+	for caption in ["竖屏掌机模式", "导入存档", "导出存档（并复制）"]:
+		var action := button_in(menu, caption)
+		menu._workspace.ensure_control_visible(action)
+		# Scroll past the fractional device-pixel edge, as a swipe would.
+		menu._workspace.scroll_vertical += 6
+		await sample("scroll-" + caption)
+		check_bounds(action)
+	click(button_in(menu, "地图"))
+	await sample("menu-map")
+	map = world._active_overlay
+	click(map._switch)
+	assert(map._upper)
+	click(button_in(map, "返回"))
+	assert(not world._overlay_open)
+	window.remove_meta("test_dpi")
+	window.size = Vector2i(390, 844)
+	await sample("prebattle")
 	main._start_battle("prologue-hall-mobs", {"room_id": "gate-hall"})
 	var battle: Control = main.battle_scene
 	for i in range(320):
@@ -143,6 +286,7 @@ func run() -> void:
 	assert(battle._auto_button.position.is_equal_approx(slot.position * scale))
 	assert(battle._auto_button.get_global_rect().is_equal_approx(map_canvas_rect))
 	assert(battle._ui._portrait_panel.visible)
+	check_dock(battle._ui._portrait_panel)
 	assert(battle._command_box.find_children("*", "GridContainer", true, false).size() == 1)
 	battle._on_attack_pressed()
 	await sample("battle-target")

@@ -381,16 +381,23 @@ func _build_touch_controls() -> void:
 	_menu_button.focus_mode = Control.FOCUS_NONE
 	_menu_button.add_theme_constant_override("h_separation", 8)
 	UIStyle.apply_button_icon(_menu_button, "settings", 18)
-	_menu_button.add_theme_stylebox_override("normal", _make_hud_action_style(Color(0.06, 0.05, 0.09, 0.80), Color(UIStyle.GOLD, 0.34), 12))
-	_menu_button.add_theme_stylebox_override("hover", _make_hud_action_style(Color(0.11, 0.09, 0.14, 0.88), Color(UIStyle.GOLD, 0.65), 12))
-	_menu_button.add_theme_stylebox_override("pressed", _make_hud_action_style(Color(0.18, 0.14, 0.10, 0.92), UIStyle.GOLD_BRIGHT, 12))
-	_menu_button.add_theme_stylebox_override("disabled", _make_hud_action_style(Color(0.05, 0.04, 0.07, 0.45), Color(UIStyle.GOLD, 0.12), 12))
+	_style_menu_action(false)
 	_menu_button.pressed.connect(_on_menu_pressed)
 	_root.add_child(_menu_button)
 	_map_button = UIStyle.make_button("地图", func() -> void: map_requested.emit())
 	_map_button.name = "MapButton"
 	_map_button.focus_mode = Control.FOCUS_NONE
 	_root.add_child(_map_button)
+
+
+func _style_menu_action(portrait: bool) -> void:
+	if portrait:
+		UIStyle.indigo_action(_menu_button)
+		return
+	_menu_button.add_theme_stylebox_override("normal", _make_hud_action_style(Color(0.06, 0.05, 0.09, 0.80), Color(UIStyle.GOLD, 0.34), 12))
+	_menu_button.add_theme_stylebox_override("hover", _make_hud_action_style(Color(0.11, 0.09, 0.14, 0.88), Color(UIStyle.GOLD, 0.65), 12))
+	_menu_button.add_theme_stylebox_override("pressed", _make_hud_action_style(Color(0.18, 0.14, 0.10, 0.92), UIStyle.GOLD_BRIGHT, 12))
+	_menu_button.add_theme_stylebox_override("disabled", _make_hud_action_style(Color(0.05, 0.04, 0.07, 0.45), Color(UIStyle.GOLD, 0.12), 12))
 
 
 func _build_room_banner() -> void:
@@ -572,6 +579,7 @@ func _apply_responsive_layout() -> void:
 
 	var portrait := UILayout.is_portrait(self)
 	_portrait_panel.visible = portrait
+	_style_menu_action(portrait)
 	var stick_style := _stick_base.get_theme_stylebox("panel") as StyleBoxFlat
 	stick_style.set_border_width_all(1 if portrait else 0)
 	if portrait:
