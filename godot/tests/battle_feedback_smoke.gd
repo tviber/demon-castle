@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _run_feedback_checks()
 	await _run_battle_ui_checks()
 	await _seeded_replay_checks()
+	await _legacy_rescue_battle()
 	if _failures.is_empty():
 		print("BATTLE_FEEDBACK_OK")
 		get_tree().quit(0)
@@ -176,6 +177,42 @@ func _run_feedback_checks() -> void:
 
 	await get_tree().create_timer(0.35).timeout
 	_check(_fx_layer.get_child_count() == 0, "temporary impact effects clean themselves up")
+
+
+func _legacy_rescue_battle() -> void:
+	GameState.new_game()
+	GameState.enter_room("orig-50", Vector2i(10, 13), false, 105)
+	GameState.flags.merge({"joined-simpe": true, "sigilFire": true, "original-event-55": true})
+	GameState.recruit_hero("simpe", 24, false).hp = 215
+	GameState.party.kong.hp = 0
+	GameState.party.helen.hp = 40
+	GameState.active_party = ["kong", "simpe"]
+	var raw := GameState.export_save_json()
+	_check(GameState.import_save_json(raw, false).ok and GameState.load_game()
+		and GameState.save_game() and GameState.load_game() and GameState.active_party == ["kong", "helen"]
+		and GameState.party.kong.hp == 0 and GameState.party.helen.hp == 40,
+		"legacy rescue promotes the living reserve once without healing the leader")
+	var battle = BattleScene.instantiate()
+	battle.setup("gate-patrol", {"battle_seed": 147, "pacing": 0.05})
+	add_child(battle)
+	_check(await _until(func() -> bool: return battle._waiting_for_command or battle.finished)
+		and battle._waiting_for_command and battle.active_uid == "ally-helen",
+		"the migrated party can act in the next battle")
+	battle.queue_free()
+	await get_tree().process_frame
+	var old: Dictionary = JSON.parse_string(raw)
+	old.party.helen.hp = 0
+	_check(GameState.import_save_json(JSON.stringify(old)).ok and GameState.save_game() and GameState.load_game()
+		and GameState.active_party == ["kong"] and GameState.party.kong.hp == 1 and GameState.party.helen.hp == 0,
+		"last living rescue removed with no reserve restores only one HP")
+	old.party.simpe.hp = 0
+	_check(GameState.import_save_json(JSON.stringify(old)).ok and GameState.party.kong.hp == 0,
+		"already defeated legacy party stays defeated")
+	old.party.simpe.hp = 215
+	old.active_party = ["kong"]
+	old.party.helen.hp = 40
+	_check(GameState.import_save_json(JSON.stringify(old)).ok and GameState.active_party == ["kong"]
+		and GameState.party.kong.hp == 0, "removing a benched rescue does not change the formation")
 
 
 func _run_battle_ui_checks() -> void:

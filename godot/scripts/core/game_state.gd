@@ -877,6 +877,7 @@ func _validated_payload(parsed: Dictionary) -> Dictionary:
 		return saved
 	var saved_flags: Dictionary = saved["flags"]
 	var bag: Dictionary = saved["equipment_bag"]
+	var removed_living_active := false
 	for id in RESCUE_FLAGS:
 		var joined := "joined-" + str(id)
 		if not saved_flags.get(joined, false) and not RESCUE_FLAGS[id].any(func(key): return saved_flags.get(key, false)):
@@ -885,6 +886,8 @@ func _validated_payload(parsed: Dictionary) -> Dictionary:
 		if not saved["party"].has(id):
 			continue
 		var hero: Dictionary = saved["party"][id]
+		if id in saved["active_party"] and hero.hp > 0:
+			removed_living_active = true
 		for item in hero["equipment"].values():
 			if not item.is_empty():
 				bag[item] = int(bag.get(item, 0)) + 1
@@ -892,9 +895,27 @@ func _validated_payload(parsed: Dictionary) -> Dictionary:
 		saved["legacy_" + id] = hero
 		saved["party"].erase(id)
 		saved["active_party"] = saved["active_party"].filter(func(member): return member != id)
-		if saved["active_party"].is_empty():
-			saved["active_party"].append("kong")
+	if removed_living_active:
+		_preserve_playable_lineup(saved["party"], saved["active_party"])
 	return saved
+
+
+# Do not turn a playable legacy save into an automatic defeat. A party that
+# was already defeated must not be healed merely by loading or importing it.
+func _preserve_playable_lineup(heroes: Dictionary, lineup: Array) -> void:
+	var reserve := ""
+	for id in DataDB.character_order:
+		if not heroes.has(id) or heroes[id].hp <= 0:
+			continue
+		if id in lineup:
+			return
+		if reserve.is_empty() and not RESCUE_FLAGS.has(id):
+			reserve = id
+	if reserve.is_empty():
+		reserve = "kong"
+		heroes[reserve].hp = 1
+	if reserve not in lineup:
+		lineup.append(reserve)
 
 
 func _restore_incompatible_equipment_to_bag() -> void:
