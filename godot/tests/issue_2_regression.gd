@@ -38,6 +38,8 @@ func _ready() -> void:
 	await _services()
 	await _secret_book_gate()
 	await _battle_target()
+	if _world != null:
+		await _map_scenery_depth()
 	if _failures.is_empty():
 		print("ISSUE_2_REGRESSION_OK")
 	else:
@@ -304,7 +306,7 @@ func _hut_depth() -> void:
 		return
 	# Compare overlapping artwork shared by both poses, not the actor names or tree order.
 	var saved := player.position
-	for side in [-1, 1]:
+	for side in [-1, 0, 1]:
 		player.position = asura.position + Vector2(0, side * _world.tile_size)
 		_world._camera.position = player.position
 		_world._camera.reset_smoothing()
@@ -340,6 +342,96 @@ func _hut_depth() -> void:
 		_check(overlap > 20 and correct > overlap * 0.6, "wrong front actor %s: %d/%d" % [front.name, correct, overlap])
 	player.position = saved
 	_world._camera.position = saved
+	_world._camera.reset_smoothing()
+
+
+func _map_scenery_depth() -> void:
+	var cases := [
+		["orig-46", 46, Vector2i(15, 8), Vector2i(15, 9), "gold-lamp_15_9"],
+		["catacomb-cistern", 14, Vector2i(10, 8), Vector2i(10, 8), "gold-lamp_10_9"],
+		["orig-40", 40, Vector2i(7, 18), Vector2i(7, 18), "altar-candle_7_22"],
+	]
+	for fixture: Array in cases:
+		_world._activate_room(fixture[0], fixture[2], "down", false, false, false, false, fixture[1])
+		await get_tree().process_frame
+		_world.debug_suppress_wandering = true
+		_world._spawn_roam_monsters()
+		_check(_world.player_tile == fixture[2], "scenery fixture relocated: " + str(fixture))
+		var layer := _world.get_node_or_null("RoomScenery") as Node2D
+		var prop := layer.get_node_or_null(fixture[4]) as Node2D if layer != null else null
+		_check(prop != null and layer.y_sort_enabled and layer.z_index == 0, "missing sorted scenery: " + str(fixture))
+		if prop == null:
+			continue
+		var top := prop.get_child(0) as Sprite2D
+		var side := int(_world.tile_size)
+		_check(top.texture.get_image().get_pixel(0, 0).a == 0.0 and
+			top.texture.get_image().get_pixel(side / 2, side / 2).a == 1.0,
+			"lamp mask edits background or loses center: " + str(fixture))
+		if fixture[2] != fixture[3]:
+			await _press_map_key(KEY_DOWN)
+			await _settle_world()
+			_check(_world.player_tile == fixture[3], "laboratory lamp changed the actual walkable lane")
+			await _press_map_key(KEY_DOWN)
+			await _settle_world()
+			_check(_world.player_tile == fixture[3], "laboratory lamp base no longer blocks by map geometry")
+			if DisplayServer.get_name() != "headless":
+				await _expect_lamp_pixels(prop, top)
+			var source: Texture2D = _world._room_sprite.texture
+			var swapped := source.duplicate()
+			var cells: PackedInt32Array = source.layout.duplicate()
+			cells[1 + 9 * cells[0] + 15] = cells[1]
+			swapped.layout = cells
+			layer.rebuild(_world.room, swapped)
+			_check(layer.get_node_or_null(fixture[4]) == null, "stale scenery must not cover changed layout tiles")
+			layer.rebuild(_world.room, source)
+			_check(layer.get_node_or_null(fixture[4]) != null, "restoring the baked chain restores scenery")
+		_world.debug_suppress_wandering = false
+
+
+func _expect_lamp_pixels(prop: Node2D, top: Sprite2D) -> void:
+	var player: Node2D = _world._player
+	var original := player.position
+	var side := int(_world.tile_size)
+	# The exact screenshot position is followed by a synthetic lower-depth
+	# pose. The lamp's base tile itself remains non-walkable.
+	for south: bool in [false, true]:
+		player.position = prop.position + Vector2(0, 1) if south else original
+		_world._camera.position = player.position
+		_world._camera.reset_smoothing()
+		await get_tree().process_frame
+		var corner := Vector2i(top.get_global_transform_with_canvas().origin) - Vector2i.ONE * (side / 2)
+		await RenderingServer.frame_post_draw
+		var combined := get_viewport().get_texture().get_image()
+		prop.hide()
+		await RenderingServer.frame_post_draw
+		var no_scenery := get_viewport().get_texture().get_image()
+		player.hide()
+		await RenderingServer.frame_post_draw
+		var empty := get_viewport().get_texture().get_image()
+		player.show()
+		prop.show()
+		var mask := top.texture.get_image()
+		var area := Rect2i(corner, Vector2i.ONE * side).intersection(Rect2i(Vector2i.ZERO, combined.get_size()))
+		var covered := 0
+		var uncovered := 0
+		var wrong := 0
+		for y in range(area.position.y, area.end.y):
+			for x in range(area.position.x, area.end.x):
+				var back := empty.get_pixel(x, y)
+				var hero := no_scenery.get_pixel(x, y)
+				if hero == back:
+					continue
+				var pixel := combined.get_pixel(x, y)
+				if mask.get_pixel(x - corner.x, y - corner.y).a > 0.0 and not south:
+					covered += 1
+					wrong += int(pixel != back)
+				else:
+					uncovered += 1
+					wrong += int(pixel != hero)
+		print("LAMP_DEPTH south=", south, " hidden=", covered, " visible=", uncovered, " wrong=", wrong)
+		_check(wrong <= 3 and uncovered > 20 and (south or covered > 20), "scenery/depth mismatch")
+	player.position = original
+	_world._camera.position = original
 	_world._camera.reset_smoothing()
 
 

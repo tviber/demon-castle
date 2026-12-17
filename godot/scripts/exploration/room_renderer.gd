@@ -20,6 +20,8 @@ const FAIRY_PALETTES := {
 const FAIRY_FRAMES := [Rect2(0, 60, 18, 30), Rect2(18, 60, 18, 30)]
 var _fairy_textures: Dictionary = {}
 var _maze_tiles: Node2D
+const ROOM_SCENERY := preload("res://scripts/exploration/room_scenery.gd")
+var _scenery: Node2D
 var _darkness: Sprite2D
 var _drawn_cells: Array = []
 
@@ -65,6 +67,10 @@ func _build_world() -> void:
 	# Sort ground anchors across both groups and the player. Each holder is
 	# atomic: shadows, sprite offsets and idle bobbing never change depth.
 	exp.y_sort_enabled = true
+	_scenery = ROOM_SCENERY.new()
+	_scenery.name = "RoomScenery"
+	_scenery.y_sort_enabled = true
+	exp.add_child(_scenery)
 	exp._marker_layer = Node2D.new()
 	exp._marker_layer.name = "RoomMarkers"
 	exp._marker_layer.y_sort_enabled = true
@@ -151,6 +157,8 @@ func _rebuild_room(preserve_roamers: bool = false) -> void:
 
 	exp._room_sprite.texture = DataDB.scene_art(str(exp.room.get("background", "")))
 	exp._room_sprite.position = Vector2.ZERO
+	_scenery.rebuild(exp.room, exp._room_sprite.texture)
+	_scenery.apply_map_patches(exp._rules.patches())
 
 	_rebuild_markers()
 	if preserve_roamers:
@@ -205,6 +213,7 @@ func _rebuild_tile_patches() -> void:
 	if cells == _drawn_cells and (cells.is_empty() or is_instance_valid(_maze_tiles)):
 		return
 	_drawn_cells = cells
+	_scenery.apply_map_patches(cells)
 	if is_instance_valid(_maze_tiles):
 		_maze_tiles.get_parent().remove_child(_maze_tiles)
 		_maze_tiles.queue_free()

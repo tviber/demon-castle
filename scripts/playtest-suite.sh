@@ -19,6 +19,7 @@ python3 scripts/audit_original_dialogue_faces.py
 python3 scripts/build_original_services.py --check --place
 python3 scripts/build_battle_backgrounds.py --check
 python3 scripts/build_final_maze.py --check
+python3 scripts/build_room_scenery.py --check
 source "$root/scripts/playtest-common.sh"
 playtest_init DCRegression
 playtest_import
