@@ -783,8 +783,75 @@ func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
 		"fixture_flags": ["original-event-36", "iceApostleDefeated"], "steps": rows, "passed": not failed}
 
 
+# Read the actual rendered atlas regions, independently of WorldRules.patches().
+func _map_tiles() -> Dictionary:
+	var tiles := {}
+	var layer: Node = world._room_sprite.get_node_or_null("SceneMazeWalls")
+	if layer != null:
+		for sprite: Sprite2D in layer.get_children():
+			var side := int(world.tile_size)
+			var source := Vector2i(sprite.region_rect.position) / side
+			tiles[Vector2i(sprite.position) / side] = source.x + source.y * (sprite.texture.get_width() / side)
+	return tiles
+
+
+func run_map_state(runner: Node, screenshots: String) -> Dictionary:
+	host = runner
+	GameState.new_game()
+	GameState.enter_room("orig-50", Vector2i(4, 5), false, 106)
+	await _boot()
+	var before := GameState.gold
+	if _expect("memory hut fixture", await _ready() and _where("orig-50", 106, 4, 5)):
+		await _tap(KEY_LEFT)
+		_expect("source chest pays once without moving", GameState.gold == before + 3000 and
+			world._hud.is_message_open() and _where("orig-50", 106, 4, 5))
+		await _dismiss()
+		await _walk("LL", "orig-50", 106, 4, 5)
+		_expect("open chest is solid, not a second interaction", GameState.gold == before + 3000 and
+			world._interaction_at(Vector2i(3, 5)).is_empty() and
+			not world._rules.is_tile_walkable_in(world.room, Vector2i(3, 5)))
+		await _shot(screenshots, "open-chest")
+	main.queue_free()
+	await host.get_tree().process_frame
+	# A v0.0.7 save could be written with the player standing inside the chest.
+	GameState.player_tile = Vector2i(3, 5)
+	_expect("save overlapping fixture", GameState.save_game() and GameState.load_game())
+	await _boot()
+	_expect("old save resolves to a safe tile without a second payout", await _ready() and
+		world.player_tile != Vector2i(3, 5) and world._rules.is_tile_walkable_in(world.room, world.player_tile)
+		and GameState.gold == before + 3000)
+	_expect("same map in scene 104 has no phantom chest",
+		world._rules.is_tile_walkable_in(DataDB.room("orig-50", 104), Vector2i(3, 5)))
+	main.queue_free()
+	await host.get_tree().process_frame
+	for enabled in [false, true]:
+		GameState.new_game()
+		GameState.flags["original-event-97"] = enabled
+		GameState.enter_room("clock-bell", Vector2i(38, 11), false, 10)
+		_expect("reload switch fixture", GameState.save_game() and GameState.load_game())
+		await _boot()
+		var expected := {Vector2i(40, 11): 131, Vector2i(41, 11): 131} if enabled else {}
+		_expect("switch repairs only the source stone bridge", await _ready() and
+			_map_tiles() == expected)
+		await _shot(screenshots, "bridge-" + str(enabled))
+		if enabled:
+			await _walk("R", "clock-bridge", 11, 1, 8)
+			await _walk("L", "clock-bell", 10, 38, 11)
+			_expect("bridge is rebuilt on return", _map_tiles() == expected)
+		else:
+			await _walk("R", "clock-bell", 10, 38, 11)
+		main.queue_free()
+		await host.get_tree().process_frame
+	return {"id": "map-state", "group": "feedback", "fixture": ["orig-50", "clock-bell"],
+		"steps": rows, "passed": not failed}
+
+
 func run_scenery_portraits(runner: Node, screenshots: String) -> Dictionary:
 	host = runner
+	var stairs := {Vector2i(6, 11): 0, Vector2i(7, 11): 0}
+	for y in range(8, 11):
+		stairs[Vector2i(6, y)] = 283
+		stairs[Vector2i(7, y)] = 285
 	for x in [6, 7]:
 		for has_cross in [false, true]:
 			GameState.new_game()
@@ -803,6 +870,8 @@ func run_scenery_portraits(runner: Node, screenshots: String) -> Dictionary:
 					_expect("missing cross gives the original hint", world._hud.is_message_open() and
 						world._hud.dialogue.body.text == "墓前有十字凹槽" and not world._overlay_open)
 				await _tap(KEY_ENTER)
+				_expect("tomb interaction redraws both stair columns only after opening",
+					_map_tiles() == (stairs if has_cross else {}))
 				_expect("inspection restores input and consumes only on success", await _ready() and
 					GameState.item_count("cross") == 0 and GameState.flags.get("original-event-66", false) == has_cross)
 				if has_cross:

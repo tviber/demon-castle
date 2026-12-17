@@ -1497,7 +1497,56 @@
         ]
       },
       "display_floor": 0,
-      "display_region": "throne"
+      "display_region": "throne",
+      "entry_patch": {
+        "scene": 4,
+        "flags": [
+          "original-event-66",
+          "door-cross-66"
+        ],
+        "patches": [
+          [
+            6,
+            8,
+            283
+          ],
+          [
+            7,
+            8,
+            285
+          ],
+          [
+            6,
+            9,
+            283
+          ],
+          [
+            7,
+            9,
+            285
+          ],
+          [
+            6,
+            10,
+            283
+          ],
+          [
+            7,
+            10,
+            285
+          ],
+          [
+            6,
+            11,
+            0
+          ],
+          [
+            7,
+            11,
+            0
+          ]
+        ]
+      }
     },
     "orig-5": {
       "id": "orig-5",
@@ -5855,6 +5904,24 @@
         "scenes": [
           10,
           102
+        ]
+      },
+      "entry_patch": {
+        "scene": 10,
+        "flags": [
+          "original-event-97"
+        ],
+        "patches": [
+          [
+            41,
+            11,
+            131
+          ],
+          [
+            40,
+            11,
+            131
+          ]
         ]
       }
     },

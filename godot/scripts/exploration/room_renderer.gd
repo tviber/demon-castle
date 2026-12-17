@@ -330,7 +330,7 @@ func _rebuild_markers() -> void:
 					type_value = "chest"
 				elif not active:
 					continue
-			if type_value == "chest" and interactable.get("chest", {}).get("hidden", false):
+			if type_value == "chest" and not exp._rules.physical_chest(interactable):
 				continue
 			if type_value == "battle":
 				if interactable.get("hotspot", false) or not exp._rules.encounter_active(interactable):
@@ -373,6 +373,7 @@ func _add_door(location: Dictionary, lock: Dictionary) -> void:
 
 
 func open_door(flag: String) -> void:
+	_rebuild_tile_patches()
 	var door := exp._marker_layer.get_node_or_null(flag) as LockedDoor
 	if flag.begins_with("door-cross-"):
 		# A seal, not a gate drawn across the cemetery path.
