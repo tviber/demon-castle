@@ -901,7 +901,6 @@ func _begin_rescue(npc: Dictionary) -> void:
 	await _room_renderer.open_door(npc["rescue"]["flag"])
 	_hud.show_dialogue(result["pages"])
 	await _hud.message_closed
-	GameState.recruit_hero(npc["rescue"]["hero"])
 	_teleport_original_service(result)
 
 

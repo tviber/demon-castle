@@ -699,6 +699,35 @@ func run_basement_portraits(runner: Node, screenshots: String) -> Dictionary:
 		"fixture_flags": [], "steps": rows, "passed": not failed}
 
 
+func _rescue_roster_ok() -> bool:
+	return GameState.party_heroes() == ["kong", "helen"] and GameState.active_party == ["kong", "helen"]
+
+
+func _check_legacy_rescue() -> void:
+	const ITEM := "weapon-simpe-axe"
+	GameState.equipment_bag[ITEM] = 2
+	GameState.party["kong"].merge({"hp": 7, "mp": 3, "xp": 9}, true)
+	var legacy := GameState.recruit_hero("barbara", 21, false)
+	legacy["equipment"] = {"weapon": ITEM}
+	legacy["xp"] = 123
+	var raw := GameState.export_save_json()
+	_expect("title import and repeated loads restore equipment exactly once",
+		GameState.import_save_json(raw, false).ok and GameState.load_game() and _rescue_roster_ok()
+		and GameState.save_game() and GameState.load_game() and _rescue_roster_ok()
+		and GameState.equipment_bag.get(ITEM) == 3 and GameState.skills_for_hero("kong").count("kong-mend") == 1)
+	var saved: Dictionary = JSON.parse_string(GameState.export_save_json())
+	var kong: Dictionary = GameState.party["kong"]
+	_expect("earned progress retained", saved.get("legacy_barbara", {}).get("xp") == 123
+		and kong.hp == 7 and kong.mp == 3 and kong.xp == 9)
+	_expect("in-game import also restores the roster", GameState.import_save_json(raw).ok
+		and GameState.equipment_bag.get(ITEM) == 3 and _rescue_roster_ok())
+	GameState.recruit_hero("asura")
+	_expect("Asura remains playable", GameState.save_game() and GameState.load_game()
+		and GameState.active_party == ["kong", "helen", "asura"])
+	GameState.new_game()
+	_expect("archive does not leak into new games", not JSON.parse_string(GameState.export_save_json()).has("legacy_barbara"))
+
+
 func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
 	host = runner
 	GameState.new_game()
@@ -723,6 +752,8 @@ func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
 		await _tap(KEY_ENTER)
 		if _expect("finish rescue, then return to hut", await _wait_for_room("orig-50") and
 				GameState.flags.get("original-event-37", false) and GameState.current_original_scene == 50):
+			_expect("rescue starts both missions without recruiting the captive", _rescue_roster_ok()
+				and GameState.mission_state("10") == 1 and GameState.mission_state("12") == 1)
 			_portrait("kong", "好好休息")
 			await _tap(KEY_ENTER)
 			_portrait("barbara", "一起去")
@@ -730,9 +761,10 @@ func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
 			_portrait("helen", "身体很虚弱")
 			await _shot(screenshots, "hut-lesson")
 			await _dismiss()
-			_expect("Barbara grants healing once and progress survives loading", await _ready() and GameState.save_game()
-				and GameState.load_game() and GameState.party.has("barbara") and GameState.flags.get("original-event-38", false)
+			_expect("Barbara grants healing once and progress survives loading", await _ready() and _rescue_roster_ok() and GameState.save_game()
+				and GameState.load_game() and _rescue_roster_ok() and GameState.flags.get("original-event-38", false)
 				and GameState.skills_for_hero("kong").count("kong-mend") == 1)
+			_check_legacy_rescue()
 	main.queue_free()
 	await host.get_tree().process_frame
 	return {"id": "water-rescue", "group": "feedback", "fixture": ["library-seal", 31, 7, 26],
