@@ -17,6 +17,23 @@ var _shop_ref := ""
 var _scene_id := -1
 var _selling := false
 var _mode_button: Button
+var _scroll: ScrollContainer
+var _shop_panel: Control
+var _quantity_modal: Control
+var _quantity_title: Label
+var _quantity_count: Label
+var _quantity_total: Label
+var _quantity_minus: Button
+var _quantity_plus: Button
+var _quantity_all: Button
+var _quantity_cancel: Button
+var _quantity_sell: Button
+var _quantity_confirm: Callable
+var _sale_focus: Control
+var _sale_offer: Dictionary = {}
+var _sale_quantity := 1
+var _sale_serial := 0
+var _view_serial := 0
 
 
 func _ready() -> void:
@@ -27,6 +44,8 @@ func _ready() -> void:
 
 
 func open_shop(room_id: String = "", shop_mode: String = "all", title_text: String = "", shop_ref: String = "") -> void:
+	_clear_sale_offer(false)
+	_view_serial += 1
 	_room_id = room_id
 	if _room_id.is_empty():
 		_room_id = GameState.current_room
@@ -52,12 +71,15 @@ func open_shop(room_id: String = "", shop_mode: String = "all", title_text: Stri
 func close_shop() -> void:
 	if not visible:
 		return
+	_clear_sale_offer(false)
+	_view_serial += 1
 	visible = false
 	closed.emit()
 
 
 func _build_interface() -> void:
 	var content := UIStyle.add_centered_panel(self, Vector2(960, 672), 7)
+	_shop_panel = content.get_parent() as Control
 
 	var header := HFlowContainer.new()
 	content.add_child(header)
@@ -71,6 +93,9 @@ func _build_interface() -> void:
 	_mode_button = UIStyle.action("", UIStyle.PRIMARY_ACTION_FONT)
 	_mode_button.custom_minimum_size = Vector2(64, 44)
 	_mode_button.pressed.connect(func() -> void:
+		if not _sale_offer.is_empty():
+			return
+		_view_serial += 1
 		_selling = not _selling
 		_feedback.text = ""
 		_refresh()
@@ -83,6 +108,7 @@ func _build_interface() -> void:
 	content.add_child(HSeparator.new())
 
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	var scroll_wrap := Control.new()
 	scroll_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_child(scroll_wrap)
@@ -99,6 +125,7 @@ func _build_interface() -> void:
 	scroll.add_child(_stock_list)
 
 	_feedback = UIStyle.add_service_footer(content, "离开商店", close_shop)
+	_build_quantity_modal()
 
 
 func _refresh() -> void:
@@ -141,7 +168,7 @@ func _add_purchase_row(entry: Dictionary) -> void:
 	)
 
 
-func _add_stock_row(icon_id: String, title_value: String, description: String, price: int, buy_action: Callable, caption: String = "购买", disabled: bool = false) -> void:
+func _add_stock_row(icon_id: String, title_value: String, description: String, price: int, buy_action: Callable, caption: String = "购买", disabled: bool = false, unit_price: bool = false) -> void:
 	var row_panel := PanelContainer.new()
 	row_panel.custom_minimum_size = Vector2(0, 50)
 	var row_style := UIStyle.row_style(
@@ -168,7 +195,7 @@ func _add_stock_row(icon_id: String, title_value: String, description: String, p
 	var description_label := UIStyle.make_label(description, 15, UIStyle.TEXT_MUTED)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_content.add_child(description_label)
-	var price_label := UIStyle.make_label("%d G" % maxi(price, 0), 18, UIStyle.GOLD)
+	var price_label := UIStyle.make_label(("%d G / 件" if unit_price else "%d G") % maxi(price, 0), 18, UIStyle.GOLD)
 	price_label.custom_minimum_size = Vector2(76, 0)
 	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -218,7 +245,7 @@ func _buy_equipment(equipment_id: String) -> void:
 
 
 func _buy(kind: String, id: String) -> void:
-	if not visible or _selling:
+	if not visible or _selling or not _sale_offer.is_empty():
 		return
 	var entry := _entry(kind, id)
 	if entry.is_empty() or DataDB.shop_scene_for_room(_room_id) != _scene_id:
@@ -253,7 +280,7 @@ func _refresh_sell_rows() -> void:
 			if int(bag[id]) <= 0 or price <= 0:
 				continue
 			_add_stock_row(id, str(d.get("name", id)), "持有 %d 件" % int(bag[id]), price,
-				Callable(self, "_sell").bind(kind, id), "卖出")
+				_sell.bind(kind, id, _view_serial), "卖出", false, true)
 	if _stock_list.get_child_count() == 0:
 		_stock_list.add_child(UIStyle.make_label("背包没有可卖的物品。", 18, UIStyle.TEXT_MUTED))
 
@@ -264,24 +291,170 @@ func _sell_price(definition: Dictionary) -> int:
 	return int(definition.get("price", 0)) >> 1
 
 
-func _sell(kind: String, id: String) -> void:
-	if not visible or not _selling:
-		return
+func _sell_offer(kind: String, id: String) -> Dictionary:
+	if not visible or not _selling or kind not in ["item", "equipment"]:
+		return {}
 	if _shop_stock().is_empty() or DataDB.shop_scene_for_room(_room_id) != _scene_id:
-		return
+		return {}
+	# Equipped copies live on characters, not in equipment_bag.
 	var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory
 	var catalog := DataDB.equipment if kind == "equipment" else DataDB.items
 	var definition: Dictionary = catalog.get(id, {})
+	var count := int(bag.get(id, 0))
 	var price := _sell_price(definition)
-	if int(bag.get(id, 0)) <= 0 or price <= 0:
+	if count <= 0 or price <= 0:
+		return {}
+	return {"kind": kind, "id": id, "count": count, "price": price, "name": str(definition.get("name", id))}
+
+
+func _sell(kind: String, id: String, view_serial: int = -1) -> void:
+	if not _sale_offer.is_empty() or (view_serial != -1 and view_serial != _view_serial):
 		return
-	if int(bag[id]) == 1:
+	var offer := _sell_offer(kind, id)
+	if offer.is_empty():
+		return
+	if int(offer["count"]) == 1:
+		_complete_sale(offer, 1)
+	else:
+		_open_quantity(offer)
+
+
+func _open_quantity(offer: Dictionary) -> void:
+	_sale_offer = offer
+	_sale_serial += 1
+	_sale_quantity = 1
+	_sale_focus = get_viewport().gui_get_focus_owner()
+	_quantity_confirm = _confirm_sale.bind(_sale_serial)
+	_quantity_sell.pressed.connect(_quantity_confirm)
+	_quantity_title.text = "卖出 %s" % offer["name"]
+	_update_quantity()
+	_quantity_modal.show()
+	_shop_panel.hide()
+	_quantity_cancel.grab_focus()
+
+
+func _clear_sale_offer(restore_focus: bool) -> void:
+	if _sale_offer.is_empty():
+		return
+	_sale_offer = {}
+	_sale_serial += 1
+	_quantity_sell.pressed.disconnect(_quantity_confirm)
+	_quantity_confirm = Callable()
+	_quantity_modal.hide()
+	_shop_panel.show()
+	if restore_focus and is_instance_valid(_sale_focus) and _sale_focus.is_visible_in_tree():
+		_sale_focus.grab_focus()
+	_sale_focus = null
+
+
+func _confirm_sale(sale_serial: int) -> void:
+	if _sale_offer.is_empty() or sale_serial != _sale_serial:
+		return
+	var offer := _sale_offer
+	var quantity := _sale_quantity
+	_clear_sale_offer(false)
+	_complete_sale(offer, quantity)
+	_mode_button.grab_focus()
+
+
+func _complete_sale(offer: Dictionary, quantity: int) -> void:
+	var kind: String = offer["kind"]
+	var id: String = offer["id"]
+	var current := _sell_offer(kind, id)
+	if current.is_empty() or quantity < 1 or quantity > int(current["count"]) or current["price"] != offer["price"]:
+		_set_feedback("持有数量或价格已变化，请重新选择。", false)
+		_refresh()
+		return
+	var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory
+	var remaining := int(current["count"]) - quantity
+	if remaining == 0:
 		bag.erase(id)
 	else:
-		bag[id] = int(bag[id]) - 1
-	GameState.gold += price
-	_commit_trade("卖出了 %s。" % str(definition.get("name", id)))
+		bag[id] = remaining
+	var total := int(current["price"]) * quantity
+	GameState.gold += total
+	var scroll_position := _scroll.scroll_vertical
+	_commit_trade("卖出了 %s ×%d，获得 %d G。" % [current["name"], quantity, total])
+	_scroll.set_deferred("scroll_vertical", scroll_position)
 
+
+func _build_quantity_modal() -> void:
+	_quantity_modal = Control.new()
+	_quantity_modal.name = "SaleQuantity"
+	_quantity_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_quantity_modal)
+	_quantity_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var content := UIStyle.add_centered_panel(_quantity_modal, Vector2(470, 310), 10, 0.0)
+	_quantity_title = UIStyle.make_heading("卖出", 24, UIStyle.TEXT)
+	_quantity_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_quantity_title)
+	var stepper := HBoxContainer.new()
+	stepper.add_theme_constant_override("separation", 8)
+	content.add_child(stepper)
+	_quantity_minus = UIStyle.row_action("−", 44, UIStyle.PRIMARY_ACTION_FONT)
+	_quantity_minus.pressed.connect(_change_quantity.bind(-1))
+	stepper.add_child(_quantity_minus)
+	_quantity_count = UIStyle.make_label("", 20, UIStyle.TEXT)
+	_quantity_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_quantity_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_quantity_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stepper.add_child(_quantity_count)
+	_quantity_plus = UIStyle.row_action("+", 44, UIStyle.PRIMARY_ACTION_FONT)
+	_quantity_plus.pressed.connect(_change_quantity.bind(1))
+	stepper.add_child(_quantity_plus)
+	_quantity_all = UIStyle.row_action("全部", 68, UIStyle.PRIMARY_ACTION_FONT)
+	_quantity_all.pressed.connect(func() -> void:
+		_set_quantity(int(_sale_offer.get("count", 0)))
+	)
+	stepper.add_child(_quantity_all)
+	_quantity_total = UIStyle.make_label("", 19, UIStyle.GOLD)
+	_quantity_total.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(_quantity_total)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	actions.add_theme_constant_override("separation", 10)
+	content.add_child(actions)
+	_quantity_cancel = UIStyle.row_action("取消", 76, UIStyle.PRIMARY_ACTION_FONT)
+	_quantity_cancel.pressed.connect(_clear_sale_offer.bind(true))
+	actions.add_child(_quantity_cancel)
+	_quantity_sell = UIStyle.row_action("确认卖出", 116, UIStyle.PRIMARY_ACTION_FONT)
+	actions.add_child(_quantity_sell)
+	_quantity_modal.hide()
+
+
+func _change_quantity(delta: int) -> void:
+	if not _sale_offer.is_empty() and ((delta < 0 and _sale_quantity > 1) or (delta > 0 and _sale_quantity < int(_sale_offer["count"]))):
+		_set_quantity(_sale_quantity + delta)
+
+
+func _set_quantity(value: int) -> void:
+	if _sale_offer.is_empty():
+		return
+	_sale_quantity = clampi(value, 1, int(_sale_offer["count"]))
+	_update_quantity()
+
+
+func _update_quantity() -> void:
+	var count := int(_sale_offer["count"])
+	_quantity_count.text = "%d / %d" % [_sale_quantity, count]
+	_quantity_total.text = "共获得 %d G" % (int(_sale_offer["price"]) * _sale_quantity)
+	_quantity_minus.disabled = _sale_quantity == 1
+	_quantity_plus.disabled = _sale_quantity == count
+	_quantity_all.disabled = _sale_quantity == count
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or _sale_offer.is_empty():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		_clear_sale_offer(true)
+	elif event.is_action_pressed("ui_left", true):
+		_change_quantity(-1)
+	elif event.is_action_pressed("ui_right", true):
+		_change_quantity(1)
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 func _commit_trade(message: String) -> void:
 	GameState.state_changed.emit()

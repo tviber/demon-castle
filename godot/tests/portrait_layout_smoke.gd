@@ -109,6 +109,95 @@ func check_switch(scene: int, event: int, feedback: String) -> void:
 		assert(not is_instance_valid(overlay))
 
 
+func check_shop_sales(shop: Control) -> void:
+	var gear := "weapon-kong-moon"
+	var gear_name := str(DataDB.equipment[gear]["name"])
+	var potion_name := str(DataDB.items["potion"]["name"])
+	var potion_price := int(DataDB.items["potion"]["price"]) >> 1
+	var gear_price := int(DataDB.equipment[gear]["price"]) >> 1
+	var original_gold := GameState.gold
+	var original_inventory := GameState.inventory.duplicate()
+	var original_bag := GameState.equipment_bag.duplicate()
+	var original_equipment: Dictionary = GameState.party["kong"]["equipment"].duplicate()
+	GameState.inventory = {"potion": 4, "wood-key": 2}
+	GameState.equipment_bag = {gear: 4}
+	GameState.party["kong"]["equipment"]["weapon"] = gear
+	var trades := [0]
+	shop.purchase_made.connect(func(_message: String) -> void: trades[0] += 1)
+	click(shop._mode_button)
+	await sample("sell")
+	assert(shop._selling)
+	shop._sell("item", "wood-key")
+	assert(GameState.item_count("wood-key") == 2 and GameState.gold == original_gold)
+	click(shop_sale_button(shop, potion_name))
+	await sample("sell-quantity")
+	assert(shop._quantity_count.text == "1 / 4")
+	assert(shop._quantity_total.text == "共获得 %d G" % potion_price)
+	for button: Button in shop._quantity_modal.find_children("*", "Button", true, false):
+		check_bounds(button)
+		assert(button.size.y >= 44.0)
+	var expired: Callable = shop._confirm_sale.bind(shop._sale_serial)
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	get_window().push_input(back)
+	assert(not shop._quantity_modal.visible and GameState.gold == original_gold)
+	assert(GameState.item_count("potion") == 4 and trades[0] == 0)
+	await sample("sell-cancelled")
+	click(shop_sale_button(shop, potion_name))
+	await sample("sell-quantity-again")
+	expired.call()
+	assert(shop._quantity_modal.visible and trades[0] == 0)
+	var right := InputEventAction.new()
+	right.action = "ui_right"
+	right.pressed = true
+	get_window().push_input(right)
+	assert(shop._quantity_count.text == "2 / 4")
+	click(shop._quantity_all)
+	click(shop._quantity_minus)
+	assert(shop._quantity_count.text == "3 / 4")
+	assert(shop._quantity_total.text == "共获得 %d G" % (3 * potion_price))
+	click(shop._quantity_sell)
+	assert(not shop._quantity_modal.visible and GameState.item_count("potion") == 1)
+	assert(GameState.gold == original_gold + 3 * potion_price and trades[0] == 1)
+	await sample("sell-partial")
+	click(shop_sale_button(shop, potion_name))
+	assert(not shop._quantity_modal.visible and not GameState.inventory.has("potion"))
+	assert(GameState.gold == original_gold + 4 * potion_price and trades[0] == 2)
+	await sample("sell-single")
+	click(shop_sale_button(shop, gear_name))
+	await sample("sell-gear")
+	click(shop._quantity_all)
+	assert(shop._quantity_count.text == "4 / 4" and shop._quantity_plus.disabled)
+	GameState.equipment_bag[gear] = 2 # Goods changed while the quote was open.
+	click(shop._quantity_sell)
+	assert(GameState.equipment_bag[gear] == 2 and trades[0] == 2)
+	await sample("sell-stale-stock")
+	click(shop_sale_button(shop, gear_name))
+	await sample("sell-gear-again")
+	click(shop._quantity_all)
+	click(shop._quantity_sell)
+	assert(not GameState.equipment_bag.has(gear) and trades[0] == 3)
+	assert(GameState.party["kong"]["equipment"]["weapon"] == gear)
+	assert(GameState.gold == original_gold + 4 * potion_price + 2 * gear_price)
+	assert(shop._feedback.text.contains("×2") and shop._feedback.text.contains("%d G" % (2 * gear_price)))
+	await sample("sell-result")
+	GameState.inventory = original_inventory
+	GameState.equipment_bag = original_bag
+	GameState.party["kong"]["equipment"] = original_equipment
+	GameState.gold = original_gold
+	assert(GameState.save_game())
+
+
+func shop_sale_button(shop: Control, display_name: String) -> Button:
+	for panel in shop._stock_list.get_children():
+		for label: Label in panel.find_children("*", "Label", true, false):
+			if label.text == display_name:
+				return button_in(panel, "卖出")
+	assert(false, "Missing sell row: " + display_name)
+	return null
+
+
 func run() -> void:
 	var window := get_window()
 	for arg in OS.get_cmdline_user_args():
@@ -323,9 +412,7 @@ func run() -> void:
 	shop.open_shop("orig-50", "all", "", "scene-50-potions")
 	await sample("shop")
 	check_bounds(shop._stock_list.find_children("*", "Button", true, false)[0])
-	click(shop._mode_button)
-	await sample("sell")
-	assert(shop._selling)
+	await check_shop_sales(shop)
 	click(button_in(shop, "离开商店"))
 	var prayer := preload("res://scripts/exploration/prayer_overlay.gd").new()
 	world._open_overlay(prayer)
