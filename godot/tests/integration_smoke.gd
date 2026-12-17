@@ -395,6 +395,9 @@ func _check_original_services() -> void:
 	shop._buy("item", "potion")
 	_check(GameState.gold == balance and GameState.item_count("potion") == quantity, "stale buy in sell mode")
 	shop._sell("item", "potion")
+	if quantity > 1:
+		_check(shop._quantity_modal.visible and GameState.gold == balance and GameState.item_count("potion") == quantity, "a sale quote changed inventory before confirmation")
+		shop._quantity_sell.pressed.emit()
 	balance += shop._sell_price(DataDB.items["potion"])
 	quantity -= 1
 	_check(GameState.gold == balance and GameState.item_count("potion") == quantity, "valid sale rejected")
