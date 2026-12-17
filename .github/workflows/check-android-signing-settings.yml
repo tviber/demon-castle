@@ -1,0 +1,47 @@
+name: Verify Android signing settings without publishing
+on:
+  push:
+    branches: [dot/verify-android-signing-1217]
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check key, password, and pinned certificate
+        shell: bash
+        env:
+          SIGNING_STORE: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNER: ${{ vars.ANDROID_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          missing=0
+          if [[ -z $SIGNING_STORE ]]; then echo 'MISSING: ANDROID_KEYSTORE_B64'; missing=1; else echo 'PRESENT: ANDROID_KEYSTORE_B64'; fi
+          if [[ -z $SIGNING_PASSWORD ]]; then echo 'MISSING: ANDROID_KEYSTORE_PASSWORD'; missing=1; else echo 'PRESENT: ANDROID_KEYSTORE_PASSWORD'; fi
+          if [[ ! $SIGNER =~ ^[a-f0-9]{64}$ ]]; then echo 'MISSING_OR_INVALID: ANDROID_SIGNER_SHA256'; missing=1; else echo 'PRESENT: ANDROID_SIGNER_SHA256'; fi
+          (( missing == 0 )) || exit 1
+          umask 077
+          profile=$(mktemp -d)
+          trap 'rm -rf -- "$profile"' EXIT
+          if ! printf '%s' "$SIGNING_STORE" | base64 --decode > "$profile/release.p12" 2>/dev/null; then
+            echo 'INVALID: ANDROID_KEYSTORE_B64 is not valid base64'
+            exit 1
+          fi
+          unset SIGNING_STORE
+          if ! keytool -exportcert -keystore "$profile/release.p12" -storetype PKCS12 -storepass:env SIGNING_PASSWORD -alias release > "$profile/cert.der" 2>/dev/null; then
+            echo 'INVALID: cannot open keystore with configured password and release alias'
+            exit 1
+          fi
+          digest=$(sha256sum "$profile/cert.der")
+          if [[ ${digest%% *} != "$SIGNER" ]]; then
+            echo 'INVALID: certificate does not match the configured fingerprint'
+            exit 1
+          fi
+          printf 'verification probe\n' > "$profile/probe.txt"
+          jar cf "$profile/probe.jar" -C "$profile" probe.txt
+          if ! jarsigner -keystore "$profile/release.p12" -storetype PKCS12 -storepass:env SIGNING_PASSWORD -keypass:env SIGNING_PASSWORD "$profile/probe.jar" release >/dev/null 2>&1; then
+            echo 'INVALID: private signing key is not usable with the configured password'
+            exit 1
+          fi
+          echo 'ANDROID_SIGNING_READY'
