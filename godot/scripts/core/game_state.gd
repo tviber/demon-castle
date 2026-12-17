@@ -25,6 +25,11 @@ const DEFAULT_SETTINGS := {
 	"music_volume": 0.72,
 	"sfx_volume": 0.82,
 }
+const RESCUE_FLAGS := {
+	"barbara": ["original-event-37", "original-event-38"],
+	"simpe": ["original-event-55", "original-event-56", "original-event-57", "sigilFire"],
+	"william": ["original-event-73", "sigilDawn"],
+}
 const MAX_LEVEL := 25
 # The original battle screen places up to six party sprites (t.java y[]), and
 # l.java adds the whole party to a fight, so six is the roster ceiling.
@@ -40,7 +45,7 @@ var last_sanctuary := "gate-approach"
 var chapter := 1
 var gold := 80
 var party: Dictionary = {}
-var _legacy_barbara: Dictionary = {}
+var _legacy_rescues: Dictionary = {}
 var active_party: Array = []
 var inventory: Dictionary = {}
 var equipment_bag: Dictionary = {}
@@ -96,7 +101,7 @@ func new_game() -> void:
 	last_sanctuary = current_room
 	chapter = 1
 	gold = 80
-	_legacy_barbara = {}
+	_legacy_rescues = {}
 	party = {
 		"kong": new_hero_state("kong"),
 		"helen": new_hero_state("helen")
@@ -698,8 +703,8 @@ func _build_save_payload() -> Dictionary:
 		"created_at": created_at,
 		"updated_at": int(Time.get_unix_time_from_system())
 	}
-	if not _legacy_barbara.is_empty():
-		payload["legacy_barbara"] = _legacy_barbara
+	for id in _legacy_rescues:
+		payload["legacy_" + id] = _legacy_rescues[id]
 	return payload
 
 
@@ -777,8 +782,8 @@ func _upgrade_legacy_payload(parsed: Dictionary) -> Dictionary:
 
 
 func _apply_save_payload(parsed: Dictionary) -> bool:
-	var migrated := _migrate_payload(parsed)
-	if not _valid_save_data(migrated):
+	var migrated := _validated_payload(parsed.duplicate(true))
+	if migrated.is_empty():
 		return false
 	_install_save(migrated)
 	return true
@@ -812,7 +817,11 @@ func _install_save(migrated: Dictionary) -> void:
 	inventory = _canonical_saved_inventory(migrated.get("inventory", {}))
 	equipment_bag = migrated.get("equipment_bag", {}).duplicate(true)
 	flags = migrated.get("flags", {}).duplicate(true)
-	_restore_rescue_roster(migrated)
+	_legacy_rescues = {}
+	for id in RESCUE_FLAGS:
+		var archived: Variant = migrated.get("legacy_" + id, {})
+		if archived is Dictionary and not archived.is_empty():
+			_legacy_rescues[id] = archived.duplicate(true)
 	_restore_incompatible_equipment_to_bag()
 	# Earlier versions gave Kong skill 102 from level one instead of scene 50.
 	# Retain the skill on old saves without pretending the rescue already happened.
@@ -856,24 +865,36 @@ func _canonical_saved_inventory(raw_inventory: Variant) -> Dictionary:
 	return normalized
 
 
-# Older saves treated the captive sprite as a recruit. Keep earned stats
-# outside the playable roster and return equipped items exactly once.
-func _restore_rescue_roster(saved: Dictionary) -> void:
-	var archived: Variant = saved.get("legacy_barbara", {})
-	_legacy_barbara = archived.duplicate(true) if archived is Dictionary else {}
-	if not party.has("barbara") or not flags.get("original-event-37", false):
-		return
-	if current_original_scene >= 122 and current_original_scene <= 125:
-		return
-	_legacy_barbara = party["barbara"]
-	for item in _legacy_barbara["equipment"].values():
-		if not item.is_empty():
-			equipment_bag[item] = int(equipment_bag.get(item, 0)) + 1
-	_legacy_barbara["equipment"] = {}
-	party.erase("barbara")
-	active_party.erase("barbara")
-	if active_party.is_empty():
-		active_party.append("kong")
+# Normalize only validated, privately owned data so title exports, imports,
+# slot previews and Continue all see the same party without touching live state.
+func _validated_payload(parsed: Dictionary) -> Dictionary:
+	var saved := _migrate_payload(parsed)
+	if not _valid_save_data(saved):
+		return {}
+	# Scene 125 removes the three prologue fighters. Rescues never add them back.
+	var scene: Variant = saved.get("current_original_scene", -1)
+	if _whole(scene, 122, 125):
+		return saved
+	var saved_flags: Dictionary = saved["flags"]
+	var bag: Dictionary = saved["equipment_bag"]
+	for id in RESCUE_FLAGS:
+		var joined := "joined-" + str(id)
+		if not saved_flags.get(joined, false) and not RESCUE_FLAGS[id].any(func(key): return saved_flags.get(key, false)):
+			continue
+		saved_flags.erase(joined)
+		if not saved["party"].has(id):
+			continue
+		var hero: Dictionary = saved["party"][id]
+		for item in hero["equipment"].values():
+			if not item.is_empty():
+				bag[item] = int(bag.get(item, 0)) + 1
+		hero["equipment"] = {}
+		saved["legacy_" + id] = hero
+		saved["party"].erase(id)
+		saved["active_party"] = saved["active_party"].filter(func(member): return member != id)
+		if saved["active_party"].is_empty():
+			saved["active_party"].append("kong")
+	return saved
 
 
 func _restore_incompatible_equipment_to_bag() -> void:
@@ -1137,8 +1158,7 @@ func _read_save_data(path: String) -> Dictionary:
 	var decoder := JSON.new()
 	if decoder.parse(FileAccess.get_file_as_string(path)) != OK or not decoder.data is Dictionary:
 		return {}
-	var data := _migrate_payload(decoder.data)
-	return data if _valid_save_data(data) else {}
+	return _validated_payload(decoder.data)
 
 
 func export_save_json() -> String:
@@ -1166,8 +1186,8 @@ func import_save_json(raw_json: String, activate := true, ask_before_overwrite :
 	var decoder := JSON.new()
 	if decoder.parse(text) != OK or not decoder.data is Dictionary:
 		return {"ok": false, "message": "存档格式无效，无法解析 JSON。"}
-	var payload := _migrate_payload(decoder.data)
-	if not _valid_save_data(payload):
+	var payload := _validated_payload(decoder.data)
+	if payload.is_empty():
 		return {"ok": false, "message": "存档版本不匹配或缺少角色数据。"}
 	if ask_before_overwrite and any_slot_saved():
 		return {"ok": false, "confirm": true}

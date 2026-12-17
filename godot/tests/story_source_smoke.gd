@@ -158,9 +158,12 @@ func _ready() -> void:
 			await _shot("tower-rescue")
 			for i in range(5):
 				await _press(KEY_ENTER)
-			_check(await _until(func(): return GameState.current_original_scene == 105) and "simpe" in GameState.party,
+			_check(await _until(func(): return GameState.current_original_scene == 105) and GameState.party_heroes() == ["kong", "helen"]
+				and GameState.active_party == ["kong", "helen"] and not GameState.flags.has("joined-simpe"),
 				"finish rescue before moving to the original restored-hut scene")
-			_check(GameState.load_game() and GameState.current_original_scene == 105 and GameState.flags.get("sigilFire", false),
+			_check(GameState.load_game() and GameState.current_original_scene == 105 and GameState.flags.get("sigilFire", false)
+				and GameState.flags.get("original-event-55", false) and not GameState.party.has("simpe")
+				and not GameState.has_service_skill("kong", "iron-wall"),
 				"arrival persists the aftermath and its sigil together")
 			_check(GameState.gold == original_gold + 2000
 				and GameState.item_count("candle-flame") == 1 and GameState.item_count("golden-potion") == 1

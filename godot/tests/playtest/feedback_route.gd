@@ -710,22 +710,34 @@ func _check_legacy_rescue() -> void:
 	var legacy := GameState.recruit_hero("barbara", 21, false)
 	legacy["equipment"] = {"weapon": ITEM}
 	legacy["xp"] = 123
+	GameState.flags.merge({"joined-simpe": true, "sigilFire": true, "original-event-73": true})
+	var simpe := GameState.recruit_hero("simpe", 24, false)
+	simpe["equipment"] = {"weapon": ITEM}
+	simpe["xp"] = 456
+	GameState.recruit_hero("william", 23, false)
+	GameState.active_party = ["simpe", "kong", "helen", "barbara", "william"]
 	var raw := GameState.export_save_json()
 	_expect("title import and repeated loads restore equipment exactly once",
-		GameState.import_save_json(raw, false).ok and GameState.load_game() and _rescue_roster_ok()
+		GameState.import_save_json(raw, false).ok and GameState.party.has("simpe")
+		and JSON.parse_string(GameState.export_saved_game_json()).party.size() == 2
+		and GameState.load_game() and _rescue_roster_ok()
 		and GameState.save_game() and GameState.load_game() and _rescue_roster_ok()
-		and GameState.equipment_bag.get(ITEM) == 3 and GameState.skills_for_hero("kong").count("kong-mend") == 1)
+		and GameState.equipment_bag.get(ITEM) == 4 and GameState.skills_for_hero("kong").count("kong-mend") == 1)
 	var saved: Dictionary = JSON.parse_string(GameState.export_save_json())
 	var kong: Dictionary = GameState.party["kong"]
 	_expect("earned progress retained", saved.get("legacy_barbara", {}).get("xp") == 123
-		and kong.hp == 7 and kong.mp == 3 and kong.xp == 9)
+		and saved.get("legacy_simpe", {}).get("xp") == 456 and saved.legacy_simpe.equipment.is_empty()
+		and saved.get("legacy_william", {}).get("level") == 23 and not GameState.flags.has("joined-simpe")
+		and GameState.flags.get("sigilFire", false) and kong.hp == 7 and kong.mp == 3 and kong.xp == 9)
 	_expect("in-game import also restores the roster", GameState.import_save_json(raw).ok
-		and GameState.equipment_bag.get(ITEM) == 3 and _rescue_roster_ok())
+		and GameState.equipment_bag.get(ITEM) == 4 and _rescue_roster_ok())
 	GameState.recruit_hero("asura")
 	_expect("Asura remains playable", GameState.save_game() and GameState.load_game()
 		and GameState.active_party == ["kong", "helen", "asura"])
 	GameState.new_game()
-	_expect("archive does not leak into new games", not JSON.parse_string(GameState.export_save_json()).has("legacy_barbara"))
+	var fresh: Dictionary = JSON.parse_string(GameState.export_save_json())
+	_expect("archives do not leak into new games", not fresh.has("legacy_barbara")
+		and not fresh.has("legacy_simpe") and not fresh.has("legacy_william"))
 
 
 func run_water_rescue(runner: Node, screenshots: String) -> Dictionary:
@@ -822,6 +834,12 @@ func run_scenery_portraits(runner: Node, screenshots: String) -> Dictionary:
 		await _dismiss()
 		_expect("cancel leaves the event untouched", await _ready() and GameState.current_room == "orig-50"
 			and not GameState.flags.get("original-event-57", false))
+		await _tap(KEY_LEFT)
+		if await _choose("学习"):
+			_expect("Simpe teaches Kong once without joining", GameState.flags.get("original-event-57", false)
+				and GameState.skills_for_hero("kong").count("iron-wall") == 1 and _rescue_roster_ok()
+				and GameState.load_game() and GameState.skills_for_hero("kong").count("iron-wall") == 1
+				and _rescue_roster_ok())
 	main.queue_free()
 	await host.get_tree().process_frame
 	await _prayer_guard(screenshots)

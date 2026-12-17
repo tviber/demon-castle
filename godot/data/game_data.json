@@ -9437,10 +9437,6 @@
         ],
         "effects": [
           {
-            "type": "recruit",
-            "id": "simpe"
-          },
-          {
             "type": "flag",
             "id": "sigilFire"
           },
