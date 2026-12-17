@@ -1,13 +1,17 @@
 name: Fix Android signing on v0.0.6
 on:
   workflow_dispatch:
+  # Publish the one-time repair when this workflow lands on main.
+  push:
+    branches: [main]
+    paths: [.github/workflows/android-v006-signing.yml]
 
 permissions:
   contents: read
 
 jobs:
   sign:
-    if: github.ref == 'refs/heads/main'
+    if: github.repository == 'tviber/demon-castle' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
