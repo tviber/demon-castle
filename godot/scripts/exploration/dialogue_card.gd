@@ -11,7 +11,7 @@ var inlay := false
 var choice_count := 0
 var body: RichTextLabel
 var content: VBoxContainer
-var footer: HBoxContainer
+var footer: BoxContainer
 var portrait: TextureRect
 var partner: TextureRect
 var speaker: Label
@@ -61,7 +61,7 @@ func _ready() -> void:
 	body.add_theme_constant_override("line_separation", 4)
 	body.add_theme_color_override("default_color", UIStyle.TEXT)
 	content.add_child(body)
-	footer = HBoxContainer.new()
+	footer = BoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
 	footer.add_theme_constant_override("separation", 8)
 	stack.add_child(footer)
@@ -75,6 +75,7 @@ func _ready() -> void:
 	_badge.add_child(speaker)
 	resized.connect(_layout)
 	footer.minimum_size_changed.connect(_layout)
+	content.minimum_size_changed.connect(_layout)
 	_layout()
 
 
@@ -135,30 +136,45 @@ func _make_portrait(node_name: String) -> TextureRect:
 	return image
 
 
+# The action rail is never part of the scrolling message. Measure visible
+# actions independently of the previous orientation to avoid sticky stacking.
+func _fit_actions(width: float) -> void:
+	var required := 0.0
+	for action: Control in footer.get_children():
+		if action.visible:
+			if required > 0:
+				required += footer.get_theme_constant("separation")
+			required += action.get_combined_minimum_size().x
+	footer.vertical = required > width
+
+
 func _layout() -> void:
 	var compact := UILayout.is_compact(self)
 	var inset := 12.0 if compact else 22.0
-	var width := maxf(80.0, minf(1120.0 if story else 1040.0, size.x - 2.0 * inset))
+	var vertical := UILayout.is_portrait(self)
+	var safe := UILayout.portrait_safe_rect(self, size)
+	var limit := 800.0 if choice_count > 1 else (1120.0 if story else 1040.0)
+	var width := maxf(80, minf(limit, safe.size.x - 2 * inset))
+	_fit_actions(width - 44)
+	var max_height := maxf(1, safe.size.y - 2 * inset)
+	if vertical or choice_count > 1:
+		max_height = minf(max_height, safe.size.y * 0.71)
 	var height := (164.0 if compact else 186.0) if story else clampf(size.y * 0.23, 140.0, 158.0)
 	if choice_count > 1:
-		width = minf(width, 800.0)
-		height = minf(148.0 + 54.0 * choice_count, size.y * 0.71)
+		height = 148.0 + 54.0 * choice_count
 	elif inlay:
 		height = clampf(size.y * 0.28, 168.0, 196.0)
-	# The footer stays outside the content scroll, including in short windows.
-	height = minf(size.y - 2.0 * inset, maxf(height, footer.get_combined_minimum_size().y + 100.0))
-	var frame := Rect2((size.x - width) * 0.5, size.y - height - inset, width, height)
-	if UILayout.is_portrait(self):
-		var safe := UILayout.portrait_safe_rect(self, size)
-		var dock := UILayout.portrait_dock(self, size)
-		frame.size.x = safe.size.x - 2.0 * inset
-		frame.position.x = safe.position.x + inset
-		if choice_count > 1:
-			height = maxf(height, 185.0 + 59.0 * choice_count)
-		frame.size.y = minf(safe.size.y * 0.71, maxf(height, dock.size.y - 2.0 * inset))
-		frame.position.y = safe.end.y - frame.size.y - inset
-		width = frame.size.x
-		height = frame.size.y
+	if vertical:
+		# RichTextLabel reports its wrapped minimum after the container has
+		# assigned its width; content.minimum_size_changed runs this again.
+		var chrome := _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+		height = chrome + maxf(38.0, content.get_combined_minimum_size().y) + 8.0
+		if portrait.visible:
+			height = maxf(height, 168.0)
+	else:
+		height = maxf(height, footer.get_combined_minimum_size().y + 100.0)
+	height = minf(height, max_height)
+	var frame := Rect2(safe.get_center().x - width * 0.5, safe.end.y - height - inset, width, height)
 	var inline := inlay and portrait.visible and width >= 560
 	var dim := clampf(minf(width * 0.25, 280.0 if story else 246.0), 32.0, maxf(32.0, frame.position.y + 18.0))
 	if inline:

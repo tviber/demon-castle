@@ -894,7 +894,9 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_story_dialogue.footer.add_child(_story_next)
 
 	screen.gui_input.connect(_on_story_input.bind(_advance_cutscene))
-	_fade_in(screen)
+	# The stage already fades over its own opaque backdrop. Fading the canvas
+	# too would expose the paused exploration camera beneath that backdrop.
+	_fade_in(_story_dialogue)
 
 
 func _reveal_stage(shutter: CanvasLayer) -> void:
@@ -991,7 +993,8 @@ func _render_cutscene_line() -> void:
 	_story_dialogue.present(str(line.get("speaker", "")), str(line.get("text", "")), str(line.get("portrait", actor)),
 		right, _prologue and actor == "helen", companion, WINE if right and actor != "kong" else GOLD)
 	var is_last := cutscene_index >= cutscene_lines.size() - 1
-	_story_hint.text = "%d / %d" % [cutscene_index + 1, maxi(cutscene_lines.size(), 1)]
+	_story_hint.visible = cutscene_lines.size() > 1
+	_story_hint.text = "%d / %d" % [cutscene_index + 1, cutscene_lines.size()] if _story_hint.visible else ""
 	_story_skip.visible = not is_last
 	_story_next.text = "迎战" if (is_last and not cutscene_next_battle.is_empty()) else ("结束" if is_last else "继续")
 
