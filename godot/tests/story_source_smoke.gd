@@ -145,8 +145,8 @@ func _ready() -> void:
 				"victory restores Simpe's second pause before agreeing to leave")
 			var actors: Node2D = _main._cutscene_stage_actors
 			var simpe: Node2D = _main._cutscene_actor_holders.get("simpe")
-			var beam: Node2D = actors.get_node_or_null("StageReveal")
-			_check(beam != null and beam.get_child_count() == 4 and not simpe.visible,
+			var beam: Node2D = _main._cutscene_stage_world.get_node_or_null("StageReveal")
+			_check(beam != null and beam.get_index() > actors.get_index() and beam.get_child_count() == 4 and not simpe.visible,
 				"the four original streaks precede the actor reveal")
 			var visibility: Array[bool] = [simpe.visible]
 			simpe.visibility_changed.connect(func(): visibility.append(simpe.visible))
