@@ -85,6 +85,30 @@ func check_items(menu: Control) -> void:
 	assert(actions[0].size.y >= 44 and actions[0].size.y < actions[1].get_parent().size.y)
 
 
+func check_switch(scene: int, event: int, feedback: String) -> void:
+	var npc := DataDB.original_npc("npc-s%03d-00" % scene)
+	var flag := "original-event-%d" % event
+	GameState.enter_room(DataDB.room_for_original_scene(scene), Vector2i(-1, -1), false, scene)
+	for action in ["返回", "开启"]:
+		var overlay := Services.new()
+		add_child(overlay)
+		overlay.closed.connect(overlay.queue_free)
+		overlay.show_npc(npc)
+		await sample("switch-%d" % scene)
+		check_bounds(overlay.dialogue.body)
+		assert(overlay.dialogue.body.text == "发现一个开关，是否开启？")
+		click(button_in(overlay, action))
+		await sample("switch-%d-result" % scene)
+		assert(bool(GameState.flags.get(flag, false)) == (action == "开启"))
+		if action == "开启":
+			assert(overlay._feedback.text == feedback, overlay._feedback.text)
+			check_bounds(overlay._feedback)
+			assert(not overlay._choices[0].visible)
+			click(button_in(overlay, "继续"))
+			await sample("switch-closed")
+		assert(not is_instance_valid(overlay))
+
+
 func run() -> void:
 	var window := get_window()
 	for arg in OS.get_cmdline_user_args():
@@ -95,6 +119,11 @@ func run() -> void:
 	assert(not Display.supported(window))
 	assert(not Layout.is_portrait(self))
 	window.set_meta("test_mobile_layout", true)
+	window.size = Vector2i(922, 2048)
+	GameState.new_game()
+	await check_switch(11, 97, "轰．．轰．．．\n断开道路修复")
+	await check_switch(15, 11, "轰．．轰．．．")
+	window.size = Vector2i(2048, 922)
 	GameState.new_game()
 	GameState.party["simpe"] = GameState.new_hero_state("simpe")
 	GameState.active_party.append("simpe")
