@@ -525,10 +525,14 @@ static func action(caption: String, font_size: int = ACTION_FONT) -> Button:
 
 static func row_action(caption: String, width := 88, font_size := ACTION_FONT) -> Button:
 	var button := action(caption, font_size)
-	button.custom_minimum_size = Vector2(width, 44)
+	fit_row_action(button, width)
+	return button
+
+
+static func fit_row_action(button: Button, width: float, scale := 1.0) -> void:
+	button.custom_minimum_size = Vector2(width, 44) * scale
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	return button
 
 
 static func make_button(caption: String, callback: Callable, font_size: int = ACTION_FONT) -> Button:

@@ -135,10 +135,6 @@ func _show_title() -> void:
 		style.content_margin_top = 6
 		style.content_margin_bottom = 6
 	panel.add_theme_stylebox_override("panel", style)
-	panel.size = Vector2(422, 330) if compact else Vector2(560, 610)
-	panel.position.x = 10 if compact else 64
-	base.resized.connect(_fit_title.bind(base, panel))
-	panel.resized.connect(_fit_title.bind(base, panel))
 	base.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 22 if compact else 36)
@@ -178,21 +174,24 @@ func _show_title() -> void:
 		note_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(note_spacer)
 	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.text = "原作版权归原权利人所有 · 非商业同人作品"
 	note.add_theme_color_override("font_color", Color(UIStyle.TEXT_DIM, 0.86))
 	note.add_theme_font_size_override("font_size", 15)
 	column.add_child(note)
-	_fit_title(base, panel)
+	var fit := func() -> void:
+		var portrait := UILayout.is_portrait(self)
+		var safe := UILayout.portrait_safe_rect(base, base.size)
+		var preferred := Vector2(422, 330) if compact else Vector2(560, 610)
+		var inset := Vector2(10 if compact or portrait else 64, 8)
+		UILayout.place_panel(panel, safe, preferred, inset)
+		if not portrait:
+			panel.position.x = safe.position.x + inset.x
+	base.resized.connect(fit)
+	panel.minimum_size_changed.connect(fit)
+	fit.call()
 	(start if resume.disabled else resume).grab_focus()
 	_fade_in(base)
-
-
-# Also fit a live desktop window resize without rebuilding the active menu.
-func _fit_title(canvas: Control, panel: PanelContainer) -> void:
-	var room := (canvas.size - Vector2(panel.position.x * 2, 16)).max(Vector2.ONE)
-	var ratio := minf(1.0, minf(room.x / panel.size.x, room.y / panel.size.y))
-	panel.scale = Vector2.ONE * ratio
-	panel.position.y = floorf((canvas.size.y - panel.size.y * ratio) * 0.5)
 
 
 func _title_action(column: VBoxContainer, caption: String, icon: String, callback: Callable) -> Button:
