@@ -151,7 +151,10 @@
         "def": 22,
         "mdef": 18,
         "spd": 21,
-        "luck": 9
+        "luck": 9,
+        "crit": 9,
+        "dodge": 5,
+        "flee": 50
       },
       "growth": {
         "hp": 18,
@@ -453,7 +456,10 @@
         "def": 21,
         "mdef": 20,
         "spd": 22,
-        "luck": 6
+        "luck": 6,
+        "crit": 6,
+        "dodge": 9,
+        "flee": 50
       },
       "growth": {
         "hp": 13,
@@ -763,7 +769,10 @@
         "def": 145,
         "mdef": 165,
         "spd": 60,
-        "luck": 8
+        "luck": 8,
+        "crit": 8,
+        "dodge": 5,
+        "flee": 50
       },
       "growth": {
         "hp": 9.5,
@@ -828,7 +837,10 @@
         "def": 160,
         "mdef": 155,
         "spd": 75,
-        "luck": 30
+        "luck": 30,
+        "crit": 30,
+        "dodge": 5,
+        "flee": 50
       },
       "growth": {
         "hp": 19,
@@ -891,7 +903,10 @@
         "def": 155,
         "mdef": 160,
         "spd": 105,
-        "luck": 8
+        "luck": 8,
+        "crit": 8,
+        "dodge": 5,
+        "flee": 50
       },
       "growth": {
         "hp": 15,
@@ -954,7 +969,10 @@
         "def": 125,
         "mdef": 120,
         "spd": 135,
-        "luck": 20
+        "luck": 20,
+        "crit": 20,
+        "dodge": 5,
+        "flee": 50
       },
       "growth": {
         "hp": 11.5,
@@ -2054,8 +2072,8 @@
       "category": "consumable",
       "price": 1500,
       "use": {
-        "kind": "heal",
-        "power": 9999,
+        "kind": "restore",
+        "hp_pct": 1.0,
         "target": "ally"
       },
       "originalItemId": 108
@@ -2176,8 +2194,8 @@
       "category": "consumable",
       "price": 2000,
       "use": {
-        "kind": "mana",
-        "power": 9999,
+        "kind": "restore",
+        "mp_pct": 1.0,
         "target": "ally"
       },
       "originalItemId": 109
@@ -2402,7 +2420,8 @@
       "power": 1.16,
       "animation": "star",
       "magic": true,
-      "originalSkillId": 91
+      "originalSkillId": 91,
+      "source_element": "fire"
     },
     "fire-apocalypse": {
       "id": "fire-apocalypse",
@@ -2415,7 +2434,8 @@
       "power": 1.6,
       "animation": "star",
       "magic": true,
-      "originalSkillId": 92
+      "originalSkillId": 92,
+      "source_element": "fire"
     },
     "vacuum-ice": {
       "id": "vacuum-ice",
@@ -2428,7 +2448,8 @@
       "power": 1.1,
       "animation": "ice",
       "magic": true,
-      "originalSkillId": 94
+      "originalSkillId": 94,
+      "source_element": "ice"
     },
     "polar-ice": {
       "id": "polar-ice",
@@ -2441,7 +2462,8 @@
       "power": 1.55,
       "animation": "ice",
       "magic": true,
-      "originalSkillId": 95
+      "originalSkillId": 95,
+      "source_element": "ice"
     },
     "thunder-tempest": {
       "id": "thunder-tempest",
@@ -2454,7 +2476,8 @@
       "power": 0.9,
       "animation": "star",
       "magic": true,
-      "originalSkillId": 97
+      "originalSkillId": 97,
+      "source_element": "lightning"
     },
     "thunder-summon": {
       "id": "thunder-summon",
@@ -2467,7 +2490,8 @@
       "power": 1.18,
       "animation": "star",
       "magic": true,
-      "originalSkillId": 98
+      "originalSkillId": 98,
+      "source_element": "lightning"
     },
     "holy-banishment": {
       "id": "holy-banishment",
@@ -2480,7 +2504,8 @@
       "power": 1.15,
       "animation": "holy",
       "magic": true,
-      "originalSkillId": 100
+      "originalSkillId": 100,
+      "source_element": "holy"
     },
     "holy-explosion": {
       "id": "holy-explosion",
@@ -2493,7 +2518,8 @@
       "power": 1.45,
       "animation": "holy",
       "magic": true,
-      "originalSkillId": 101
+      "originalSkillId": 101,
+      "source_element": "holy"
     },
     "kong-recover": {
       "id": "kong-recover",
@@ -2506,7 +2532,8 @@
       "power": 90,
       "animation": "star",
       "originalSkillId": 103,
-      "flat": true
+      "flat": true,
+      "source_element": ""
     },
     "holy-orb": {
       "id": "holy-orb",
@@ -2519,7 +2546,8 @@
       "power": 0.95,
       "animation": "holy",
       "magic": true,
-      "originalSkillId": 99
+      "originalSkillId": 99,
+      "source_element": "holy"
     },
     "kong-mend": {
       "id": "kong-mend",
@@ -2532,7 +2560,8 @@
       "power": 45,
       "animation": "star",
       "originalSkillId": 102,
-      "flat": true
+      "flat": true,
+      "source_element": ""
     },
     "blood-summon": {
       "id": "blood-summon",
@@ -2545,7 +2574,8 @@
       "power": 3.3,
       "animation": "dark",
       "magic": true,
-      "originalSkillId": 112
+      "originalSkillId": 112,
+      "source_element": "holy"
     },
     "fire-star": {
       "id": "fire-star",
@@ -2558,7 +2588,8 @@
       "power": 0.9,
       "animation": "star",
       "magic": true,
-      "originalSkillId": 90
+      "originalSkillId": 90,
+      "source_element": "fire"
     },
     "ice-bolt": {
       "id": "ice-bolt",
@@ -2571,7 +2602,8 @@
       "power": 0.85,
       "animation": "ice",
       "magic": true,
-      "originalSkillId": 93
+      "originalSkillId": 93,
+      "source_element": "ice"
     },
     "thunder-storm": {
       "id": "thunder-storm",
@@ -2584,7 +2616,8 @@
       "power": 0.68,
       "animation": "star",
       "magic": true,
-      "originalSkillId": 96
+      "originalSkillId": 96,
+      "source_element": "lightning"
     },
     "aurora": {
       "id": "aurora",
@@ -2597,7 +2630,8 @@
       "power": 2.4,
       "animation": "holy",
       "magic": true,
-      "originalSkillId": 113
+      "originalSkillId": 113,
+      "source_element": "holy"
     },
     "crystal-wall": {
       "id": "crystal-wall",
@@ -2611,7 +2645,8 @@
       "status": "crystal_wall",
       "statusTurns": 2,
       "animation": "star",
-      "originalSkillId": 106
+      "originalSkillId": 106,
+      "source_element": ""
     },
     "dagger-rain": {
       "id": "dagger-rain",
@@ -2624,7 +2659,8 @@
       "power": 1.5,
       "animation": "thrust",
       "magic": true,
-      "originalSkillId": 115
+      "originalSkillId": 115,
+      "source_element": ""
     },
     "iron-wall": {
       "id": "iron-wall",
@@ -2638,7 +2674,8 @@
       "status": "iron_wall",
       "statusTurns": 2,
       "animation": "axe",
-      "originalSkillId": 105
+      "originalSkillId": 105,
+      "source_element": ""
     },
     "savage-impact": {
       "id": "savage-impact",
@@ -2651,7 +2688,8 @@
       "power": 2.8,
       "animation": "axe",
       "magic": true,
-      "originalSkillId": 116
+      "originalSkillId": 116,
+      "source_element": ""
     },
     "holy-rain": {
       "id": "holy-rain",
@@ -2664,7 +2702,8 @@
       "power": 120,
       "animation": "holy",
       "originalSkillId": 104,
-      "flat": true
+      "flat": true,
+      "source_element": ""
     },
     "blessing": {
       "id": "blessing",
@@ -2677,7 +2716,8 @@
       "power": 0,
       "healRatio": 0.2,
       "animation": "holy",
-      "originalSkillId": 107
+      "originalSkillId": 107,
+      "source_element": ""
     },
     "prayer-halo": {
       "id": "prayer-halo",
@@ -2690,7 +2730,8 @@
       "power": 2.6,
       "animation": "holy",
       "magic": true,
-      "originalSkillId": 117
+      "originalSkillId": 117,
+      "source_element": ""
     },
     "asura-flash": {
       "id": "asura-flash",
@@ -2703,7 +2744,8 @@
       "power": 2.7,
       "animation": "slash",
       "magic": true,
-      "originalSkillId": 114
+      "originalSkillId": 114,
+      "source_element": "holy"
     }
   },
   "enemies": {
@@ -2744,7 +2786,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "gargoyle": {
       "id": "gargoyle",
@@ -2783,7 +2834,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 110
+      }
     },
     "wraith": {
       "id": "wraith",
@@ -2810,7 +2870,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 129
+          "originalSkillId": 129,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -2841,7 +2902,16 @@
         129,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -26,
+        "ice": -20,
+        "lightning": 110,
+        "holy": 0
+      }
     },
     "mirror-knight": {
       "id": "mirror-knight",
@@ -2887,7 +2957,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 20,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "ember-gargoyle": {
       "id": "ember-gargoyle",
@@ -2913,7 +2992,8 @@
           "weight": 1,
           "element": "fire",
           "magic": true,
-          "originalSkillId": 124
+          "originalSkillId": 124,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -2944,7 +3024,16 @@
         124,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "abyss-wraith": {
       "id": "abyss-wraith",
@@ -2971,7 +3060,8 @@
           "element": "holy",
           "magic": true,
           "target": "all",
-          "originalSkillId": 127
+          "originalSkillId": 127,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -2995,7 +3085,16 @@
         127,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "boss-bone-sentinel": {
       "id": "boss-bone-sentinel",
@@ -3030,7 +3129,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 132
+          "originalSkillId": 132,
+          "source_element": ""
         },
         {
           "name": "月华乱舞",
@@ -3040,7 +3140,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 133
+          "originalSkillId": 133,
+          "source_element": ""
         }
       ],
       "mp": 99,
@@ -3098,7 +3199,16 @@
           "chance": 1.0,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -26,
+        "ice": -20,
+        "lightning": 110,
+        "holy": 0
+      }
     },
     "boss-ice-apostle": {
       "id": "boss-ice-apostle",
@@ -3132,7 +3242,8 @@
           "weight": 1,
           "element": "ice",
           "magic": true,
-          "originalSkillId": 120
+          "originalSkillId": 120,
+          "source_element": ""
         },
         {
           "name": "风暴冰刺",
@@ -3141,7 +3252,8 @@
           "weight": 1,
           "element": "ice",
           "magic": true,
-          "originalSkillId": 121
+          "originalSkillId": 121,
+          "source_element": ""
         }
       ],
       "mp": 99,
@@ -3184,7 +3296,16 @@
         121,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 100,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "boss-fire-apostle": {
       "id": "boss-fire-apostle",
@@ -3211,7 +3332,8 @@
           "weight": 1,
           "element": "fire",
           "magic": true,
-          "originalSkillId": 124
+          "originalSkillId": 124,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -3227,7 +3349,8 @@
           "weight": 1,
           "element": "holy",
           "originalSkillId": 126,
-          "flat": true
+          "flat": true,
+          "source_element": ""
         },
         {
           "name": "地狱火龙",
@@ -3236,7 +3359,8 @@
           "weight": 1,
           "element": "fire",
           "magic": true,
-          "originalSkillId": 125
+          "originalSkillId": 125,
+          "source_element": ""
         }
       ],
       "mp": 99,
@@ -3291,7 +3415,16 @@
           "chance": 1.0,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "boss-william": {
       "id": "boss-william",
@@ -3326,7 +3459,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 131
+          "originalSkillId": 131,
+          "source_element": ""
         }
       ],
       "mp": 99,
@@ -3363,7 +3497,16 @@
         0,
         131
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -26,
+        "ice": -20,
+        "lightning": 110,
+        "holy": 0
+      }
     },
     "boss-dracula": {
       "id": "boss-dracula",
@@ -3398,7 +3541,8 @@
           "element": "holy",
           "magic": true,
           "target": "all",
-          "originalSkillId": 127
+          "originalSkillId": 127,
+          "source_element": ""
         },
         {
           "name": "摄魂术",
@@ -3411,7 +3555,8 @@
           "statusChance": 1.0,
           "statusTurns": 3,
           "originalSkillId": 143,
-          "mpDrain": 0.3
+          "mpDrain": 0.3,
+          "source_element": ""
         },
         {
           "name": "大回复",
@@ -3421,7 +3566,8 @@
           "flat": true,
           "element": "holy",
           "originalSkillId": 144,
-          "target": "all"
+          "target": "all",
+          "source_element": ""
         },
         {
           "name": "魂",
@@ -3431,7 +3577,8 @@
           "status": "might",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 139
+          "originalSkillId": 139,
+          "source_element": ""
         },
         {
           "name": "地狱震魂歌",
@@ -3441,7 +3588,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 142
+          "originalSkillId": 142,
+          "source_element": ""
         }
       ],
       "mp": 99,
@@ -3494,7 +3642,16 @@
         0,
         142
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "blood-bat": {
       "id": "blood-bat",
@@ -3528,7 +3685,8 @@
           "weight": 1,
           "element": "holy",
           "originalSkillId": 123,
-          "flat": true
+          "flat": true,
+          "source_element": ""
         }
       ],
       "mp": 9,
@@ -3547,7 +3705,16 @@
         123,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "frost-mage": {
       "id": "frost-mage",
@@ -3884,7 +4051,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-short-hound": {
       "id": "orig-short-hound",
@@ -3925,7 +4101,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-ghost-mask": {
       "id": "orig-ghost-mask",
@@ -3966,7 +4151,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-hunting-imp": {
       "id": "orig-hunting-imp",
@@ -4007,7 +4201,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 9,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-bone-vulture": {
       "id": "orig-bone-vulture",
@@ -4048,7 +4251,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-water-bean": {
       "id": "orig-water-bean",
@@ -4084,7 +4296,8 @@
           "weight": 1,
           "element": "holy",
           "originalSkillId": 102,
-          "flat": true
+          "flat": true,
+          "source_element": ""
         }
       ],
       "mdef": 37,
@@ -4102,7 +4315,16 @@
         102,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 110,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-prison-nymph": {
       "id": "orig-prison-nymph",
@@ -4143,7 +4365,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 110,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-half-naga": {
       "id": "orig-half-naga",
@@ -4192,7 +4423,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 110,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-ice-spirit": {
       "id": "orig-ice-spirit",
@@ -4221,7 +4461,8 @@
           "weight": 1,
           "element": "ice",
           "magic": true,
-          "originalSkillId": 120
+          "originalSkillId": 120,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -4251,7 +4492,16 @@
         120,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 110,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-marionette": {
       "id": "orig-marionette",
@@ -4299,7 +4549,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": -20
+      }
     },
     "orig-silver-scorpion": {
       "id": "orig-silver-scorpion",
@@ -4340,7 +4599,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 20,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": -20
+      }
     },
     "orig-demon-maid": {
       "id": "orig-demon-maid",
@@ -4370,7 +4638,8 @@
           "status": "focus",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 146
+          "originalSkillId": 146,
+          "source_element": ""
         },
         {
           "name": "回复",
@@ -4379,7 +4648,8 @@
           "weight": 1,
           "element": "holy",
           "originalSkillId": 123,
-          "flat": true
+          "flat": true,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -4404,7 +4674,16 @@
         123,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": -20
+      }
     },
     "orig-sanctum-blade": {
       "id": "orig-sanctum-blade",
@@ -4452,7 +4731,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 1,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": -20
+      }
     },
     "orig-minotaur": {
       "id": "orig-minotaur",
@@ -4494,7 +4782,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-heavy-samurai": {
       "id": "orig-heavy-samurai",
@@ -4535,7 +4832,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-brawler-beast": {
       "id": "orig-brawler-beast",
@@ -4576,7 +4882,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-treasure-thief": {
       "id": "orig-treasure-thief",
@@ -4624,7 +4939,16 @@
           "chance": 0.05,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 30,
+      "dodge": 30,
+      "flee": 25,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-dancing-coffin": {
       "id": "orig-dancing-coffin",
@@ -4673,7 +4997,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -26,
+        "ice": -20,
+        "lightning": 110,
+        "holy": 0
+      }
     },
     "orig-bone-archer": {
       "id": "orig-bone-archer",
@@ -4714,7 +5047,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -26,
+        "ice": -20,
+        "lightning": 110,
+        "holy": 0
+      }
     },
     "orig-nether-guide": {
       "id": "orig-nether-guide",
@@ -4744,7 +5086,8 @@
           "status": "focus",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 130
+          "originalSkillId": 130,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -4774,7 +5117,16 @@
           "chance": 0.03,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -26,
+        "ice": -20,
+        "lightning": 110,
+        "holy": 0
+      }
     },
     "orig-fire-medusa": {
       "id": "orig-fire-medusa",
@@ -4812,7 +5164,8 @@
           "element": "fire",
           "magic": true,
           "target": "all",
-          "originalSkillId": 137
+          "originalSkillId": 137,
+          "source_element": ""
         }
       ],
       "mdef": 82,
@@ -4828,7 +5181,16 @@
         0,
         137
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "orig-giant-warrior": {
       "id": "orig-giant-warrior",
@@ -4869,7 +5231,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "orig-deathwing-beast": {
       "id": "orig-deathwing-beast",
@@ -4910,7 +5281,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 30,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "orig-moon-chanter": {
       "id": "orig-moon-chanter",
@@ -4941,7 +5321,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 140
+          "originalSkillId": 140,
+          "source_element": ""
         },
         {
           "name": "回复之弦",
@@ -4951,7 +5332,8 @@
           "flat": true,
           "element": "holy",
           "originalSkillId": 141,
-          "target": "all"
+          "target": "all",
+          "source_element": ""
         }
       ],
       "mdef": 99,
@@ -4967,7 +5349,16 @@
         140,
         141
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "orig-thunder-hawk": {
       "id": "orig-thunder-hawk",
@@ -4997,7 +5388,8 @@
           "element": "arcane",
           "magic": true,
           "target": "all",
-          "originalSkillId": 134
+          "originalSkillId": 134,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -5022,7 +5414,16 @@
         0,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 110
+      }
     },
     "orig-proud-catgirl": {
       "id": "orig-proud-catgirl",
@@ -5063,7 +5464,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 30,
+      "dodge": 30,
+      "flee": 5,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 110
+      }
     },
     "orig-demon-pixie": {
       "id": "orig-demon-pixie",
@@ -5103,7 +5513,8 @@
           "status": "sunder",
           "statusChance": 1.0,
           "statusTurns": 3,
-          "originalSkillId": 135
+          "originalSkillId": 135,
+          "source_element": ""
         }
       ],
       "mdef": 85,
@@ -5119,7 +5530,16 @@
         0,
         135
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 20,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 110
+      }
     },
     "orig-beast-king": {
       "id": "orig-beast-king",
@@ -5160,7 +5580,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "orig-night-angel": {
       "id": "orig-night-angel",
@@ -5202,7 +5631,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "orig-magic-witch": {
       "id": "orig-magic-witch",
@@ -5232,7 +5670,8 @@
           "weight": 1,
           "element": "ice",
           "magic": true,
-          "originalSkillId": 147
+          "originalSkillId": 147,
+          "source_element": ""
         },
         {
           "name": "狂雷",
@@ -5242,7 +5681,8 @@
           "element": "arcane",
           "magic": true,
           "target": "all",
-          "originalSkillId": 145
+          "originalSkillId": 145,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -5267,7 +5707,16 @@
         145,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 30,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "prologue-dracula-a": {
       "id": "prologue-dracula-a",
@@ -5294,7 +5743,8 @@
           "element": "arcane",
           "magic": true,
           "target": "all",
-          "originalSkillId": 145
+          "originalSkillId": 145,
+          "source_element": ""
         }
       ],
       "luck": 5,
@@ -5307,7 +5757,16 @@
       "originalAi": [
         145
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "prologue-dracula-b": {
       "id": "prologue-dracula-b",
@@ -5334,7 +5793,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 142
+          "originalSkillId": 142,
+          "source_element": ""
         }
       ],
       "luck": 5,
@@ -5347,7 +5807,16 @@
       "originalAi": [
         142
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "prologue-witch": {
       "id": "prologue-witch",
@@ -5384,7 +5853,16 @@
       "originalAi": [
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "prologue-night-angel": {
       "id": "prologue-night-angel",
@@ -5411,7 +5889,8 @@
           "element": "holy",
           "magic": true,
           "target": "all",
-          "originalSkillId": 127
+          "originalSkillId": 127,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -5433,7 +5912,16 @@
         127,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "prologue-dracula-solo": {
       "id": "prologue-dracula-solo",
@@ -5470,7 +5958,8 @@
           "statusChance": 1.0,
           "statusTurns": 3,
           "originalSkillId": 143,
-          "mpDrain": 0.3
+          "mpDrain": 0.3,
+          "source_element": ""
         },
         {
           "name": "狂雷",
@@ -5480,7 +5969,8 @@
           "element": "arcane",
           "magic": true,
           "target": "all",
-          "originalSkillId": 145
+          "originalSkillId": 145,
+          "source_element": ""
         }
       ],
       "luck": 5,
@@ -5503,7 +5993,16 @@
         145,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "event-demon-cross": {
       "id": "event-demon-cross",
@@ -5538,7 +6037,8 @@
           "element": "holy",
           "magic": true,
           "target": "all",
-          "originalSkillId": 127
+          "originalSkillId": 127,
+          "source_element": ""
         },
         {
           "name": "摄魂术",
@@ -5547,7 +6047,8 @@
           "weight": 1,
           "element": "dark",
           "magic": true,
-          "originalSkillId": 128
+          "originalSkillId": 128,
+          "source_element": ""
         }
       ],
       "luck": 5,
@@ -5580,7 +6081,16 @@
           "chance": 1.0,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -26,
+        "ice": -20,
+        "lightning": 110,
+        "holy": 0
+      }
     },
     "event-maid-alice": {
       "id": "event-maid-alice",
@@ -5608,7 +6118,8 @@
           "status": "focus",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 146
+          "originalSkillId": 146,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -5625,7 +6136,8 @@
           "element": "fire",
           "magic": true,
           "target": "all",
-          "originalSkillId": 148
+          "originalSkillId": 148,
+          "source_element": ""
         }
       ],
       "luck": 99,
@@ -5674,7 +6186,16 @@
           "chance": 0.05,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 99,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "event-ice-demon": {
       "id": "event-ice-demon",
@@ -5701,7 +6222,8 @@
           "weight": 1,
           "element": "ice",
           "magic": true,
-          "originalSkillId": 120
+          "originalSkillId": 120,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -5738,7 +6260,16 @@
         0,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 110,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "event-fire-spirit-a": {
       "id": "event-fire-spirit-a",
@@ -5765,7 +6296,8 @@
           "weight": 1,
           "element": "fire",
           "magic": true,
-          "originalSkillId": 122
+          "originalSkillId": 122,
+          "source_element": ""
         },
         {
           "name": "攻击",
@@ -5796,7 +6328,16 @@
         122,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "event-fire-spirit-b": {
       "id": "event-fire-spirit-b",
@@ -5830,7 +6371,8 @@
           "weight": 1,
           "element": "fire",
           "magic": true,
-          "originalSkillId": 122
+          "originalSkillId": 122,
+          "source_element": ""
         }
       ],
       "luck": 5,
@@ -5861,7 +6403,16 @@
           "chance": 0.99,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "event-dark-duke": {
       "id": "event-dark-duke",
@@ -5896,7 +6447,8 @@
           "element": "fire",
           "magic": true,
           "target": "all",
-          "originalSkillId": 137
+          "originalSkillId": 137,
+          "source_element": ""
         },
         {
           "name": "恶魔幻影",
@@ -5909,7 +6461,8 @@
           "status": "sunder",
           "statusChance": 1.0,
           "statusTurns": 3,
-          "originalSkillId": 136
+          "originalSkillId": 136,
+          "source_element": ""
         },
         {
           "name": "回复",
@@ -5918,7 +6471,8 @@
           "weight": 1,
           "element": "holy",
           "originalSkillId": 126,
-          "flat": true
+          "flat": true,
+          "source_element": ""
         }
       ],
       "luck": 5,
@@ -5970,7 +6524,16 @@
         136,
         137
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 20,
+        "lightning": 0,
+        "holy": 110
+      }
     },
     "event-dark-dragon-knight": {
       "id": "event-dark-dragon-knight",
@@ -6005,7 +6568,8 @@
           "status": "might",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 139
+          "originalSkillId": 139,
+          "source_element": ""
         },
         {
           "name": "狂雷",
@@ -6015,7 +6579,8 @@
           "element": "arcane",
           "magic": true,
           "target": "all",
-          "originalSkillId": 138
+          "originalSkillId": 138,
+          "source_element": ""
         }
       ],
       "luck": 5,
@@ -6071,7 +6636,16 @@
           "chance": 1.0,
           "amount": 1
         }
-      ]
+      ],
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 15,
+        "lightning": 0,
+        "holy": 110
+      }
     },
     "dracula-fake": {
       "id": "dracula-fake",
@@ -6110,7 +6684,8 @@
           "status": "might",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 139
+          "originalSkillId": 139,
+          "source_element": ""
         },
         {
           "name": "地狱震魂歌",
@@ -6120,7 +6695,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 142
+          "originalSkillId": 142,
+          "source_element": ""
         }
       ],
       "mdef": 88,
@@ -6169,7 +6745,16 @@
         142,
         142
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "dracula-ultimate-a": {
       "id": "dracula-ultimate-a",
@@ -6208,7 +6793,8 @@
           "element": "holy",
           "magic": true,
           "target": "all",
-          "originalSkillId": 127
+          "originalSkillId": 127,
+          "source_element": ""
         },
         {
           "name": "摄魂术",
@@ -6221,7 +6807,8 @@
           "statusChance": 1.0,
           "statusTurns": 3,
           "originalSkillId": 143,
-          "mpDrain": 0.3
+          "mpDrain": 0.3,
+          "source_element": ""
         },
         {
           "name": "大回复",
@@ -6231,7 +6818,8 @@
           "flat": true,
           "element": "holy",
           "originalSkillId": 144,
-          "target": "all"
+          "target": "all",
+          "source_element": ""
         },
         {
           "name": "魂",
@@ -6241,7 +6829,8 @@
           "status": "might",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 139
+          "originalSkillId": 139,
+          "source_element": ""
         },
         {
           "name": "地狱震魂歌",
@@ -6251,7 +6840,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 142
+          "originalSkillId": 142,
+          "source_element": ""
         }
       ],
       "mdef": 88,
@@ -6302,7 +6892,16 @@
         0,
         142
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 20,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "dracula-ultimate-b": {
       "id": "dracula-ultimate-b",
@@ -6341,7 +6940,8 @@
           "element": "dark",
           "magic": true,
           "target": "all",
-          "originalSkillId": 142
+          "originalSkillId": 142,
+          "source_element": ""
         },
         {
           "name": "恶魔闪光弹",
@@ -6351,7 +6951,8 @@
           "element": "holy",
           "magic": true,
           "target": "all",
-          "originalSkillId": 127
+          "originalSkillId": 127,
+          "source_element": ""
         },
         {
           "name": "魂",
@@ -6361,7 +6962,8 @@
           "status": "might",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 139
+          "originalSkillId": 139,
+          "source_element": ""
         },
         {
           "name": "摄魂术",
@@ -6374,7 +6976,8 @@
           "statusChance": 1.0,
           "statusTurns": 3,
           "originalSkillId": 143,
-          "mpDrain": 0.3
+          "mpDrain": 0.3,
+          "source_element": ""
         },
         {
           "name": "大回复",
@@ -6384,7 +6987,8 @@
           "flat": true,
           "element": "holy",
           "originalSkillId": 144,
-          "target": "all"
+          "target": "all",
+          "source_element": ""
         }
       ],
       "mdef": 88,
@@ -6433,7 +7037,16 @@
         143,
         0
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 20,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-demon-chest": {
       "id": "orig-demon-chest",
@@ -6484,7 +7097,16 @@
         0,
         -1
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 30,
+      "dodge": 30,
+      "flee": 20,
+      "resistances": {
+        "fire": -20,
+        "ice": 110,
+        "lightning": 0,
+        "holy": 0
+      }
     },
     "orig-dread-lord": {
       "id": "orig-dread-lord",
@@ -6523,7 +7145,8 @@
           "element": "fire",
           "magic": true,
           "target": "all",
-          "originalSkillId": 148
+          "originalSkillId": 148,
+          "source_element": ""
         },
         {
           "name": "魂",
@@ -6533,7 +7156,8 @@
           "status": "might",
           "statusTurns": 3,
           "element": "arcane",
-          "originalSkillId": 139
+          "originalSkillId": 139,
+          "source_element": ""
         },
         {
           "name": "死亡魔音",
@@ -6544,7 +7168,8 @@
           "magic": true,
           "target": "all",
           "originalSkillId": 149,
-          "mpDrain": 0.25
+          "mpDrain": 0.25,
+          "source_element": ""
         },
         {
           "name": "大回复",
@@ -6554,7 +7179,8 @@
           "flat": true,
           "element": "holy",
           "originalSkillId": 144,
-          "target": "all"
+          "target": "all",
+          "source_element": ""
         }
       ],
       "mdef": 92,
@@ -6723,7 +7349,16 @@
         111,
         15
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 10
+      }
     },
     "orig-demon-angel": {
       "id": "orig-demon-angel",
@@ -6762,7 +7397,8 @@
           "element": "arcane",
           "magic": true,
           "target": "all",
-          "originalSkillId": 134
+          "originalSkillId": 134,
+          "source_element": ""
         }
       ],
       "mdef": 75,
@@ -6779,7 +7415,16 @@
         0,
         134
       ],
-      "levelSource": "custom"
+      "levelSource": "custom",
+      "crit": 5,
+      "dodge": 3,
+      "flee": 2,
+      "resistances": {
+        "fire": 0,
+        "ice": 0,
+        "lightning": 0,
+        "holy": 110
+      }
     }
   },
   "encounters": {

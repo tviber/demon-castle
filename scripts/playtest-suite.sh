@@ -10,6 +10,7 @@ fi
 cd "$root"
 python3 scripts/validate_game_content.py --strict
 python3 scripts/validate_original_combat.py
+python3 scripts/build_original_fighter_stats.py --check
 python3 scripts/normalize_room_portals.py --check
 python3 scripts/build_missions.py --check
 python3 scripts/build_original_chests.py --check
