@@ -308,5 +308,52 @@ func run() -> void:
 	assert(not battle._ui._portrait_panel.visible)
 	main.queue_free()
 	await get_tree().process_frame
+	await check_results()
 	print("PORTRAIT_LAYOUT_OK")
 	get_tree().quit()
+
+
+func check_results() -> void:
+	var window := get_window()
+	Display.apply(window, true)
+	window.set_meta("test_safe_fraction", Rect2(0.02, 0.04, 0.96, 0.92))
+	window.set_meta("test_dpi", 460)
+	window.size = Vector2i(923, 2049)
+	for kind in ["victory", "defeat", "fled", "scripted_defeat", "rewards"]:
+		var battle := preload("res://scenes/battle.tscn").instantiate()
+		battle.setup("gate-patrol", {"apply_rewards": false})
+		add_child(battle)
+		battle._finish_combat(kind)
+		var levels := []
+		if kind == "rewards":
+			for i in range(8):
+				levels.append({"hero": "kong", "level": i + 2, "learned_skills": ["治疗术"]})
+		battle.result_data = {"rewards": {"xp": 8, "gold": 18, "levels": levels}}
+		battle._present_result("victory" if kind == "rewards" else kind)
+		await sample("result-" + kind)
+		var dock := Layout.portrait_dock(battle, battle.size)
+		assert(dock.encloses(battle._result_panel.get_global_rect()))
+		assert(not battle._auto_button.visible and not battle._command_panel.visible and not battle._log_panel.visible)
+		assert(battle._result_body.size.y > 0)
+		check_bounds(battle._result_continue)
+		if kind == "victory":
+			assert(battle._result_panel.size.y < dock.size.y * 0.90)
+			assert(not battle._result_body.get_v_scroll_bar().visible)
+			window.size = Vector2i(1280, 720)
+			await sample("result-landscape")
+			check_bounds(battle._result_continue)
+			assert(not battle._auto_button.visible and battle._log_panel.visible)
+			window.size = Vector2i(923, 2049)
+			await sample("result-portrait-again")
+			assert(dock.encloses(battle._result_panel.get_global_rect()))
+			assert(not battle._log_panel.visible)
+		if kind == "rewards":
+			assert(battle._result_body.get_v_scroll_bar().visible)
+			battle._result_body.scroll_to_line(10)
+			await sample("result-long-scroll")
+			assert(battle._result_body.get_v_scroll_bar().value > 0)
+			check_bounds(battle._result_continue)
+		click(battle._result_continue)
+		assert(battle.result_emitted)
+		battle.queue_free()
+		await get_tree().process_frame

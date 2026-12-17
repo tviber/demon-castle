@@ -261,24 +261,17 @@ func build_result_overlay() -> void:
 	b._result_overlay.visible = false
 	b._ui_layer.add_child(b._result_overlay)
 	b._result_overlay.add_child(UIStyle.make_scrim(0.53))
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	b._result_overlay.add_child(center)
 	b._result_panel = _make_indigo_panel("ResultPanel", 24.0, 17.0)
-	b._result_panel.custom_minimum_size = Vector2(640.0, 296.0)
-	center.add_child(b._result_panel)
+	b._result_overlay.add_child(b._result_panel)
 	var result_box := VBoxContainer.new()
 	result_box.add_theme_constant_override("separation", 8)
 	b._result_panel.add_child(result_box)
-	b._result_kicker = _make_label("", 16, HONEY)
-	b._result_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_box.add_child(b._result_kicker)
 	b._result_title = _make_label("", 34, INK)
 	b._result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_box.add_child(b._result_title)
 	b._result_subtitle = _make_label("", 17, MUTED)
 	b._result_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b._result_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_box.add_child(b._result_subtitle)
 	result_box.add_child(UIStyle.indigo_rule())
 	b._result_body = RichTextLabel.new()
@@ -297,6 +290,25 @@ func build_result_overlay() -> void:
 	UIStyle.apply_button_icon(b._result_continue, "arrow", 18)
 	b._result_continue.pressed.connect(b._dismiss_result)
 	result_box.add_child(b._result_continue)
+	b._result_panel.minimum_size_changed.connect(layout_result)
+	b._result_body.resized.connect(layout_result, CONNECT_DEFERRED)
+
+
+func layout_result() -> void:
+	var b = battle
+	if not is_instance_valid(b) or not is_instance_valid(b._result_overlay) or not b._result_overlay.visible:
+		return
+	var portrait := UILayout.is_portrait(b)
+	var scale: float = b._ui_scale
+	var safe := UILayout.portrait_safe_rect(b, b.size)
+	var preferred := Vector2(680, 290 if b._compact else 310) * scale
+	b._log_panel.visible = not portrait
+	if portrait:
+		safe = UILayout.portrait_dock(b, b.size)
+		# Measure only the scrollable reward text. Header and Continue stay pinned.
+		var chrome: float = b._result_panel.get_combined_minimum_size().y - b._result_body.get_combined_minimum_size().y
+		preferred.y = chrome + maxf(40 * scale, b._result_body.get_content_height() + 6 * scale)
+	UILayout.place_panel(b._result_panel, safe, preferred, Vector2.ONE * 10 * scale, portrait)
 
 
 func layout_ui() -> void:
@@ -368,9 +380,8 @@ func layout_ui() -> void:
 		b._log_panel.position = (dock.position + Vector2(8, 10)) * scale
 		b._log_panel.size = Vector2(safe.size.x - slot.size.x - 38, 55) * scale
 
-	b._result_panel.custom_minimum_size = Vector2(minf(680.0, design_size.x - 24.0) * scale, minf(290.0, design_size.y - 24.0) * scale) if b._compact else Vector2(680.0, 310.0)
-
 	apply_responsive_fonts()
+	layout_result()
 	layout_fighters(view_size)
 	if not b.turn_order.is_empty():
 		refresh_turn_chips()
@@ -395,13 +406,12 @@ func apply_responsive_fonts() -> void:
 	b._log_label.add_theme_font_size_override("normal_font_size", font_size(16, 16))
 	b._log_label.add_theme_font_size_override("italics_font_size", font_size(16, 16))
 	b._log_label.add_theme_font_size_override("bold_font_size", font_size(16, 16))
-	b._result_kicker.add_theme_font_size_override("font_size", font_size(18, 16))
-	b._result_title.add_theme_font_size_override("font_size", font_size(32, 36))
+	b._result_title.add_theme_font_size_override("font_size", font_size(32, 25 if UILayout.is_portrait(b) else 36))
 	b._result_subtitle.add_theme_font_size_override("font_size", font_size(17, 18))
 	b._result_body.add_theme_font_size_override("normal_font_size", font_size(18, 19))
 	b._result_body.add_theme_font_size_override("bold_font_size", font_size(18, 19))
 	b._result_continue.add_theme_font_size_override("font_size", font_size(UIStyle.PRIMARY_ACTION_FONT, 19))
-	b._result_continue.custom_minimum_size = Vector2(px(112.0, 136.0), px(40.0, 48.0))
+	b._result_continue.custom_minimum_size = Vector2(px(112.0, 136.0), px(44.0, 48.0))
 	b._update_auto_button()
 
 

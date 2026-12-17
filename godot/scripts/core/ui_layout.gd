@@ -127,17 +127,21 @@ static func bind_panel(host: Control, panel: PanelContainer, preferred: Vector2,
 		if not panel.is_inside_tree() or host.size.x < 1 or host.size.y < 1:
 			return
 		var safe := portrait_safe_rect(host, host.size)
-		var available := (safe.size - inset * 2).max(Vector2.ONE)
-		var extent := preferred.min(available).max(panel.get_combined_minimum_size()).max(Vector2.ONE)
-		var ratio := minf(1.0, minf(available.x / extent.x, available.y / extent.y))
-		panel.size = extent
-		panel.scale = Vector2.ONE * ratio
-		panel.position = (safe.get_center() - extent * ratio * 0.5).floor()
-		if at_bottom:
-			panel.position.y = floorf(safe.end.y - inset.y - extent.y * ratio)
+		place_panel(panel, safe, preferred, inset, at_bottom)
 	host.resized.connect(fit)
 	panel.minimum_size_changed.connect(fit)
 	fit.call()
+
+
+static func place_panel(panel: PanelContainer, safe: Rect2, preferred: Vector2, inset: Vector2, at_bottom := false) -> void:
+	var available := (safe.size - inset * 2).max(Vector2.ONE)
+	var extent := preferred.min(available).max(panel.get_combined_minimum_size()).max(Vector2.ONE)
+	var ratio := minf(1.0, minf(available.x / extent.x, available.y / extent.y))
+	panel.size = extent
+	panel.scale = Vector2.ONE * ratio
+	panel.position = (safe.get_center() - extent * ratio * 0.5).floor()
+	if at_bottom:
+		panel.position.y = floorf(safe.end.y - inset.y - extent.y * ratio)
 
 
 # Depend on the available parent width, never the row's own intrinsic minimum.
