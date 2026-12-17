@@ -109,7 +109,25 @@ func check_field_magic(menu: Control) -> void:
 	assert(menu.find_child("FieldSkill_kong-mend", true, false) == null)
 	GameState.party.kong.mp = 6
 	GameState.party.kong.hp = 1
-	assert(GameState.cast_field_skill("kong", "kong-recover", "kong").ok)
+	# Replay the reported issue through the exploration menu, not just the rule API.
+	GameState.party.helen.hp = GameState.effective_hero_stats("helen").hp
+	menu._refresh()
+	await sample("field-recover")
+	var recover := menu.find_child("FieldSkill_kong-recover", true, false) as Button
+	assert(recover != null and not recover.disabled)
+	menu._workspace.ensure_control_visible(recover)
+	menu._workspace.scroll_vertical += 6
+	await sample("field-recover-action")
+	click(recover)
+	await sample("field-recover-target")
+	assert(menu._layer == "skill_target")
+	var self_target := button_in(menu, "施放")
+	assert(self_target != null)
+	menu._workspace.ensure_control_visible(self_target)
+	menu._workspace.scroll_vertical += 6
+	await sample("field-recover-target-scroll")
+	click(self_target)
+	assert(menu._layer == "status" and GameState.party.kong.mp == 0)
 	assert(GameState.party.kong.hp == mini(91, GameState.effective_hero_stats("kong").hp))
 	GameState.party.kong.mp = 6
 	GameState.party.helen.hp = 0
