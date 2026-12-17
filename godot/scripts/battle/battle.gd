@@ -89,7 +89,6 @@ var _target_health: Label
 var _target_hp: ProgressBar
 var _result_overlay: Control
 var _result_panel: PanelContainer
-var _result_kicker: Label
 var _result_title: Label
 var _result_subtitle: Label
 var _result_body: RichTextLabel
@@ -1715,13 +1714,11 @@ func _party_snapshot() -> Dictionary:
 func _present_result(kind: String) -> void:
 	var rewards: Dictionary = result_data.get("rewards", BattleRules.empty_rewards())
 	var tone := HONEY
-	var kicker := ""
 	var title := ""
 	var subtitle := str(encounter.get("name", encounter_id))
 	var body := ""
 	match kind:
 		"victory":
-			kicker = "胜利"
 			title = "战斗胜利"
 			body += "[center][b]经验 +%d   金币 +%d[/b][/center]\n" % [int(rewards.get("xp", 0)), int(rewards.get("gold", 0))]
 			var levels: Array = rewards.get("levels", [])
@@ -1747,37 +1744,34 @@ func _present_result(kind: String) -> void:
 					drop_parts.append(str(equipment_def.get("name", equipment_id)))
 				body += "[center][color=#9fb8c8]掉落：%s[/color][/center]" % "、".join(drop_parts)
 		"scripted_defeat":
-			kicker = "序章"
 			title = "黑夜吞噬"
 			tone = UIStyle.BLOOD_SOFT
 			body += "[center][color=#d18391]双生魔王德古拉的黑暗魔力压倒了三名圣血源战士。[/color][/center]\n"
 			body += "[center]威廉、辛普与芭芭拉的气息渐渐沉入恶魔城深处……[/center]"
 		"defeat":
-			kicker = "败北"
 			title = "战斗败北"
 			tone = UIStyle.BLOOD_SOFT
 			body += "[center][color=#d18391]队伍已经无法继续战斗。[/color][/center]\n"
 			body += "[center]圣血源尚未熄灭，回到安全之地整备后再来吧。[/center]\n"
 			body += "[center][color=#b9a68c]本轮奖励：无[/color][/center]"
 		"fled":
-			kicker = "撤退"
 			title = "撤退成功"
 			tone = SKY
 			body += "[center][color=#9fb8c8]队伍安全离开了战场。[/color][/center]\n"
 			body += "[center]没有获得经验与金币。[/center]\n"
 			body += "[center][color=#b9a68c]死亡或倒下的同伴需要用道具或祈祷恢复。[/color][/center]"
 		_:
-			kicker = "战斗"
 			title = "战斗结束"
 			body = "[center]战斗结束。[/center]"
-	_result_kicker.text = kicker
-	_result_kicker.add_theme_color_override("font_color", tone)
 	_result_title.text = title
+	_result_title.add_theme_color_override("font_color", tone)
 	_result_subtitle.text = subtitle
 	_result_body.clear()
-	_result_body.append_text(body)
+	_result_body.append_text(body.strip_edges())
+	_auto_button.hide()
 	_command_panel.hide()
 	_result_overlay.visible = true
+	_ui.layout_result()
 	_result_overlay.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	var fade: Tween = create_tween()
 	fade.tween_property(_result_overlay, "modulate", Color.WHITE, 0.18 * _pacing)

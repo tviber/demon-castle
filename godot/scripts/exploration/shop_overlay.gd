@@ -57,15 +57,9 @@ func close_shop() -> void:
 
 
 func _build_interface() -> void:
-	var compact := UILayout.is_compact(self)
-	var design := UILayout.design_size(self)
-	var minimum := Vector2(
-		minf(960.0, design.x - 24.0) if compact else minf(960.0, design.x - 64.0),
-		minf(620.0, design.y - 24.0) if compact else minf(672.0, design.y - 48.0)
-	)
-	var content := UIStyle.add_centered_panel(self, minimum, 7)
+	var content := UIStyle.add_centered_panel(self, Vector2(960, 672), 7)
 
-	var header := HBoxContainer.new()
+	var header := HFlowContainer.new()
 	content.add_child(header)
 	header.add_child(UIStyle.make_icon("store", 24, UIStyle.GOLD))
 	_title_label = UIStyle.make_heading("商店", 32, UIStyle.TEXT)
@@ -159,7 +153,7 @@ func _add_stock_row(icon_id: String, title_value: String, description: String, p
 	row_style.content_margin_bottom = 4.0
 	row_panel.add_theme_stylebox_override("panel", row_style)
 	_stock_list.add_child(row_panel)
-	var row := HBoxContainer.new()
+	var row := UILayout.adaptive_row(self, 500)
 	row.add_theme_constant_override("separation", 10)
 	row_panel.add_child(row)
 	row.add_child(UIStyle.make_item_icon(icon_id, 28))
@@ -168,7 +162,7 @@ func _add_stock_row(icon_id: String, title_value: String, description: String, p
 	text_content.add_theme_constant_override("separation", 1)
 	row.add_child(text_content)
 	var title_label := UIStyle.make_label(title_value, 18, UIStyle.TEXT)
-	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.tooltip_text = title_value
 	text_content.add_child(title_label)
 	var description_label := UIStyle.make_label(description, 15, UIStyle.TEXT_MUTED)
@@ -179,9 +173,8 @@ func _add_stock_row(icon_id: String, title_value: String, description: String, p
 	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(price_label)
-	var buy_button := UIStyle.action(caption, UIStyle.PRIMARY_ACTION_FONT)
+	var buy_button := UIStyle.row_action(caption, 92, UIStyle.PRIMARY_ACTION_FONT)
 	buy_button.disabled = disabled
-	buy_button.custom_minimum_size = Vector2(92, 44)
 	UIStyle.apply_button_icon(buy_button, "bag", 18)
 	buy_button.pressed.connect(buy_action)
 	row.add_child(buy_button)

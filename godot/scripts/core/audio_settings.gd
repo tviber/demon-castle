@@ -20,35 +20,29 @@ func _add_channel(caption: String, volume: float, change: Callable, preview: boo
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UIStyle.row_style(false, UIStyle.ROW_SOFT, 14))
 	add_child(card)
-	var row := HBoxContainer.new()
-	card.add_child(row)
+	var channels := UILayout.adaptive_row(self, 370)
+	card.add_child(channels)
 	var label := UIStyle.make_label(caption, 18)
 	label.custom_minimum_size.x = 78
-	row.add_child(label)
+	channels.add_child(label)
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	channels.add_child(row)
 	var slider := HSlider.new()
 	slider.tooltip_text = caption
 	slider.max_value = 100
 	slider.step = 1
 	slider.value = roundf(volume * 100)
-	slider.custom_minimum_size = Vector2(64, 36)
+	slider.custom_minimum_size = Vector2(44, 44)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_step_button("－", slider, -10))
 	row.add_child(slider)
 	row.add_child(_step_button("＋", slider, 10))
 	var value := UIStyle.make_label(_percent(slider.value), 18, UIStyle.GOLD)
-	value.custom_minimum_size.x = 60
+	value.custom_minimum_size.x = 52
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(value)
-	var adapt := func() -> void:
-		var portrait := UILayout.is_portrait(self)
-		label.custom_minimum_size.x = 58 if portrait else 78
-		label.add_theme_font_size_override("font_size", 15 if portrait else 18)
-		value.custom_minimum_size.x = 44 if portrait else 60
-		value.add_theme_font_size_override("font_size", 15 if portrait else 18)
-		slider.custom_minimum_size.x = 36 if portrait else 64
-	get_viewport().size_changed.connect(adapt)
-	adapt.call()
 	slider.value_changed.connect(func(percent: float) -> void:
 		value.text = _percent(percent)
 		change.call(percent / 100)

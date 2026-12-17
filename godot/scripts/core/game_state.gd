@@ -40,6 +40,7 @@ var last_sanctuary := "gate-approach"
 var chapter := 1
 var gold := 80
 var party: Dictionary = {}
+var _legacy_barbara: Dictionary = {}
 var active_party: Array = []
 var inventory: Dictionary = {}
 var equipment_bag: Dictionary = {}
@@ -95,6 +96,7 @@ func new_game() -> void:
 	last_sanctuary = current_room
 	chapter = 1
 	gold = 80
+	_legacy_barbara = {}
 	party = {
 		"kong": new_hero_state("kong"),
 		"helen": new_hero_state("helen")
@@ -671,7 +673,7 @@ func equip_item(character_id: String, equipment_id: String) -> Dictionary:
 
 
 func _build_save_payload() -> Dictionary:
-	return {
+	var payload := {
 		"version": SAVE_VERSION,
 		"story_skill_grants": true,
 		"current_room": current_room,
@@ -696,6 +698,9 @@ func _build_save_payload() -> Dictionary:
 		"created_at": created_at,
 		"updated_at": int(Time.get_unix_time_from_system())
 	}
+	if not _legacy_barbara.is_empty():
+		payload["legacy_barbara"] = _legacy_barbara
+	return payload
 
 
 func _migrate_payload(parsed: Dictionary) -> Dictionary:
@@ -806,8 +811,9 @@ func _install_save(migrated: Dictionary) -> void:
 		active_party = ["kong"]
 	inventory = _canonical_saved_inventory(migrated.get("inventory", {}))
 	equipment_bag = migrated.get("equipment_bag", {}).duplicate(true)
-	_restore_incompatible_equipment_to_bag()
 	flags = migrated.get("flags", {}).duplicate(true)
+	_restore_rescue_roster(migrated)
+	_restore_incompatible_equipment_to_bag()
 	# Earlier versions gave Kong skill 102 from level one instead of scene 50.
 	# Retain the skill on old saves without pretending the rescue already happened.
 	if not migrated.get("story_skill_grants", false):
@@ -848,6 +854,26 @@ func _canonical_saved_inventory(raw_inventory: Variant) -> Dictionary:
 			if count > 0:
 				normalized[item_id] = int(normalized.get(item_id, 0)) + count
 	return normalized
+
+
+# Older saves treated the captive sprite as a recruit. Keep earned stats
+# outside the playable roster and return equipped items exactly once.
+func _restore_rescue_roster(saved: Dictionary) -> void:
+	var archived: Variant = saved.get("legacy_barbara", {})
+	_legacy_barbara = archived.duplicate(true) if archived is Dictionary else {}
+	if not party.has("barbara") or not flags.get("original-event-37", false):
+		return
+	if current_original_scene >= 122 and current_original_scene <= 125:
+		return
+	_legacy_barbara = party["barbara"]
+	for item in _legacy_barbara["equipment"].values():
+		if not item.is_empty():
+			equipment_bag[item] = int(equipment_bag.get(item, 0)) + 1
+	_legacy_barbara["equipment"] = {}
+	party.erase("barbara")
+	active_party.erase("barbara")
+	if active_party.is_empty():
+		active_party.append("kong")
 
 
 func _restore_incompatible_equipment_to_bag() -> void:

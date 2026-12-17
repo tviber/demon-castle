@@ -92,16 +92,22 @@ func _ready() -> void:
 	var body := VBoxContainer.new()
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(body)
+	var actions := HBoxContainer.new()
+	var heading := HBoxContainer.new()
+	body.add_child(heading)
 	var fit := func() -> void:
-		var safe := UILayout.portrait_safe_rect(self, size) if UILayout.is_portrait(self) else Rect2(Vector2.ZERO, size)
+		var safe := UILayout.portrait_safe_rect(self, size)
+		var bottom := UILayout.is_portrait(self) or safe.size.x < 480
+		var parent: BoxContainer = body if bottom else heading
+		if actions.get_parent() != parent:
+			actions.reparent(parent, false)
+		for button: Button in actions.get_children():
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL if bottom else Control.SIZE_FILL
 		body.offset_left = safe.position.x + 14
 		body.offset_top = safe.position.y + 10
 		body.offset_right = safe.end.x - size.x - 14
 		body.offset_bottom = safe.end.y - size.y - 12
 	resized.connect(fit)
-	fit.call()
-	var heading := HBoxContainer.new()
-	body.add_child(heading)
 	_title = UIStyle.make_heading("", 20)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(_title)
@@ -110,12 +116,14 @@ func _ready() -> void:
 	for button in [_switch, close]:
 		button.custom_minimum_size = Vector2(86, 44)
 		button.focus_mode = Control.FOCUS_NONE
-		heading.add_child(button)
+		actions.add_child(button)
 	_map = Control.new()
 	_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_map.draw.connect(_draw_map)
 	_map.resized.connect(_map.queue_redraw)
 	body.add_child(_map)
+	heading.add_child(actions)
+	fit.call()
 	_here = region_for(DataDB.active_scene_for_room(room_id))
 	_show_floor(SECOND.has(_here))
 	var blink := Timer.new()

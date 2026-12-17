@@ -136,7 +136,7 @@ func _advance_phase() -> void:
 			var skills := GameState.skills_for_hero("helen")
 			_expect(DataDB.original_skill_id(91) in skills and not DataDB.original_skill_id(90) in skills and GameState.item_count("orig-book-27") == 0, "fire skill replacement")
 		"23:24":
-			_expect(GameState.flags.get("original-event-37", false) and GameState.party.has("barbara"), "rescue")
+			_expect(GameState.flags.get("original-event-37", false) and not GameState.party.has("barbara"), "rescue without recruitment")
 	super()
 
 
