@@ -732,6 +732,13 @@ func _check_shop() -> void:
 	overlay.call("open_shop", "gallery-sanctum", "all", "", "scene-26-main")
 	overlay.call("_buy_item", id)
 	_check(GameState.gold == 4500 and GameState.item_count(id) == initial + 1, "reopening shop after reload reset the original purchase cap")
+	GameState.restock_limited_shop("scene-26-main")
+	_check(GameState.save_game() and GameState.load_game(), "couldn't round-trip refreshed stock")
+	overlay.call("open_shop", "gallery-sanctum", "all", "", "scene-26-main")
+	overlay.call("_buy_item", id)
+	_check(GameState.gold == 3000 and GameState.item_count(id) == initial + 2, "refreshed stock is not for sale")
+	overlay.call("_buy_item", id)
+	_check(GameState.gold == 3000 and GameState.item_count(id) == initial + 2, "refreshed stock exceeded the original limit")
 	overlay.queue_free()
 
 

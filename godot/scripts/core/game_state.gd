@@ -705,6 +705,23 @@ func set_party_leader(character_id: String) -> Dictionary:
 	return {"ok": true, "message": "已将 %s 设为领队。" % hero_name}
 
 
+static func _shop_purchase_prefix(shop_ref: String) -> String:
+	return "shop-purchase:%s:" % shop_ref
+
+
+static func shop_purchase_key(shop_ref: String, original_item_id: int) -> String:
+	return _shop_purchase_prefix(shop_ref) + str(original_item_id)
+
+
+func restock_limited_shop(shop_ref: String) -> void:
+	if shop_ref.is_empty():
+		return
+	var prefix := _shop_purchase_prefix(shop_ref)
+	for key in flags.keys():
+		if str(key).begins_with(prefix):
+			flags.erase(key)
+
+
 func equip_item(character_id: String, equipment_id: String) -> Dictionary:
 	if not party.has(character_id) or not DataDB.equipment.has(equipment_id):
 		return {"ok": false, "message": "无法装备该物品。"}

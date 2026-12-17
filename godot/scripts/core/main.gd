@@ -620,6 +620,15 @@ func _start_battle(encounter_id: String, options: Dictionary = {}) -> void:
 		battle_scene.setup(encounter_id, options)
 
 
+# The two illusion trials and the true gate's repeatable guardian. Dracula
+# and ordinary fights use different encounters and never restock the shop.
+const TIME_MAZE_RESTOCK_SCENES := {
+	"event-dread-lord": 113,
+	"event-time-gate-duke": 114,
+	"event-time-gate-dragon": 115,
+}
+
+
 func _on_battle_finished(result: Dictionary) -> void:
 	var victory := bool(result.get("victory", false))
 	var defeat := bool(result.get("defeat", false))
@@ -656,6 +665,11 @@ func _on_battle_finished(result: Dictionary) -> void:
 	if victory and not pending_boss_event.is_empty():
 		var event := pending_boss_event.duplicate(true)
 		pending_boss_event = {}
+		var encounter := str(event.get("encounter", ""))
+		if not fled and TIME_MAZE_RESTOCK_SCENES.has(encounter) \
+				and event.get("source_scene") == TIME_MAZE_RESTOCK_SCENES[encounter] \
+				and result.get("encounter_id", "") == encounter:
+			GameState.restock_limited_shop("scene-26-main")
 		var flag := str(event.get("flag", ""))
 		if not flag.is_empty():
 			GameState.flags[flag] = true

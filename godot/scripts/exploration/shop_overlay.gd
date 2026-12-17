@@ -213,7 +213,7 @@ func _entry(kind: String, id: String) -> Dictionary:
 
 
 func _limit_key(entry: Dictionary) -> String:
-	return "shop-purchase:%s:%d" % [entry.get("shop_ref", ""), int(entry.get("original_item_id", 0))]
+	return GameState.shop_purchase_key(str(entry.get("shop_ref", "")), int(entry.get("original_item_id", 0)))
 
 
 func _remaining(entry: Dictionary) -> int:
