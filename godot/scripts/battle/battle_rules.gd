@@ -82,9 +82,16 @@ static func effective_spd(unit: Dictionary) -> float:
 	return value
 
 
-static func calculate_damage(attacker: Dictionary, defender: Dictionary, power: float, magic: bool) -> Dictionary:
+# One seed per encounter. Standalone rule probes may also use a seeded global source.
+static func new_rng(initial_seed: int = randi()) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = initial_seed
+	return rng
+
+
+static func calculate_damage(attacker: Dictionary, defender: Dictionary, power: float, magic: bool, rng: RandomNumberGenerator = new_rng()) -> Dictionary:
 	var dodge_chance := clampf(float(defender.get("dodge_bonus", 0)) / 100.0, 0.0, 0.7)
-	if dodge_chance > 0.0 and randf() < dodge_chance:
+	if dodge_chance > 0.0 and rng.randf() < dodge_chance:
 		return {"amount": 0, "critical": false, "missed": true}
 	var offense := effective_mag(attacker) if magic else effective_atk(attacker)
 	var defense := effective_mdef(defender) if magic else effective_def(defender)
@@ -94,20 +101,20 @@ static func calculate_damage(attacker: Dictionary, defender: Dictionary, power: 
 	var raw := (offense * power * 1.2 - defense * 1.44) if magic else ((offense * power - defense) * 1.2)
 	var low_floor := raw < 1.0
 	if low_floor:
-		raw = float(randi_range(1, 3))
-	var variance := 1.0 if low_floor else randf_range(0.94, 1.06)
+		raw = float(rng.randi_range(1, 3))
+	var variance := 1.0 if low_floor else rng.randf_range(0.94, 1.06)
 	var luck := maxi(0, int(attacker.get("luck", 0)))
 	var critical_chance := clampf(
 		0.045 + float(luck) * 0.0035 + float(attacker.get("crit_bonus", 0)) / 100.0,
 		0.03,
 		0.75
 	)
-	var critical := randf() < critical_chance
+	var critical := rng.randf() < critical_chance
 	var amount := roundi(raw * variance * (1.62 if critical else 1.0))
 	return {"amount": maxi(1, amount), "critical": critical}
 
 
-static func pick_enemy_move(enemy: Dictionary, moves: Array) -> Dictionary:
+static func pick_enemy_move(enemy: Dictionary, moves: Array, rng: RandomNumberGenerator = new_rng()) -> Dictionary:
 	var available: Array[Dictionary] = []
 	for raw_move in moves:
 		var move: Dictionary = raw_move
@@ -127,7 +134,7 @@ static func pick_enemy_move(enemy: Dictionary, moves: Array) -> Dictionary:
 	var total_weight := 0.0
 	for move in available:
 		total_weight += maxf(0.01, float(move.get("weight", 1.0)))
-	var roll := randf() * total_weight
+	var roll := rng.randf() * total_weight
 	for move in available:
 		roll -= maxf(0.01, float(move.get("weight", 1.0)))
 		if roll <= 0.0:
@@ -146,7 +153,7 @@ static func empty_rewards() -> Dictionary:
 	}
 
 
-static func collect_rewards(enemies: Array[Dictionary], known_items: Dictionary, known_equipment: Dictionary) -> Dictionary:
+static func collect_rewards(enemies: Array[Dictionary], known_items: Dictionary, known_equipment: Dictionary, rng: RandomNumberGenerator = new_rng()) -> Dictionary:
 	var xp := 0
 	var gold := 0
 	var items: Dictionary = {}
@@ -155,7 +162,7 @@ static func collect_rewards(enemies: Array[Dictionary], known_items: Dictionary,
 		xp += int(enemy.get("xp", 0))
 		gold += int(enemy.get("gold", 0))
 		var definition: Dictionary = enemy.get("definition", {})
-		collect_definition_drops(definition, items, equipment, known_items, known_equipment)
+		collect_definition_drops(definition, items, equipment, known_items, known_equipment, rng)
 	return {
 		"xp": xp,
 		"gold": gold,
@@ -169,7 +176,8 @@ static func collect_definition_drops(
 	items: Dictionary,
 	equipment: Array[String],
 	known_items: Dictionary,
-	known_equipment: Dictionary
+	known_equipment: Dictionary,
+	rng: RandomNumberGenerator = new_rng()
 ) -> void:
 	var raw_drops: Variant = definition.get("drops", definition.get("loot", {}))
 	if raw_drops is Array:
@@ -178,7 +186,7 @@ static func collect_definition_drops(
 				continue
 			var entry: Dictionary = raw_entry
 			var chance := clampf(float(entry.get("chance", 1.0)), 0.0, 1.0)
-			if randf() > chance:
+			if rng.randf() > chance:
 				continue
 			var item_id := str(entry.get("item", entry.get("id", "")))
 			var amount := maxi(0, int(entry.get("amount", 1)))
@@ -197,7 +205,7 @@ static func collect_definition_drops(
 				if not known_items.has(item_id) or amount <= 0:
 					continue
 				var chance := clampf(float(drops.get("chance", 1.0)), 0.0, 1.0)
-				if randf() <= chance:
+				if rng.randf() <= chance:
 					items[item_id] = int(items.get(item_id, 0)) + amount
 			var drop_equipment: Array = drops.get("equipment", [])
 			for equipment_id_variant in drop_equipment:

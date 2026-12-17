@@ -1,5 +1,9 @@
 extends RefCounted
 
+enum Detail { OFF, REDUCED, FULL }
+
+var detail := Detail.FULL
+var _rng := RandomNumberGenerator.new()
 var _host: Control
 var _stage: Control
 var _fx_layer: Control
@@ -68,7 +72,7 @@ func bind(host: Control, stage: Control, fx_layer: Control, flash_overlay: Color
 
 
 func lunge_view(view: Control, target_view: Variant, pacing: float) -> void:
-	if view == null or _host == null:
+	if detail != Detail.FULL or view == null or _host == null:
 		return
 	var direction := 1.0
 	if target_view is Control:
@@ -81,7 +85,7 @@ func lunge_view(view: Control, target_view: Variant, pacing: float) -> void:
 
 
 func return_view(view: Control, pacing: float) -> void:
-	if view == null or _host == null:
+	if detail != Detail.FULL or view == null or _host == null:
 		return
 	var tween: Tween = _host.create_tween()
 	tween.tween_property(view, "body_offset", Vector2.ZERO, 0.16 * pacing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
@@ -94,7 +98,7 @@ func spawn_sword_slash(
 	critical: bool,
 	pacing: float
 ) -> void:
-	if attacker_view == null or target_view == null or _fx_layer == null or _host == null:
+	if detail != Detail.FULL or attacker_view == null or target_view == null or _fx_layer == null or _host == null:
 		return
 	var attacker_center := _impact_position(attacker_view)
 	var target_center := _impact_position(target_view)
@@ -144,7 +148,7 @@ func spawn_impact_particles(
 	strength: float,
 	pacing: float
 ) -> void:
-	if view == null or _fx_layer == null or _host == null:
+	if detail != Detail.FULL or view == null or _fx_layer == null or _host == null:
 		return
 	var center := _impact_position(view) - _fx_layer.global_position
 	var effect_scale := _effect_scale(view)
@@ -156,7 +160,7 @@ func spawn_impact_particles(
 	var particle_count := 8 if critical else 6
 	var travel_distance := 38.0 * maxf(strength, 0.35)
 	for index in range(particle_count):
-		var angle := TAU * float(index) / float(particle_count) + randf_range(-0.2, 0.2)
+		var angle := TAU * float(index) / float(particle_count) + _rng.randf_range(-0.2, 0.2)
 		var direction := Vector2.RIGHT.rotated(angle)
 		var shard := Polygon2D.new()
 		shard.polygon = PackedVector2Array([
@@ -165,21 +169,21 @@ func spawn_impact_particles(
 			Vector2(-3.5, 2.5),
 		])
 		shard.color = color.lightened(0.45 if index % 3 == 0 else 0.12)
-		shard.position = direction * randf_range(2.0, 7.0)
+		shard.position = direction * _rng.randf_range(2.0, 7.0)
 		shard.rotation = angle
 		shard.scale = Vector2(0.55, 0.55)
 		burst.add_child(shard)
 		var tween: Tween = _host.create_tween()
 		tween.set_parallel(true)
-		tween.tween_property(shard, "position", direction * randf_range(travel_distance * 0.72, travel_distance), 0.2 * pacing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tween.tween_property(shard, "rotation", angle + randf_range(-1.1, 1.1), 0.2 * pacing)
+		tween.tween_property(shard, "position", direction * _rng.randf_range(travel_distance * 0.72, travel_distance), 0.2 * pacing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(shard, "rotation", angle + _rng.randf_range(-1.1, 1.1), 0.2 * pacing)
 		tween.tween_property(shard, "scale", Vector2.ZERO, 0.14 * pacing).set_delay(0.03 * pacing)
 		tween.tween_property(shard, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.13 * pacing).set_delay(0.04 * pacing)
 	_schedule_fx_cleanup(burst, 0.24 * pacing)
 
 
 func spawn_critical_blood(view: Control, pacing: float) -> void:
-	if view == null or _fx_layer == null or _host == null:
+	if detail != Detail.FULL or view == null or _fx_layer == null or _host == null:
 		return
 	var center := _impact_position(view) - _fx_layer.global_position
 	var effect_scale := _effect_scale(view)
@@ -193,7 +197,7 @@ func spawn_critical_blood(view: Control, pacing: float) -> void:
 	var bright_red := Color(0.92, 0.08, 0.12, 0.96)
 	var splat_points := _star_points(34.0, 12.0, 11)
 	for index in range(splat_points.size()):
-		splat_points[index] *= randf_range(0.68, 1.24)
+		splat_points[index] *= _rng.randf_range(0.68, 1.24)
 	var splat := Polygon2D.new()
 	splat.polygon = splat_points
 	splat.color = dark_red
@@ -216,9 +220,9 @@ func spawn_critical_blood(view: Control, pacing: float) -> void:
 		ring_tween.tween_property(ring, "modulate:a", 0.0, 0.16 * pacing).set_delay(0.08 * pacing)
 
 	for index in range(22):
-		var angle := randf_range(-PI * 0.96, -PI * 0.04)
+		var angle := _rng.randf_range(-PI * 0.96, -PI * 0.04)
 		var direction := Vector2.RIGHT.rotated(angle)
-		var distance := randf_range(52.0, 118.0)
+		var distance := _rng.randf_range(52.0, 118.0)
 		var drop := Polygon2D.new()
 		drop.polygon = PackedVector2Array([
 			Vector2(0.0, -7.0),
@@ -226,10 +230,10 @@ func spawn_critical_blood(view: Control, pacing: float) -> void:
 			Vector2(0.0, 5.2),
 			Vector2(-3.8, 1.4),
 		])
-		drop.color = bright_red if index % 4 == 0 else dark_red.lightened(randf_range(0.0, 0.24))
-		drop.position = direction * randf_range(3.0, 11.0)
+		drop.color = bright_red if index % 4 == 0 else dark_red.lightened(_rng.randf_range(0.0, 0.24))
+		drop.position = direction * _rng.randf_range(3.0, 11.0)
 		drop.rotation = angle + PI * 0.5
-		drop.scale = Vector2(randf_range(0.7, 1.5), randf_range(0.7, 1.5))
+		drop.scale = Vector2(_rng.randf_range(0.7, 1.5), _rng.randf_range(0.7, 1.5))
 		blood.add_child(drop)
 		var drop_tween: Tween = _host.create_tween()
 		drop_tween.tween_property(drop, "position", direction * distance, 0.13 * pacing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -237,11 +241,11 @@ func spawn_critical_blood(view: Control, pacing: float) -> void:
 		drop_tween.parallel().tween_property(drop, "modulate:a", 0.0, 0.20 * pacing).set_delay(0.21 * pacing)
 
 	for index in range(5):
-		var angle := randf_range(-PI * 0.88, -PI * 0.12)
+		var angle := _rng.randf_range(-PI * 0.88, -PI * 0.12)
 		var direction := Vector2.RIGHT.rotated(angle)
 		var spray := _create_slash_line(
-			PackedVector2Array([direction * 8.0, direction * randf_range(64.0, 104.0)]),
-			randf_range(1.8, 3.6),
+			PackedVector2Array([direction * 8.0, direction * _rng.randf_range(64.0, 104.0)]),
+			_rng.randf_range(1.8, 3.6),
 			Color(0.86, 0.05, 0.10, 0.82)
 		)
 		blood.add_child(spray)
@@ -252,7 +256,7 @@ func spawn_critical_blood(view: Control, pacing: float) -> void:
 
 
 func spawn_impact_streak(view: Control, color: Color, critical: bool, pacing: float) -> void:
-	if view == null or _fx_layer == null or _host == null:
+	if detail != Detail.FULL or view == null or _fx_layer == null or _host == null:
 		return
 	var streak := Node2D.new()
 	streak.position = _impact_position(view) - _fx_layer.global_position
@@ -283,7 +287,7 @@ func spawn_damage_number(
 	font_size: int,
 	pacing: float
 ) -> void:
-	if view == null or _fx_layer == null or _host == null:
+	if detail == Detail.OFF or view == null or _fx_layer == null or _host == null:
 		return
 	var center := _impact_position(view) - _fx_layer.global_position
 	var label := Label.new()
@@ -303,7 +307,7 @@ func spawn_damage_number(
 	_fx_layer.add_child(label)
 	var tween: Tween = _host.create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(label, "position", label.position + Vector2(randf_range(-8.0, 8.0), -52.0), 0.72 * pacing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "position", label.position + Vector2(_rng.randf_range(-8.0, 8.0), -52.0), 0.72 * pacing).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "scale", Vector2(1.12, 1.12), 0.14 * pacing).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.35 * pacing).set_delay(0.35 * pacing)
 	_host.get_tree().create_timer(0.86 * pacing).timeout.connect(label.queue_free)
@@ -319,7 +323,7 @@ func spawn_hit_fx(
 	ring_width: float,
 	pacing: float
 ) -> void:
-	if view == null or _fx_layer == null or _host == null:
+	if detail == Detail.OFF or view == null or _fx_layer == null or _host == null:
 		return
 	var center := _impact_position(view) - _fx_layer.global_position
 	var star := Polygon2D.new()
@@ -340,7 +344,7 @@ func spawn_hit_fx(
 	var star_tween: Tween = _host.create_tween()
 	star_tween.set_parallel(true)
 	star_tween.tween_property(star, "scale", Vector2(1.35 if critical else 1.1, 1.35 if critical else 1.1), 0.16 * pacing).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	star_tween.tween_property(star, "rotation", randf_range(-0.9, 0.9), 0.22 * pacing)
+	star_tween.tween_property(star, "rotation", _rng.randf_range(-0.9, 0.9), 0.22 * pacing)
 	star_tween.tween_property(star, "modulate", Color(1.0, 1.0, 1.0, 0.0), 0.18 * pacing).set_delay(0.12 * pacing)
 	var ring_tween: Tween = _host.create_tween()
 	ring_tween.set_parallel(true)
@@ -351,7 +355,7 @@ func spawn_hit_fx(
 
 
 func spawn_cast_aura(view: Variant, color: Color, ring_radius: float, ring_width: float, pacing: float) -> void:
-	if not (view is Control) or _fx_layer == null or _host == null:
+	if detail != Detail.FULL or not (view is Control) or _fx_layer == null or _host == null:
 		return
 	var view_control := view as Control
 	var center := _impact_position(view_control) - _fx_layer.global_position
@@ -371,7 +375,7 @@ func spawn_cast_aura(view: Variant, color: Color, ring_radius: float, ring_width
 
 
 func spawn_skill_effect(kind: String, target_view: Variant, color: Color, pacing: float) -> void:
-	if _fx_layer == null or _host == null:
+	if detail != Detail.FULL or _fx_layer == null or _host == null:
 		return
 	var frame_paths: Array = SKILL_EFFECT_FRAMES.get(kind, [])
 	if frame_paths.is_empty():
@@ -420,8 +424,17 @@ func spawn_skill_effect(kind: String, target_view: Variant, color: Color, pacing
 	tween.tween_callback(sprite.queue_free)
 
 
+func play_impact(critical: bool, strength: float, pacing: float) -> void:
+	if detail == Detail.OFF:
+		return
+	AudioManager.play_sfx("critical" if critical else "hit")
+	if critical:
+		flash_screen(Color(0.92, 0.10, 0.14, 0.24), 0.20, pacing)
+	shake_stage(strength, pacing)
+
+
 func flash_screen(color: Color, duration: float, pacing: float) -> void:
-	if _flash_overlay == null or _host == null:
+	if detail != Detail.FULL or _flash_overlay == null or _host == null:
 		return
 	_flash_overlay.color = color
 	var tween: Tween = _host.create_tween()
@@ -429,14 +442,14 @@ func flash_screen(color: Color, duration: float, pacing: float) -> void:
 
 
 func shake_stage(strength: float, pacing: float) -> void:
-	if _stage == null or _host == null:
+	if detail != Detail.FULL or _stage == null or _host == null:
 		return
 	if _shake_tween != null and _shake_tween.is_valid():
 		_shake_tween.kill()
 	_stage.position = Vector2.ZERO
 	_shake_tween = _host.create_tween()
 	for _index in range(4):
-		var offset := Vector2(randf_range(-strength, strength), randf_range(-strength * 0.55, strength * 0.55))
+		var offset := Vector2(_rng.randf_range(-strength, strength), _rng.randf_range(-strength * 0.55, strength * 0.55))
 		_shake_tween.tween_property(_stage, "position", offset, 0.035 * pacing)
 	_shake_tween.tween_property(_stage, "position", Vector2.ZERO, 0.06 * pacing)
 

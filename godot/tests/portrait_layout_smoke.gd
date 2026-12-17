@@ -109,6 +109,38 @@ func check_switch(scene: int, event: int, feedback: String) -> void:
 		assert(not is_instance_valid(overlay))
 
 
+func check_balance(root: Control) -> void:
+	var labels := root.find_children("GoldBalance", "", true, false)
+	assert(labels.size() == 1)
+	var amount: Label = labels[0].amount
+	check_bounds(amount)
+	assert(amount.text == "%d G" % GameState.gold)
+
+
+func check_paid_dialogue() -> void:
+	GameState.enter_room(DataDB.room_for_original_scene(103), Vector2i(-1, -1), false, 103)
+	GameState.gold = 20000
+	var canvas := Control.new()
+	add_child(canvas)
+	Layout.apply_design_canvas(canvas, self)
+	var overlay := Services.new()
+	canvas.add_child(overlay)
+	overlay.show_npc(DataDB.original_npc("npc-s103-00"))
+	await sample("gold-magic")
+	check_balance(overlay)
+	assert(overlay._back.has_focus())
+	click(overlay._choices[0])
+	await sample("gold-spent")
+	assert(GameState.gold == 0)
+	check_balance(overlay)
+	click(overlay._choices[1])
+	await sample("gold-insufficient")
+	assert(GameState.gold == 0 and overlay._feedback.visible)
+	check_balance(overlay)
+	click(overlay._back)
+	canvas.queue_free()
+
+
 func check_shop_sales(shop: Control) -> void:
 	var gear := "weapon-kong-moon"
 	var gear_name := str(DataDB.equipment[gear]["name"])
@@ -161,6 +193,7 @@ func check_shop_sales(shop: Control) -> void:
 	assert(not shop._quantity_modal.visible and GameState.item_count("potion") == 1)
 	assert(GameState.gold == original_gold + 3 * potion_price and trades[0] == 1)
 	await sample("sell-partial")
+	check_balance(shop)
 	click(shop_sale_button(shop, potion_name))
 	assert(not shop._quantity_modal.visible and not GameState.inventory.has("potion"))
 	assert(GameState.gold == original_gold + 4 * potion_price and trades[0] == 2)
@@ -233,6 +266,7 @@ func run() -> void:
 	GameState.new_game()
 	await check_switch(11, 97, "轰．．轰．．．\n断开道路修复")
 	await check_switch(15, 11, "轰．．轰．．．")
+	await check_paid_dialogue()
 	window.remove_meta("test_safe_fraction")
 	Display.apply(window, false)
 	window.size = Vector2i(2048, 922)
@@ -376,6 +410,7 @@ func run() -> void:
 	world._open_overlay(choices)
 	choices.show_npc(DataDB.original_npc("npc-s022-00"))
 	await sample("long-choices")
+	assert(choices.find_child("GoldBalance", true, false) == null)
 	assert(choices._choices.size() >= 4)
 	assert(choices._back.get_global_rect().end.y <= Layout.viewport_size(self).y)
 	assert(choices._choices[0].position.y < choices._choices[1].position.y)
@@ -435,6 +470,9 @@ func run() -> void:
 	world._open_overlay(prayer)
 	prayer.open_prayer("orig-51")
 	await sample("prayer")
+	check_balance(prayer)
+	prayer.open_prayer("orig-39")
+	assert(not prayer._balance.visible)
 	check_bounds(button_in(prayer, "保存"))
 	click(button_in(prayer, "离开"))
 	window.remove_meta("test_dpi")

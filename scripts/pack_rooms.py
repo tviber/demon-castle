@@ -61,18 +61,28 @@ def deduplicate(tiles):
     return tiles[sources], ids
 
 
-def bake_blue_seams(tiles, ids, rooms, layouts):
-    """Bake the original atlas-3 correction into eligible shared tiles."""
+def has_blue_seam(tile, atlas_id):
+    if atlas_id == 1:
+        # Cobblestone has a pale last scanline and two rows of bleed.
+        # Exclude mixed pillar/trim tiles and the violet threshold.
+        stone = tile[:61].astype(np.int16)
+        return (np.mean(stone[..., 2] - stone[..., 0] > 64) >= .98
+                and np.median(tile[-1, :, 0] - stone[-1, :, 0]) > 96)
+    stone = tile[60, [12, 32, 52]].mean(axis=0)
+    return stone[2] - stone[0] > .10 * 255 and tile[63, 32, 0] > .37 * 255
+
+
+def bake_blue_seams(tiles, ids, rooms, layouts, atlas_id):
+    """Bake edge repairs once, splitting tiles shared with other palettes."""
     selected = np.zeros(len(ids), dtype=bool)
     for name, (offset, width, height) in layouts.items():
-        if rooms[name].get('atlas_id') == 3:
+        if rooms[name].get('atlas_id') == atlas_id:
             selected[offset:offset + width * height] = True
     shared_elsewhere = set(ids[~selected])
     added = []
     for tile_id in np.unique(ids[selected]):
         tile = tiles[tile_id]
-        stone = tile[60, [12, 32, 52]].mean(axis=0)
-        if stone[2] - stone[0] <= .10 * 255 or tile[63, 32, 0] <= .37 * 255:
+        if not has_blue_seam(tile, atlas_id):
             continue
         fixed = tile.copy()
         fixed[61:64] = tile[60]
@@ -93,7 +103,8 @@ def main():
     tiles, layouts = read_maps(args.source)
     unique, ids = deduplicate(tiles)
     rooms = json.loads((PROJECT / 'data/rooms_walk.json').read_text())['rooms']
-    unique = bake_blue_seams(unique, ids, rooms, layouts)
+    for atlas_id in (3, 1):
+        unique = bake_blue_seams(unique, ids, rooms, layouts, atlas_id)
     atlas = np.zeros((ceil(len(unique) / COLUMNS) * COLUMNS, TILE, TILE, 3), np.uint8)
     atlas[:len(unique)] = unique
     grid = atlas.reshape(-1, COLUMNS, TILE, TILE, 3).transpose(0, 2, 1, 3, 4)

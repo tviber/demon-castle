@@ -180,6 +180,17 @@ static func projection(snapshot: Dictionary, flags: Dictionary) -> Dictionary:
 	return {"blocked": blocked, "patches": patches}
 
 
+# Resolve the persistent entry mask after item consumption. Item-guarded
+# masks are only steps in the lighting sequence, not saved visibility.
+func has_darkness() -> bool:
+	var scene := str(int(room.get("_source_scene", -1)))
+	var entries: Dictionary = db.original_services.get("entry_scripts", {})
+	for cmd in entries.get(scene, []):
+		if cmd.get("op") == "mask" and cmd.get("args") == ["2"] and events_match(cmd.get("guards", []), state.flags):
+			return true
+	return false
+
+
 func patches() -> Array:
 	return projection(room, state.flags).get("patches", [])
 
