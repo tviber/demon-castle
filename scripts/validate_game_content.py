@@ -1637,6 +1637,42 @@ def validate_party_skill_record(
         )
 
 
+def validate_party_events(cutscenes: dict, report: Report) -> None:
+    """The prologue uses a battle override. Only later aplayer commands recruit."""
+    if not ORIGINAL_SCENE_EVENTS_PATH.exists():
+        return
+    expected = []
+    for scene in _source_events()["scenes"]:
+        number = scene["scene"]
+        if 122 <= number <= 125:
+            continue
+        for script in [scene["script"], *scene["hotspots"], *scene["sprites"]]:
+            for command in script["commands"]:
+                if command["op"] == "aplayer":
+                    hero = PARTY_FIGHTER_IDS[int(command["args"][1])]
+                    expected.append((f"{number}:{script['source_ref']}", hero, tuple(command["guards"])))
+
+    # Scene 92 is staged in Main, not handled by the generic NPC interpreter.
+    actual = []
+    for key, scene in cutscenes.items():
+        for effect in scene.get("effects", []):
+            if effect.get("type") == "recruit":
+                site, guards = ("92:entry", ("!event[95]",)) if key == "dracula-asura-joins" else (key, ())
+                actual.append((site, effect["id"], guards))
+    services = load_json(GODOT / "data" / "original_services.json")
+    scripts = [(f"{n}:entry", commands) for n, commands in services["entry_scripts"].items()]
+    scripts.extend(services["victory_scripts"].items())
+    scripts.extend((f"{npc['scene']}:{npc['source_ref']}", npc.get("commands", []))
+                   for npc in services["npcs"].values())
+    for site, commands in scripts:
+        for command in commands:
+            if command["op"] == "aplayer":
+                hero = PARTY_FIGHTER_IDS.get(int(command["args"][0]), "?")
+                actual.append((site, hero, tuple(command["guards"])))
+    if sorted(actual) != sorted(expected):
+        report.error(f"party recruitment differs from source: expected {expected}, found {actual}")
+
+
 def validate_hero_skill_grants(
     characters: dict[str, Any],
     skills: dict[str, Any],
@@ -1874,6 +1910,7 @@ def validate_references(
 
     validate_original_skill_fidelity(enemies, report)
     validate_hero_skill_grants(characters, skills, report)
+    validate_party_events(cutscenes, report)
     validate_boss_variant_gating(rooms, characters, report)
 
     for cutscene_id, scene in cutscenes.items():
