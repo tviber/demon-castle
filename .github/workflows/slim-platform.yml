@@ -9,6 +9,12 @@ on:
         type: string
         default: macos-15
 
+    secrets:
+      ANDROID_KEYSTORE_B64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+
 permissions:
   contents: read
 
@@ -104,6 +110,10 @@ jobs:
           fi
           scripts/setup-ci-godot.sh "$TARGET"
       - name: Package the selected platform
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_SIGNER_SHA256: ${{ inputs.target == 'android' && vars.ANDROID_SIGNER_SHA256 || '' }}
         run: |
           tag=$(scripts/ci.sh --tag)
           scripts/package-release.sh "$TARGET"

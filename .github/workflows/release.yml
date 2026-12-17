@@ -105,6 +105,9 @@ jobs:
     uses: ./.github/workflows/slim-platform.yml
     with:
       target: android
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
 
   macos:
     needs: test

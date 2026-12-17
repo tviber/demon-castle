@@ -16,7 +16,13 @@ source scripts/playtest-common.sh
 game=${GODOT:-godot}
 profile=$(mktemp -d)
 profile=$(cd "$profile" && pwd -P)
+if [[ $target == all || $target == android ]]; then
+    source scripts/android-signing.sh
+fi
 trap 'rm -rf -- "$profile"' EXIT
+if [[ $target == all || $target == android ]]; then
+    prepare_android_signing "$profile"
+fi
 test_project=$profile/release
 out=$profile/assets
 base="BloodSummonHD-$tag"
@@ -89,19 +95,9 @@ if [[ $target == all || $target == macos ]]; then
     verify_pack "$profile/mac.check/"*.app/Contents/Resources/*.pck
 fi
 if [[ $target == all || $target == android ]]; then
-    # The release template has no remote debugger. Never reuse an unrelated
-    # signing identity; GitHub builds get a temporary key, not an update key.
-    export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$profile/signing.keystore"
-    export GODOT_ANDROID_KEYSTORE_RELEASE_USER=release
-    GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$(openssl rand -hex 16)
-    export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
-    keytool -genkeypair -keystore "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH" \
-        -storepass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD -keypass:env GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD \
-        -alias "$GODOT_ANDROID_KEYSTORE_RELEASE_USER" -keyalg RSA -keysize 2048 \
-        -validity 10000 -dname 'CN=Temporary build' -noprompt
     apk="$out/$base-android-arm64.apk"
     export_game --export-release Android "$apk"
-    "${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0/apksigner" verify "$apk"
+    verify_android_signer "$apk"
     python3 scripts/check_release.py "$test_project" "$apk"
 fi
 
