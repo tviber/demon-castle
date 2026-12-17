@@ -52,6 +52,8 @@ func _ready() -> void:
 				and GameState.party["kong"]["hp"] == recovered["hp"] and GameState.party["kong"]["mp"] == recovered["mp"]
 				and GameState.gold == gold and not GameState.flags.get("original-event-111", false),
 				"Alice's defeat restores the original party without rewarding or consuming the encounter")
+			_check(not _main._story_hint.visible and not _main._story_skip.visible, "one-line story has no redundant controls")
+			_check(_main._story_dialogue.get_parent().modulate.a == 1.0, "story backdrop hides the exploration camera from frame one")
 			await _shot("alice-defeat")
 			await _press(KEY_ENTER)
 			_check(await _until(func(): return _main.world._can_accept_world_input())

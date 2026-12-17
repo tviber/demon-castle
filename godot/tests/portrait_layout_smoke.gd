@@ -26,15 +26,110 @@ func touch(point: Vector2, pressed: bool) -> InputEventScreenTouch:
 	return event
 
 
+func button_in(root: Node, caption: String) -> Button:
+	for button: Button in root.find_children("*", "Button", true, false):
+		if button.text == caption and button.is_visible_in_tree():
+			return button
+	assert(false, "Missing action: " + caption)
+	return null
+
+
+func check_bounds(control: Control) -> void:
+	var safe := Layout.portrait_safe_rect(self, Layout.viewport_size(self))
+	assert(control.is_visible_in_tree() and control.size.x > 0 and control.size.y > 0)
+	assert(safe.grow(1).encloses(control.get_global_rect()), str(control, control.get_global_rect(), safe))
+	var parent := control.get_parent()
+	while parent is Control:
+		if parent.clip_contents:
+			assert(parent.get_global_rect().grow(1).encloses(control.get_global_rect()), str(control, control.get_global_rect(), " clipped by ", parent.get_global_rect()))
+		parent = parent.get_parent()
+
+
+func click(button: Button) -> void:
+	check_bounds(button)
+	var point := button.get_global_rect().get_center()
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		get_window().push_input(event, true)
+
+
+func check_settings(root: Node) -> void:
+	for control in root.find_children("*", "Control", true, false):
+		if control is Button or control is HSlider:
+			check_bounds(control)
+	for slider: HSlider in root.find_children("*", "HSlider", true, false):
+		slider.value = 50
+		click(button_in(slider.get_parent(), "＋"))
+		assert(slider.value == 60)
+		click(button_in(slider.get_parent(), "－"))
+		assert(slider.value == 50)
+
+
+func check_dock(panel: Control) -> void:
+	var rect := panel.get_global_rect()
+	var view := Layout.viewport_size(self)
+	assert(rect.position.x < 0 and rect.end.x > view.x and rect.end.y > view.y)
+
+
+func check_items(menu: Control) -> void:
+	var actions: Array[Button] = []
+	for button: Button in menu._content_box.find_children("*", "Button", true, false):
+		if button.text == "使用":
+			actions.append(button)
+			check_bounds(button)
+			assert(absf(button.get_rect().get_center().y - button.get_parent().size.y / 2) <= 1)
+	assert(actions.size() == 2 and actions[0].size == actions[1].size)
+	assert(actions[0].size.y >= 44 and actions[0].size.y < actions[1].get_parent().size.y)
+
+
+func check_switch(scene: int, event: int, feedback: String) -> void:
+	var npc := DataDB.original_npc("npc-s%03d-00" % scene)
+	var flag := "original-event-%d" % event
+	GameState.enter_room(DataDB.room_for_original_scene(scene), Vector2i(-1, -1), false, scene)
+	for action in ["返回", "开启"]:
+		var overlay := Services.new()
+		add_child(overlay)
+		overlay.closed.connect(overlay.queue_free)
+		overlay.show_npc(npc)
+		await sample("switch-%d" % scene)
+		check_bounds(overlay.dialogue.body)
+		assert(overlay.dialogue.body.text == "发现一个开关，是否开启？")
+		click(button_in(overlay, action))
+		await sample("switch-%d-result" % scene)
+		assert(bool(GameState.flags.get(flag, false)) == (action == "开启"))
+		if action == "开启":
+			assert(overlay._feedback.text == feedback, overlay._feedback.text)
+			check_bounds(overlay._feedback)
+			assert(not overlay._choices[0].visible)
+			click(button_in(overlay, "继续"))
+			await sample("switch-closed")
+		assert(not is_instance_valid(overlay))
+
+
 func run() -> void:
 	var window := get_window()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshots="):
 			screenshots = arg.trim_prefix("--screenshots=")
-	window.size = Vector2i(390, 844)
+	window.size = Vector2i(2048, 922)
+	window.set_meta("test_dpi", 460)
 	assert(not Display.supported(window))
 	assert(not Layout.is_portrait(self))
 	window.set_meta("test_mobile_layout", true)
+	Display.apply(window, true)
+	window.set_meta("test_safe_fraction", Rect2(0.02, 0.04, 0.96, 0.92))
+	window.size = Vector2i(922, 2048)
+	await sample("switch-portrait")
+	assert(Layout.is_portrait(self))
+	GameState.new_game()
+	await check_switch(11, 97, "轰．．轰．．．\n断开道路修复")
+	await check_switch(15, 11, "轰．．轰．．．")
+	window.remove_meta("test_safe_fraction")
+	Display.apply(window, false)
+	window.size = Vector2i(2048, 922)
 	GameState.new_game()
 	GameState.party["simpe"] = GameState.new_hero_state("simpe")
 	GameState.active_party.append("simpe")
@@ -45,11 +140,43 @@ func run() -> void:
 	main._show_settings()
 	var toggle := main._modal_overlay.find_child("PortraitMode", true, false) as CheckButton
 	toggle.set_pressed_no_signal(false)
-	toggle.button_pressed = true
+	await sample("settings-landscape")
+	check_settings(main._modal_overlay)
+	click(toggle)
+	await sample("rotation-pending")
+	window.size = Vector2i(922, 2048)
+	await sample("settings-rotated")
+	check_settings(main._modal_overlay)
 	Display.apply(window, false)
 	Display.restore(window)
 	await sample("title-settings")
 	assert(Layout.is_portrait(self))
+	check_settings(main._modal_overlay)
+	click(button_in(main._modal_overlay, "导入存档"))
+	await sample("import")
+	var editor := main._modal_overlay.find_child("SaveTransferText", true, false) as TextEdit
+	editor.text = "not json"
+	click(button_in(main._modal_overlay, "导入存档"))
+	window.size = Vector2i(1039, 2309)
+	await sample("invalid-import")
+	assert(editor.text == "not json")
+	click(button_in(main._modal_overlay, "返回"))
+	await sample("settings-362")
+	check_settings(main._modal_overlay)
+	click(button_in(main._modal_overlay, "返回"))
+	assert(main._modal_overlay == null)
+	await sample("portrait-title")
+	var guide := button_in(main.active_overlay, "操作说明")
+	assert(guide.get_global_rect().size.y / Layout.design_scale(self) >= 44)
+	click(guide)
+	await sample("guide")
+	click(button_in(main._modal_overlay, "返回"))
+	main._show_confirm("确认", "原有存档将被覆盖。", "开始游戏", Callable())
+	await sample("confirm")
+	check_bounds(button_in(main._modal_overlay, "开始游戏"))
+	click(button_in(main._modal_overlay, "取消"))
+	window.remove_meta("test_dpi")
+	window.size = Vector2i(390, 844)
 	main._start_world()
 	await sample("dialogue")
 	var world: Node = main.world
@@ -103,10 +230,42 @@ func run() -> void:
 	world._unhandled_input(touch(p, false))
 	window.size = Vector2i(390, 844)
 	await sample("exploration")
+	window.set_meta("test_safe_fraction", Rect2(0.025, 0.037, 0.96, 0.91))
+	window.size = Vector2i(391, 869)
+	await sample("dock-odd")
+	check_dock(hud._portrait_panel)
+	check_bounds(hud._map_button)
+	check_bounds(hud._menu_button)
+	assert(hud._map_button.size == hud._menu_button.size)
 	world._open_map()
 	await sample("map")
 	assert(world._overlay_open and not hud._root.visible)
-	world._close_overlay()
+	var map: Control = world._active_overlay
+	assert(map._switch.get_global_rect().position.y >= map._map.get_global_rect().end.y)
+	click(map._switch)
+	assert(map._upper)
+	window.size = Vector2i(869, 391)
+	await sample("map-landscape")
+	assert(map._upper and map._switch.get_global_rect().end.y <= map._map.get_global_rect().position.y)
+	window.size = Vector2i(391, 869)
+	await sample("map-return")
+	assert(map._upper)
+	click(button_in(map, "返回"))
+	assert(not world._overlay_open)
+	window.remove_meta("test_safe_fraction")
+	window.size = Vector2i(390, 844)
+	await sample("restore")
+	hud.show_message("侍女", "知道我的厉害了吧。")
+	await sample("short-dialogue")
+	var short_height: float = hud.dialogue._panel.size.y
+	assert(short_height < hud._root.size.y * 0.22)
+	check_bounds(hud._message_close)
+	hud.show_message("长对话", "需要换行并允许滚动的内容。".repeat(40))
+	await sample("scrolling-dialogue")
+	assert(hud.dialogue._panel.size.y > short_height)
+	assert(hud.dialogue._scroll.get_v_scroll_bar().visible)
+	check_bounds(hud._message_close)
+	hud.close_message(false)
 	var choices := Services.new()
 	world._open_overlay(choices)
 	choices.show_npc(DataDB.original_npc("npc-s022-00"))
@@ -118,10 +277,65 @@ func run() -> void:
 	world._open_menu()
 	await sample("party-menu")
 	assert(world._overlay_open and world._active_overlay._menu_columns.vertical)
-	world._active_overlay._select_layer("system")
+	window.set_meta("test_dpi", 460)
+	window.size = Vector2i(922, 2048)
+	GameState.inventory = {"potion": 2, "golden-potion": 1}
+	world._active_overlay._select_layer("items")
+	await sample("items")
+	var menu: Control = world._active_overlay
+	check_items(menu)
+	window.size = Vector2i(1280, 720)
+	await sample("items-landscape")
+	check_items(menu)
+	window.size = Vector2i(922, 2048)
+	await sample("items-rotated")
+	click(button_in(menu, "使用"))
+	assert(menu._layer == "item_target")
+	await sample("target")
+	check_bounds(button_in(menu, "返回道具栏"))
+	var use := button_in(menu, "使用")
+	menu._workspace.ensure_control_visible(use)
+	menu._workspace.scroll_vertical += 6
+	await sample("target-scroll")
+	GameState.party["kong"]["hp"] = 1
+	click(use)
+	assert(GameState.item_count("potion") == 1)
+	await sample("consumed")
+	menu._select_layer("system")
 	await sample("party-settings")
 	assert(world._active_overlay.find_child("PortraitMode", true, false) != null)
-	world._close_overlay()
+	for caption in ["竖屏掌机模式", "导入存档", "导出存档（并复制）"]:
+		var action := button_in(menu, caption)
+		menu._workspace.ensure_control_visible(action)
+		# Scroll past the fractional device-pixel edge, as a swipe would.
+		menu._workspace.scroll_vertical += 6
+		await sample("scroll-" + caption)
+		check_bounds(action)
+	click(button_in(menu, "地图"))
+	await sample("menu-map")
+	map = world._active_overlay
+	click(map._switch)
+	assert(map._upper)
+	click(button_in(map, "返回"))
+	assert(not world._overlay_open)
+	var shop := preload("res://scripts/exploration/shop_overlay.gd").new()
+	world._open_overlay(shop)
+	shop.open_shop("orig-50", "all", "", "scene-50-potions")
+	await sample("shop")
+	check_bounds(shop._stock_list.find_children("*", "Button", true, false)[0])
+	click(shop._mode_button)
+	await sample("sell")
+	assert(shop._selling)
+	click(button_in(shop, "离开商店"))
+	var prayer := preload("res://scripts/exploration/prayer_overlay.gd").new()
+	world._open_overlay(prayer)
+	prayer.open_prayer("orig-51")
+	await sample("prayer")
+	check_bounds(button_in(prayer, "保存"))
+	click(button_in(prayer, "离开"))
+	window.remove_meta("test_dpi")
+	window.size = Vector2i(390, 844)
+	await sample("prebattle")
 	main._start_battle("prologue-hall-mobs", {"room_id": "gate-hall"})
 	var battle: Control = main.battle_scene
 	for i in range(320):
@@ -143,15 +357,82 @@ func run() -> void:
 	assert(battle._auto_button.position.is_equal_approx(slot.position * scale))
 	assert(battle._auto_button.get_global_rect().is_equal_approx(map_canvas_rect))
 	assert(battle._ui._portrait_panel.visible)
+	check_dock(battle._ui._portrait_panel)
 	assert(battle._command_box.find_children("*", "GridContainer", true, false).size() == 1)
+	window.set_meta("test_dpi", 460)
+	window.size = Vector2i(922, 2048)
+	await sample("battle-narrow")
+	battle._on_skills_pressed()
+	await sample("skills-narrow")
+	check_bounds(button_in(battle._command_box, "施放"))
+	click(button_in(battle._command_box, "返回"))
+	battle._on_items_pressed()
+	await sample("items-narrow")
+	click(button_in(battle._command_box, "使用"))
+	await sample("item-target-narrow")
+	assert(battle._command_mode == "item_target")
+	check_bounds(button_in(battle._command_box, "使用"))
+	click(button_in(battle._command_box, "返回"))
+	await sample("items-return")
+	click(button_in(battle._command_box, "返回"))
 	battle._on_attack_pressed()
 	await sample("battle-target")
 	assert(battle._command_mode == "target")
+	for action: Button in battle._command_box.find_children("*", "Button", true, false):
+		check_bounds(action)
 	Display.apply(window, false)
 	window.size = Vector2i(1000, 680)
 	await sample("battle-landscape")
 	assert(not battle._ui._portrait_panel.visible)
 	main.queue_free()
 	await get_tree().process_frame
+	await check_results()
 	print("PORTRAIT_LAYOUT_OK")
 	get_tree().quit()
+
+
+func check_results() -> void:
+	var window := get_window()
+	Display.apply(window, true)
+	window.set_meta("test_safe_fraction", Rect2(0.02, 0.04, 0.96, 0.92))
+	window.set_meta("test_dpi", 460)
+	window.size = Vector2i(923, 2049)
+	for kind in ["victory", "defeat", "fled", "scripted_defeat", "rewards"]:
+		var battle := preload("res://scenes/battle.tscn").instantiate()
+		battle.setup("gate-patrol", {"apply_rewards": false})
+		add_child(battle)
+		battle._finish_combat(kind)
+		var levels := []
+		if kind == "rewards":
+			for i in range(8):
+				levels.append({"hero": "kong", "level": i + 2, "learned_skills": ["治疗术"]})
+		battle.result_data = {"rewards": {"xp": 8, "gold": 18, "levels": levels}}
+		battle._present_result("victory" if kind == "rewards" else kind)
+		await sample("result-" + kind)
+		var dock := Layout.portrait_dock(battle, battle.size)
+		assert(dock.encloses(battle._result_panel.get_global_rect()))
+		assert(not battle._auto_button.visible and not battle._command_panel.visible and not battle._log_panel.visible)
+		assert(battle._result_body.size.y > 0)
+		check_bounds(battle._result_continue)
+		assert(battle._result_continue.get_global_rect().size.y / Layout.design_scale(battle) >= 43.99)
+		if kind == "victory":
+			assert(battle._result_panel.size.y < dock.size.y * 0.90)
+			assert(not battle._result_body.get_v_scroll_bar().visible)
+			window.size = Vector2i(1280, 720)
+			await sample("result-landscape")
+			check_bounds(battle._result_continue)
+			assert(not battle._auto_button.visible and battle._log_panel.visible)
+			window.size = Vector2i(923, 2049)
+			await sample("result-portrait-again")
+			assert(dock.encloses(battle._result_panel.get_global_rect()))
+			assert(not battle._log_panel.visible)
+		if kind == "rewards":
+			assert(battle._result_body.get_v_scroll_bar().visible)
+			battle._result_body.scroll_to_line(10)
+			await sample("result-long-scroll")
+			assert(battle._result_body.get_v_scroll_bar().value > 0)
+			check_bounds(battle._result_continue)
+		click(battle._result_continue)
+		assert(battle.result_emitted)
+		battle.queue_free()
+		await get_tree().process_frame

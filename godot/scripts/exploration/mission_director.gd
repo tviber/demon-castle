@@ -84,6 +84,24 @@ func is_inspection(npc: Dictionary) -> bool:
 	return int(npc.get("art", -1)) in [30, 42] and npc.get("service") in ["task", "gift"]
 
 
+func inspection_prompt(npc: Dictionary) -> String:
+	var prompt := str(npc.get("prompt", "")).strip_edges()
+	if not prompt.is_empty() or not is_inspection(npc):
+		return prompt
+	# Before a decision, only read the initial discovery, never the chosen branch.
+	var options: Array = npc.get("options", [])
+	if options.size() == 1 and int(options[0].get("choice", -1)) >= 0 and npc.has("hide_if_event"):
+		for cmd in npc.get("commands", []):
+			if not _guards(cmd.get("guards", []), {"choice": -1}):
+				continue
+			var args: Array = cmd.get("args", [])
+			if cmd.get("op") == "info" and not args.is_empty() and str(args[0]).begins_with("发现"):
+				return str(args[0]) + "，是否开启？"
+			break
+		return "是否开启机关？"
+	return ""
+
+
 func finish_passive_npc(npc_id: String) -> Dictionary:
 	var npc := DataDB.original_npc(npc_id)
 	if not npc.get("finish_on_dialogue", false) or not DataDB.npc_active(GameState.current_room, npc):
@@ -128,6 +146,7 @@ func commit_npc(npc_id: String, option_index: int) -> Dictionary:
 		return destination.merged({"ok": true})
 	var context := {
 		"choice": int(option.get("choice", -1)),
+		"inspection_choice": is_inspection(npc) and int(option.get("choice", -1)) >= 0,
 		"inspection": is_inspection(npc) and int(option.get("choice", -1)) < 0,
 		"defer_save": npc.has("rescue"),
 		"nested_choice": npc_id in ["npc-s103-00", "npc-s046-03"],
@@ -290,7 +309,10 @@ func _resolve(scene: int, source_ref: String, commands: Array, context: Dictiona
 			"info":
 				if args.is_empty():
 					continue
-				if str(args[0]).contains("获得") or str(args[0]).begins_with("找到"):
+				var selected_notice := bool(context.get("inspection_choice", false)) and Array(cmd.get("guards", [])).any(
+					func(guard): return str(guard).contains("choice=")
+				)
+				if selected_notice or str(args[0]).contains("获得") or str(args[0]).begins_with("找到"):
 					var notice := str(args[0]).replace("(", "").replace(")", "")
 					dialogue.append(notice)
 					if not pages.is_empty() and pages.back().get("speaker") == "":

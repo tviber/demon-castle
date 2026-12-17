@@ -42,11 +42,7 @@ func close_prayer() -> void:
 
 func _build_interface() -> void:
 	var compact := UILayout.is_compact(self)
-	var design := UILayout.design_size(self)
-	var minimum := Vector2(
-		minf(880.0, design.x - 24.0) if compact else minf(880.0, design.x - 64.0),
-		minf(620.0, design.y - 24.0) if compact else minf(520.0, design.y - 96.0)
-	)
+	var minimum := Vector2(880, 620)
 	var content := UIStyle.add_centered_panel(self, minimum, 6 if compact else 8)
 
 	var header := HBoxContainer.new()
@@ -134,7 +130,7 @@ func _refresh_prayers() -> void:
 			14
 		))
 		_prayer_list.add_child(row_panel)
-		var row := HBoxContainer.new()
+		var row := UILayout.adaptive_row(self)
 		row.add_theme_constant_override("separation", 10)
 		row_panel.add_child(row)
 		var text_content := VBoxContainer.new()
@@ -152,8 +148,7 @@ func _refresh_prayers() -> void:
 		var description_label := UIStyle.make_label(description, 15, UIStyle.TEXT_MUTED)
 		description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text_content.add_child(description_label)
-		var action_button := UIStyle.action(str(availability.get("button", "祈愿")), UIStyle.PRIMARY_ACTION_FONT)
-		action_button.custom_minimum_size = Vector2(112, 44)
+		var action_button := UIStyle.row_action(str(availability.get("button", "祈愿")), 112, UIStyle.PRIMARY_ACTION_FONT)
 		action_button.disabled = not bool(availability.get("ok", false))
 		action_button.tooltip_text = str(availability.get("message", ""))
 		action_button.pressed.connect(_perform_prayer.bind(prayer_id))
@@ -175,7 +170,7 @@ func _refresh_teleports() -> void:
 		var unlocked := GameState.chapter_unlocked_for(room_id)
 		if not unlocked and room_id != GameState.current_room:
 			continue
-		var row := HBoxContainer.new()
+		var row := UILayout.adaptive_row(self)
 		row.add_theme_constant_override("separation", 10)
 		_teleport_list.add_child(row)
 		var label := UIStyle.make_label(
@@ -187,11 +182,10 @@ func _refresh_teleports() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(label)
 		var here := room_id == GameState.current_room
-		var button := UIStyle.action("当前" if here else "传送", UIStyle.PRIMARY_ACTION_FONT)
+		var button := UIStyle.row_action("当前" if here else "传送", 92, UIStyle.PRIMARY_ACTION_FONT)
 		button.disabled = here or not unlocked
 		if not here:
 			UIStyle.apply_button_icon(button, "selection-diamond", 13)
-		button.custom_minimum_size = Vector2(92, 44)
 		button.pressed.connect(_teleport.bind(room_id))
 		row.add_child(button)
 		visited_count += 1

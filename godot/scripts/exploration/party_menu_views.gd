@@ -80,12 +80,13 @@ func _build_items_view() -> void:
 			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			info.add_theme_constant_override("separation", 2)
 			row.add_child(info)
-			info.add_child(UIStyle.make_label("%s  ×%d" % [str(item.get("name", item_id)), count], 18, UIStyle.TEXT))
+			var item_name := UIStyle.make_label("%s  ×%d" % [str(item.get("name", item_id)), count], 18, UIStyle.TEXT)
+			item_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.add_child(item_name)
 			var desc := UIStyle.make_label(str(item.get("description", "")), 14, UIStyle.TEXT_MUTED)
 			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			info.add_child(desc)
-			var use_btn := UIStyle.action("使用")
-			use_btn.custom_minimum_size = Vector2(96, 42)
+			var use_btn := UIStyle.row_action("使用")
 			use_btn.focus_mode = Control.FOCUS_NONE
 			use_btn.pressed.connect(exp._begin_item_target.bind(item_id))
 			row.add_child(use_btn)
@@ -130,7 +131,7 @@ func _build_item_target_view() -> void:
 	banner_row.add_theme_constant_override("separation", 10)
 	banner.add_child(banner_row)
 	banner_row.add_child(UIStyle.make_item_icon(exp._pending_item_id, 26))
-	banner_row.add_child(UIStyle.make_label(
+	var item_summary := UIStyle.make_label(
 		"%s（剩余 ×%d）  —  %s" % [
 			str(item.get("name", exp._pending_item_id)),
 			count,
@@ -138,7 +139,10 @@ func _build_item_target_view() -> void:
 		],
 		16,
 		UIStyle.TEXT
-	))
+	)
+	item_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	banner_row.add_child(item_summary)
 
 	exp._content_box.add_child(UIStyle.make_label("点击下方同伴立即使用：", 15, UIStyle.TEXT_MUTED))
 	for raw_id in GameState.party_heroes():
@@ -231,7 +235,7 @@ func _equipment_slot(slot: String) -> HBoxContainer:
 
 func _equipment_option(eq_id: String, piece: Dictionary, count: int, stats: Dictionary, compact: bool) -> PanelContainer:
 	var panel := _equipment_panel(false, compact)
-	var row := HBoxContainer.new()
+	var row := UILayout.adaptive_row(exp)
 	row.add_theme_constant_override("separation", 12)
 	panel.add_child(row)
 	var info := VBoxContainer.new()
@@ -265,9 +269,7 @@ func _equipment_option(eq_id: String, piece: Dictionary, count: int, stats: Dict
 		var ink := UIStyle.SAGE_SOFT if value > 0 else Color("f2a1a9")
 		comparison.add_child(UIStyle.make_heading("%s %+d%s" % [change["label"], value, change.get("suffix", "")], 17, ink))
 
-	var equip_btn := UIStyle.action("装备")
-	equip_btn.custom_minimum_size = Vector2(88, 42)
-	equip_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var equip_btn := UIStyle.row_action("装备")
 	equip_btn.focus_mode = Control.FOCUS_NONE
 	equip_btn.pressed.connect(exp._equip.bind(eq_id))
 	row.add_child(equip_btn)
@@ -414,13 +416,11 @@ func _build_formation_view() -> void:
 		var actions := HBoxContainer.new()
 		row.add_child(actions)
 		if not is_leader:
-			var leader_btn := UIStyle.action("设为领队", UIStyle.DENSE_ACTION_FONT)
-			leader_btn.custom_minimum_size = Vector2(104, 42)
+			var leader_btn := UIStyle.row_action("设为领队", 104, UIStyle.DENSE_ACTION_FONT)
 			leader_btn.focus_mode = Control.FOCUS_NONE
 			leader_btn.pressed.connect(exp._set_leader.bind(hero_id))
 			actions.add_child(leader_btn)
-		var toggle_btn := UIStyle.action("设为待命" if is_active else "加入出战", UIStyle.DENSE_ACTION_FONT)
-		toggle_btn.custom_minimum_size = Vector2(104, 42)
+		var toggle_btn := UIStyle.row_action("设为待命" if is_active else "加入出战", 104, UIStyle.DENSE_ACTION_FONT)
 		toggle_btn.focus_mode = Control.FOCUS_NONE
 		toggle_btn.pressed.connect(exp._toggle_member.bind(hero_id))
 		actions.add_child(toggle_btn)

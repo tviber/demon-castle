@@ -95,7 +95,7 @@ func handle_back() -> bool:
 
 
 func _build_interface() -> void:
-	var root := UIStyle.add_centered_panel(self, Vector2.ZERO, 12, 0.30)
+	var root := UIStyle.add_centered_panel(self, Vector2(1000, 603), 12, 0.30)
 	_frame_panel = root.get_parent() as PanelContainer
 	_menu_body = root
 
@@ -195,7 +195,7 @@ func _build_interface() -> void:
 	root.add_child(UIStyle.indigo_rule())
 
 	# Footer: feedback + contextual Back/Close button
-	var footer := HBoxContainer.new()
+	var footer := UILayout.adaptive_row(self, 520)
 	footer.add_theme_constant_override("separation", 6)
 	root.add_child(footer)
 	_feedback_label = UIStyle.make_label("", 16, UIStyle.SAGE_SOFT)
@@ -203,6 +203,10 @@ func _build_interface() -> void:
 	_feedback_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_feedback_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer.add_child(_feedback_label)
+	var actions := HFlowContainer.new()
+	actions.alignment = FlowContainer.ALIGNMENT_END
+	actions.size_flags_horizontal = SIZE_EXPAND_FILL
+	footer.add_child(actions)
 
 	# Save actions stay reachable even when the compact command rail scrolls.
 	var quick_save := UIStyle.action("快速保存")
@@ -211,7 +215,7 @@ func _build_interface() -> void:
 	UIStyle.apply_button_icon(quick_save, "save", 16)
 	UIStyle.indigo_action(quick_save, true)
 	quick_save.pressed.connect(_save_game)
-	footer.add_child(quick_save)
+	actions.add_child(quick_save)
 
 	_back_button = UIStyle.action("退出")
 	_back_button.custom_minimum_size.y = 40
@@ -219,7 +223,7 @@ func _build_interface() -> void:
 	UIStyle.apply_button_icon(_back_button, "back", 18)
 	UIStyle.indigo_action(_back_button)
 	_back_button.pressed.connect(_on_back_pressed)
-	footer.add_child(_back_button)
+	actions.add_child(_back_button)
 
 	resized.connect(_resize_frame)
 	_resize_frame()
@@ -228,10 +232,6 @@ func _build_interface() -> void:
 func _resize_frame() -> void:
 	var compact := UILayout.is_compact(self)
 	_narrow = size.x < 760.0
-	_frame_panel.custom_minimum_size = Vector2(
-		minf(1000.0, maxf(0.0, size.x - (24.0 if compact else 64.0))),
-		minf(603.0, maxf(0.0, size.y - (24.0 if compact else 76.0)))
-	)
 	_frame_panel.add_theme_stylebox_override("panel", UIStyle.indigo_frame(16 if compact else 20, 8 if compact else 14))
 	_menu_body.add_theme_constant_override("separation", 7 if compact else 12)
 	_content_box.add_theme_constant_override("separation", 8 if compact else 13)
@@ -239,10 +239,7 @@ func _resize_frame() -> void:
 	_menu_columns.vertical = portrait
 	_menu_navigation.columns = 2 if portrait else 1
 	_menu_columns.move_child(_nav_panel, 0 if portrait else 1)
-	_nav_panel.custom_minimum_size = Vector2(0, 192) if portrait else Vector2(136.0 if compact else 168.0, 0)
-	if portrait:
-		var safe := UILayout.portrait_safe_rect(self, size)
-		_frame_panel.custom_minimum_size = (safe.size - Vector2(24, 32)).max(Vector2.ONE)
+	_nav_panel.custom_minimum_size = Vector2(0, 178) if portrait else Vector2(136.0 if compact else 168.0, 0)
 	for button: Button in _nav_buttons.values():
 		button.custom_minimum_size.y = 35 if compact else 40
 	_page_title.add_theme_font_size_override("font_size", 25 if compact else 29)
@@ -434,7 +431,7 @@ func _make_hero_card(hero_id: String, is_active: bool, on_click: Callable, actio
 
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UIStyle.row_style(false, UIStyle.ROW_SOFT, 14))
-	var row := HBoxContainer.new()
+	var row := UILayout.adaptive_row(self)
 	row.add_theme_constant_override("separation", 12)
 	card.add_child(row)
 
@@ -452,8 +449,8 @@ func _make_hero_card(hero_id: String, is_active: bool, on_click: Callable, actio
 	info.add_theme_constant_override("separation", 4)
 	row.add_child(info)
 
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	var top := HFlowContainer.new()
+	top.add_theme_constant_override("h_separation", 8)
 	info.add_child(top)
 	var status_tag := "倒下" if hp <= 0 else ("出战" if is_active else "待命")
 	top.add_child(UIStyle.make_heading(str(def.get("name", hero_id)), 19, UIStyle.TEXT))
@@ -472,8 +469,7 @@ func _make_hero_card(hero_id: String, is_active: bool, on_click: Callable, actio
 	bars.add_child(_make_bar_block("MP", mp, maxi(1, max_mp), UIStyle.STEEL))
 
 	if on_click.is_valid():
-		var btn := UIStyle.action(action_text if not action_text.is_empty() else "详情")
-		btn.custom_minimum_size = Vector2(64 if UILayout.is_portrait(self) else 88, 42)
+		var btn := UIStyle.row_action(action_text if not action_text.is_empty() else "详情")
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.pressed.connect(on_click)
 		row.add_child(btn)
@@ -555,5 +551,6 @@ func _save_game() -> void:
 func _set_feedback(message: String, ok: bool) -> void:
 	if _feedback_label == null:
 		return
+	_feedback_label.visible = not message.is_empty()
 	_feedback_label.text = message
 	_feedback_label.add_theme_color_override("font_color", UIStyle.SAGE_SOFT if ok else UIStyle.BLOOD_SOFT)

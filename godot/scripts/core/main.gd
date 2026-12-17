@@ -135,10 +135,6 @@ func _show_title() -> void:
 		style.content_margin_top = 6
 		style.content_margin_bottom = 6
 	panel.add_theme_stylebox_override("panel", style)
-	panel.size = Vector2(422, 330) if compact else Vector2(560, 610)
-	panel.position.x = 10 if compact else 64
-	base.resized.connect(_fit_title.bind(base, panel))
-	panel.resized.connect(_fit_title.bind(base, panel))
 	base.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 22 if compact else 36)
@@ -178,21 +174,24 @@ func _show_title() -> void:
 		note_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(note_spacer)
 	var note := Label.new()
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.text = "原作版权归原权利人所有 · 非商业同人作品"
 	note.add_theme_color_override("font_color", Color(UIStyle.TEXT_DIM, 0.86))
 	note.add_theme_font_size_override("font_size", 15)
 	column.add_child(note)
-	_fit_title(base, panel)
+	var fit := func() -> void:
+		var portrait := UILayout.is_portrait(self)
+		var safe := UILayout.portrait_safe_rect(base, base.size)
+		var preferred := Vector2(422, 330) if compact else Vector2(560, 610)
+		var inset := Vector2(10 if compact or portrait else 64, 8)
+		UILayout.place_panel(panel, safe, preferred, inset)
+		if not portrait:
+			panel.position.x = safe.position.x + inset.x
+	base.resized.connect(fit)
+	panel.minimum_size_changed.connect(fit)
+	fit.call()
 	(start if resume.disabled else resume).grab_focus()
 	_fade_in(base)
-
-
-# Also fit a live desktop window resize without rebuilding the active menu.
-func _fit_title(canvas: Control, panel: PanelContainer) -> void:
-	var room := (canvas.size - Vector2(panel.position.x * 2, 16)).max(Vector2.ONE)
-	var ratio := minf(1.0, minf(room.x / panel.size.x, room.y / panel.size.y))
-	panel.scale = Vector2.ONE * ratio
-	panel.position.y = floorf((canvas.size.y - panel.size.y * ratio) * 0.5)
 
 
 func _title_action(column: VBoxContainer, caption: String, icon: String, callback: Callable) -> Button:
@@ -216,7 +215,7 @@ func _show_settings() -> void:
 	_close_modal()
 	_modal_kind = "settings"
 	var screen := _new_modal_screen()
-	var column := UIStyle.add_centered_panel(screen, Vector2(minf(660, screen.size.x - 24), 0), 10, 0.60)
+	var column := UIStyle.add_centered_panel(screen, Vector2(660, 0), 10, 0.60)
 	column.add_child(UIStyle.make_heading("系统设置", 28))
 	column.add_child(UIStyle.indigo_rule())
 	var audio := AudioSettings.new()
@@ -242,7 +241,7 @@ func _show_title_import() -> void:
 	_close_modal()
 	_modal_kind = "import"
 	var screen := _new_modal_screen()
-	var column := UIStyle.add_centered_panel(screen, Vector2(minf(660, screen.size.x - 24), 0), 10, 0.60)
+	var column := UIStyle.add_centered_panel(screen, Vector2(660, 0), 10, 0.60)
 	column.add_child(UIStyle.make_heading("导入存档", 28))
 	var transfer := SaveTransfer.new(false)
 	column.add_child(transfer)
@@ -304,7 +303,6 @@ func _show_intro_slide() -> void:
 	var slide: Dictionary = slides[intro_index]
 	var screen := _new_screen()
 	var compact := UILayout.is_compact(self)
-	var design := screen.size
 	var background := TextureRect.new()
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -323,19 +321,13 @@ func _show_intro_slide() -> void:
 	screen.add_child(wash)
 	var panel := PanelContainer.new()
 	panel.name = "IntroCard"
-	if compact:
-		var panel_height := minf(218.0, design.y * 0.56)
-		panel.position = Vector2(12.0, design.y - panel_height - 12.0)
-		panel.size = Vector2(design.x - 24.0, panel_height)
-	else:
-		panel.position = Vector2(82.0, 386.0)
-		panel.size = Vector2(780.0, 256.0)
 	panel.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(
 		18,
 		UIStyle.GLASS_ELEVATED,
 		true
 	))
 	screen.add_child(panel)
+	UILayout.bind_panel(screen, panel, Vector2(INF, 218) if compact else Vector2(780, 256), Vector2(12, 12), true)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 20 if compact else 34)
 	margin.add_theme_constant_override("margin_right", 20 if compact else 34)
@@ -359,18 +351,20 @@ func _show_intro_slide() -> void:
 	footer.add_child(spacer_intro)
 	if intro_index < slides.size() - 1:
 		var skip_button := UIStyle.make_button("跳过", Callable(self, "_skip_intro"))
-		skip_button.custom_minimum_size = Vector2(96, 44)
+		skip_button.custom_minimum_size = Vector2(78, 44)
 		skip_button.focus_mode = Control.FOCUS_NONE
 		footer.add_child(skip_button)
 	var next_text := "进入恶魔城" if intro_index >= slides.size() - 1 else "继续"
 	var next_button := UIStyle.make_button(next_text, Callable(self, "_next_intro_slide"))
-	next_button.custom_minimum_size = Vector2(150, 44)
+	next_button.custom_minimum_size = Vector2(102, 44)
 	next_button.focus_mode = Control.FOCUS_NONE
 	footer.add_child(next_button)
 	var counter := _label("%d / %d" % [intro_index + 1, slides.size()], 16 if compact else 17, UIStyle.TEXT_MUTED)
 	if compact:
 		var counter_panel := PanelContainer.new()
-		counter_panel.position = Vector2(design.x - 106.0, 16.0)
+		counter_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		counter_panel.offset_left = -106.0
+		counter_panel.offset_top = 16.0
 		counter_panel.size = Vector2(92.0, 36.0)
 		var counter_style := StyleBoxFlat.new()
 		counter_style.bg_color = UIStyle.BG
@@ -715,17 +709,11 @@ func _show_game_over() -> void:
 	AudioManager.play_theme("sorrow")
 	var screen := _new_screen()
 	var compact := UILayout.is_compact(self)
-	var design := screen.size
 	screen.add_child(UIStyle.make_scrim(0.62))
 	var panel := PanelContainer.new()
-	if compact:
-		panel.position = Vector2(16.0, 14.0)
-		panel.size = Vector2(design.x - 32.0, design.y - 28.0)
-	else:
-		panel.position = Vector2((design.x - 640.0) * 0.5, (design.y - 350.0) * 0.5)
-		panel.size = Vector2(640.0, 350.0)
 	panel.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(26))
 	screen.add_child(panel)
+	UILayout.bind_panel(screen, panel, Vector2(640, 350))
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 24 if compact else 40)
 	margin.add_theme_constant_override("margin_right", 24 if compact else 40)
@@ -746,7 +734,7 @@ func _show_game_over() -> void:
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(text)
-	var buttons := HBoxContainer.new()
+	var buttons := UILayout.adaptive_row(screen, 540)
 	buttons.add_theme_constant_override("separation", 14)
 	column.add_child(buttons)
 	var retry := UIStyle.make_button("回到祈祷点", Callable(self, "_retry_from_sanctuary"), UIStyle.PRIMARY_ACTION_FONT)
@@ -905,7 +893,9 @@ func _build_cutscene_overlay(scene: Dictionary) -> void:
 	_story_dialogue.footer.add_child(_story_next)
 
 	screen.gui_input.connect(_on_story_input.bind(_advance_cutscene))
-	_fade_in(screen)
+	# The stage already fades over its own opaque backdrop. Fading the canvas
+	# too would expose the paused exploration camera beneath that backdrop.
+	_fade_in(_story_dialogue)
 
 
 func _reveal_stage(shutter: CanvasLayer) -> void:
@@ -1002,7 +992,8 @@ func _render_cutscene_line() -> void:
 	_story_dialogue.present(str(line.get("speaker", "")), str(line.get("text", "")), str(line.get("portrait", actor)),
 		right, _prologue and actor == "helen", companion, WINE if right and actor != "kong" else GOLD)
 	var is_last := cutscene_index >= cutscene_lines.size() - 1
-	_story_hint.text = "%d / %d" % [cutscene_index + 1, maxi(cutscene_lines.size(), 1)]
+	_story_hint.visible = cutscene_lines.size() > 1
+	_story_hint.text = "%d / %d" % [cutscene_index + 1, cutscene_lines.size()] if _story_hint.visible else ""
 	_story_skip.visible = not is_last
 	_story_next.text = "迎战" if (is_last and not cutscene_next_battle.is_empty()) else ("结束" if is_last else "继续")
 
@@ -1554,7 +1545,6 @@ func _build_ending_screen() -> void:
 	overlay_kind = "ending"
 	var screen := _new_screen()
 	var compact := UILayout.is_compact(self)
-	var design := screen.size
 	var bg := ColorRect.new()
 	bg.color = Color(0.035, 0.024, 0.05, 0.86)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1568,18 +1558,13 @@ func _build_ending_screen() -> void:
 		art.modulate = Color(1, 1, 1, 0.32)
 	screen.add_child(art)
 	var panel := PanelContainer.new()
-	if compact:
-		panel.position = Vector2(12.0, 8.0)
-		panel.size = Vector2(design.x - 24.0, design.y - 16.0)
-	else:
-		panel.position = Vector2((design.x - 760.0) * 0.5, (design.y - 520.0) * 0.5)
-		panel.size = Vector2(760.0, 520.0)
 	panel.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(
 		18,
 		UIStyle.GLASS_ELEVATED,
 		true
 	))
 	screen.add_child(panel)
+	UILayout.bind_panel(screen, panel, Vector2(760, 520))
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 20 if compact else 46)
 	margin.add_theme_constant_override("margin_right", 20 if compact else 46)
@@ -1618,8 +1603,10 @@ func _build_ending_screen() -> void:
 		DataDB.rooms_walk.size(),
 		GameState.gold
 	]
-	column.add_child(_label(stats_text, 18, UIStyle.TEXT_MUTED))
-	var buttons := HBoxContainer.new()
+	var stats := _label(stats_text, 18, UIStyle.TEXT_MUTED)
+	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(stats)
+	var buttons := UILayout.adaptive_row(screen, 540)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(buttons)
 	var title_button := UIStyle.make_button("回到标题", Callable(self, "_return_to_title"), UIStyle.PRIMARY_ACTION_FONT)
@@ -1641,19 +1628,15 @@ func _show_guide() -> void:
 	_modal_kind = "guide"
 	var screen := _new_modal_screen()
 	var compact := UILayout.is_compact(self)
-	var design := screen.size
 	screen.add_child(UIStyle.make_scrim(0.62))
-	var panel_width := minf(design.x - 24.0, 820.0) if compact else minf(940.0, design.x - 64.0)
-	var panel_height := minf(design.y - 24.0, 366.0) if compact else minf(620.0, design.y - 56.0)
 	var panel := PanelContainer.new()
-	panel.position = Vector2((design.x - panel_width) * 0.5, (design.y - panel_height) * 0.5)
-	panel.size = Vector2(panel_width, panel_height)
 	panel.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(
 		18,
 		UIStyle.GLASS_ELEVATED,
 		true
 	))
 	screen.add_child(panel)
+	UILayout.bind_panel(screen, panel, Vector2(820, 620) if compact else Vector2(940, 620))
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 20 if compact else 36)
 	margin.add_theme_constant_override("margin_right", 20 if compact else 36)
@@ -1708,7 +1691,7 @@ func _show_guide() -> void:
 	scroll_content.add_child(scroll_safe)
 	var footer_rule := HSeparator.new()
 	column.add_child(footer_rule)
-	var buttons := HBoxContainer.new()
+	var buttons := UILayout.adaptive_row(screen, 540)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(buttons)
 	var close := _modal_back_button()
@@ -1722,23 +1705,15 @@ func _show_confirm(title_text: String, message: String, confirm_text: String, on
 	_modal_kind = "confirm"
 	var screen := _new_modal_screen()
 	var compact := UILayout.is_compact(self)
-	var design := screen.size
 	screen.add_child(UIStyle.make_scrim(0.62))
 	var panel := PanelContainer.new()
-	if compact:
-		var panel_width := minf(700.0, design.x - 32.0)
-		var panel_height := minf(284.0, design.y - 32.0)
-		panel.position = Vector2((design.x - panel_width) * 0.5, (design.y - panel_height) * 0.5)
-		panel.size = Vector2(panel_width, panel_height)
-	else:
-		panel.position = Vector2((design.x - 600.0) * 0.5, (design.y - 286.0) * 0.5)
-		panel.size = Vector2(600.0, 286.0)
 	panel.add_theme_stylebox_override("panel", UIStyle.glass_panel_style(
 		18,
 		UIStyle.GLASS_ELEVATED,
 		true
 	))
 	screen.add_child(panel)
+	UILayout.bind_panel(screen, panel, Vector2(600, 320))
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 22 if compact else 32)
 	margin.add_theme_constant_override("margin_right", 22 if compact else 32)
@@ -1765,7 +1740,7 @@ func _show_confirm(title_text: String, message: String, confirm_text: String, on
 	body_scroll.add_child(body)
 	var rule := HSeparator.new()
 	column.add_child(rule)
-	var buttons := HBoxContainer.new()
+	var buttons := UILayout.adaptive_row(screen, 540)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
@@ -1861,7 +1836,9 @@ func _make_design_screen(canvas_name: String, as_modal: bool) -> Control:
 	canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	UILayout.apply_design_canvas(canvas, self)
 	screen.add_child(canvas)
-	screen.resized.connect(_resize_design_canvas.bind(canvas))
+	var resize := func() -> void: UILayout.apply_design_canvas(canvas, self)
+	get_viewport().size_changed.connect(resize)
+	canvas.tree_exiting.connect(get_viewport().size_changed.disconnect.bind(resize), CONNECT_ONE_SHOT)
 	return canvas
 
 
@@ -1871,12 +1848,6 @@ func _new_modal_screen() -> Control:
 
 func _new_screen() -> Control:
 	return _make_design_screen("DesignCanvas", false)
-
-
-func _resize_design_canvas(canvas: Control) -> void:
-	if not is_instance_valid(canvas):
-		return
-	UILayout.apply_design_canvas(canvas, self)
 
 
 func _show_toast(message: String, duration: float = 2.4) -> void:

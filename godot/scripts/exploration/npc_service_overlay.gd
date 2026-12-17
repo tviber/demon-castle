@@ -117,8 +117,8 @@ func _intro(npc: Dictionary) -> Dictionary:
 			if lines.is_empty():
 				actor = Portraits.original_actor(int(args[1]))
 			lines.append(str(args[2]))
-	if lines.is_empty() and npc.has("prompt"):
-		lines.append(str(npc["prompt"]))
+	if lines.is_empty():
+		lines.append(MissionDirector.inspection_prompt(npc))
 	return {"text": "\n".join(lines), "actor": actor}
 
 
