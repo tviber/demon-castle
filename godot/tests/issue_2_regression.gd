@@ -300,7 +300,7 @@ func _hut_depth() -> void:
 	_check(asura.position == _world._tile_center(Vector2i(2, 8)), "Asura is not sorted at his ground tile")
 	for layer: Node2D in [_world, _world._marker_layer, _world._roam_layer]:
 		_check(layer.y_sort_enabled, "isolated depth group: " + str(layer.name))
-	for node: Node2D in [player, _world._marker_layer, _world._roam_layer, _world._boss_marker, asura]:
+	for node: Node2D in [player, _world._marker_layer, _world._roam_layer, asura]:
 		_check(node.z_index == 0, "fixed depth overrides feet: " + str(node.name))
 	if DisplayServer.get_name() == "headless":
 		return

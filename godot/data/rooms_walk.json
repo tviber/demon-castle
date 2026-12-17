@@ -36516,7 +36516,11 @@
               7
             ]
           ],
-          "originalDoneEvent": 90
+          "originalDoneEvent": 90,
+          "markerTile": [
+            7,
+            7
+          ]
         },
         {
           "type": "battle",
@@ -36738,7 +36742,11 @@
             7
           ]
         ],
-        "originalDoneEvent": 89
+        "originalDoneEvent": 89,
+        "markerTile": [
+          7,
+          7
+        ]
       },
       "randomEncounter": {
         "records": [

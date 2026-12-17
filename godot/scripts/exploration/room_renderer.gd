@@ -24,6 +24,7 @@ const ROOM_SCENERY := preload("res://scripts/exploration/room_scenery.gd")
 var _scenery: Node2D
 var _darkness: Sprite2D
 var _drawn_cells: Array = []
+var _encounter_markers: Dictionary = {}
 
 var exp
 
@@ -80,22 +81,6 @@ func _build_world() -> void:
 	exp._roam_layer.name = "RoamMonsters"
 	exp._roam_layer.y_sort_enabled = true
 	exp.add_child(exp._roam_layer)
-
-	exp._boss_marker = Node2D.new()
-	exp._boss_marker.name = "BossMarker"
-	exp._boss_marker.visible = false
-	exp._marker_layer.add_child(exp._boss_marker)
-	exp._boss_aura = _make_ellipse(30.0, 12.0, Color(0.75, 0.14, 0.22, 0.42))
-	exp._boss_aura.position = Vector2(0.0, 18.0)
-	exp._boss_marker.add_child(exp._boss_aura)
-	var boss_shadow := _make_ellipse(24.0, 9.0, Color(0.0, 0.0, 0.0, 0.52))
-	boss_shadow.position = Vector2(0.0, 18.0)
-	exp._boss_marker.add_child(boss_shadow)
-	exp._boss_sprite = Sprite2D.new()
-	exp._boss_sprite.name = "BossSprite"
-	exp._boss_sprite.centered = true
-	exp._boss_sprite.position = Vector2(0.0, -24.0)
-	exp._boss_marker.add_child(exp._boss_sprite)
 
 	exp._player = Node2D.new()
 	exp._player.name = "Player"
@@ -307,13 +292,11 @@ func _rebuild_markers() -> void:
 	_rebuild_tile_patches()
 	exp._animated_props.clear()
 	for child in exp._marker_layer.get_children():
-		if child == exp._boss_marker:
-			continue
 		child.queue_free()
-		# A same-room refresh must not rename the replacement door: the
-		# opening tween finds it by its persistent lock flag.
-		if child is LockedDoor:
+		# Keep names stable when replacing a marker in the same scene.
+		if child is LockedDoor or _encounter_markers.has(child):
 			exp._marker_layer.remove_child(child)
+	_encounter_markers.clear()
 	var interactables_value: Variant = exp.room.get("interactables", [])
 	if interactables_value is Array:
 		var interactables: Array = interactables_value
@@ -342,8 +325,8 @@ func _rebuild_markers() -> void:
 			if type_value == "chest" and not exp._rules.physical_chest(interactable):
 				continue
 			if type_value == "battle":
-				if interactable.get("hotspot", false) or not exp._rules.encounter_active(interactable):
-					continue
+				_add_encounter_marker(interactable, interactable.get("tile", []), float(idx) * 1.1)
+				continue
 			if type_value == "dialogue":
 				continue
 			var marker_tile = exp._rules.tile_from_array(interactable.get("tile", []), Vector2i(-1, -1))
@@ -351,7 +334,13 @@ func _rebuild_markers() -> void:
 				continue
 			_add_world_prop(marker_tile, type_value, interactable, float(idx) * 1.1)
 	_rebuild_lock_markers()
-	exp._update_boss_marker()
+	_add_encounter_marker(exp.room.get("event", {}), exp.room.get("event_tile", []), 0.0)
+	refresh_encounter_markers()
+
+
+func refresh_encounter_markers() -> void:
+	for marker in _encounter_markers:
+		marker.visible = exp._rules.encounter_active(_encounter_markers[marker])
 
 
 func _rebuild_lock_markers() -> void:
@@ -528,35 +517,6 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 				_add_fairy(prop_root, art, phase)
 			else:
 				_add_map_npc(prop_root, data, art, phase)
-		"battle":
-			var foe_encounter: Dictionary = DataDB.encounters.get(str(data.get("encounter", "")), {})
-			var foe_enemies: Variant = foe_encounter.get("enemies", [])
-			var foe_id := ""
-			if foe_enemies is Array and not (foe_enemies as Array).is_empty():
-				foe_id = str((foe_enemies as Array)[0])
-			var foe_aura := _make_ellipse(30.0, 12.0, Color(0.78, 0.16, 0.24, 0.40))
-			foe_aura.position = Vector2(0.0, 18.0)
-			prop_root.add_child(foe_aura)
-			var foe_shadow := _make_ellipse(24.0, 8.0, Color(0.0, 0.0, 0.0, 0.48))
-			foe_shadow.position = Vector2(0.0, 18.0)
-			prop_root.add_child(foe_shadow)
-			var foe_art := DataDB.enemy_art(foe_id) if not foe_id.is_empty() else ""
-			if not foe_art.is_empty() and ResourceLoader.exists(foe_art):
-				var foe_tex: Texture2D = DataDB.scene_art(foe_art)
-				if foe_tex != null:
-					var foe := Sprite2D.new()
-					foe.texture = foe_tex
-					foe.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-					var foe_scale := DataDB.enemy_scale(foe_tex, 104.0, 0.14, 1.8)
-					foe.scale = Vector2(foe_scale, foe_scale)
-					foe.position = Vector2(0.0, -24.0)
-					prop_root.add_child(foe)
-					exp._animated_props.append({"node": foe, "base_y": -24.0, "amp": 3.0, "speed": 2.6, "phase": phase})
-			else:
-				var foe_marker := _make_diamond(18.0, Color(0.86, 0.30, 0.36, 0.95))
-				foe_marker.position = Vector2(0.0, -14.0)
-				prop_root.add_child(foe_marker)
-				exp._animated_props.append({"node": foe_marker, "base_y": -14.0, "amp": 3.5, "speed": 2.8, "phase": phase})
 		"chest":
 			_render_chest(prop_root, data)
 		_:
@@ -564,6 +524,45 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 			glint.position = Vector2(0.0, -8.0)
 			prop_root.add_child(glint)
 			exp._animated_props.append({"node": glint, "base_y": -8.0, "amp": 2.5, "speed": 3.0, "phase": phase})
+
+
+func _add_encounter_marker(data: Dictionary, default_tile: Variant, phase: float) -> void:
+	# Walking into a hotspot and drawing its optional visible actor are separate.
+	# Room snapshots are already filtered to the active original scene.
+	if data.is_empty() or data.get("hiddenMarker", false):
+		return
+	if data.get("hotspot", false) and not data.has("markerTile"):
+		return
+	var tile: Vector2i = exp._rules.tile_from_array(data.get("markerTile", default_tile), Vector2i(-1, -1))
+	if tile.x < 0 or tile.y < 0:
+		return
+	var encounter_id := str(data.get("encounter", ""))
+	var encounter: Dictionary = DataDB.encounters.get(encounter_id, {})
+	var enemies: Array = encounter.get("enemies", [])
+	if enemies.is_empty():
+		return
+	var tex: Texture2D = DataDB.scene_art(DataDB.enemy_art(str(enemies[0])))
+	if tex == null:
+		return
+	var marker := Node2D.new()
+	marker.name = "Encounter_" + str(data.get("id", encounter_id))
+	marker.position = exp._tile_center(tile)
+	exp._marker_layer.add_child(marker)
+	_encounter_markers[marker] = data
+	var aura := _make_ellipse(30.0, 12.0, Color(0.78, 0.16, 0.24, 0.40))
+	aura.position.y = 18.0
+	marker.add_child(aura)
+	var shadow := _make_ellipse(24.0, 8.0, Color(0.0, 0.0, 0.0, 0.48))
+	shadow.position.y = 18.0
+	marker.add_child(shadow)
+	var sprite := Sprite2D.new()
+	sprite.name = "EncounterSprite"
+	sprite.texture = tex
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.scale = Vector2.ONE * DataDB.enemy_scale(tex, 104.0, 0.14, 1.8)
+	sprite.position.y = -24.0
+	marker.add_child(sprite)
+	exp._animated_props.append({"node": sprite, "base_y": -24.0, "amp": 3.0, "speed": 2.6, "phase": phase})
 
 
 func _render_chest(prop_root: Node2D, data: Dictionary) -> void:

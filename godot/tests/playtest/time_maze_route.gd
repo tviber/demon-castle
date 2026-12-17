@@ -93,6 +93,10 @@ func _trial(route: Array) -> void:
 	if not await _walk(route[0], "orig-74", scene, 7, 24):
 		return
 	_expect("illusion landing faces north", GameState.player_direction == "up")
+	var own := "timeGateGuardians" if scene == 114 else "time-gate-dragon-knight"
+	var other := "time-gate-dragon-knight" if scene == 114 else "timeGateGuardians"
+	_expect("only the correct guard is drawn at the center of its five-cell hotspot",
+		_guard_visible(own, route[4]) and world._marker_layer.get_node_or_null("Encounter_" + other) == null)
 	var lateral := "LL" if edge == 5 else "RR"
 	if not await _walk("U".repeat(16) + lateral, "orig-74", scene, edge, 8):
 		return
@@ -103,7 +107,8 @@ func _trial(route: Array) -> void:
 	main._on_battle_finished({"fled": true})
 	if not await _walk("D", "orig-74", scene, edge, 8):
 		return
-	_expect("failed attempt does not complete event or mission", not GameState.flags.get(event_key, false) and GameState.mission_state(mission) != 2)
+	_expect("failed attempt keeps the guard, event and mission available",
+		_guard_visible(own, route[4]) and not GameState.flags.get(event_key, false) and GameState.mission_state(mission) != 2)
 	await _tap(KEY_UP)
 	if not await _battle(route[4]):
 		return
@@ -113,6 +118,7 @@ func _trial(route: Array) -> void:
 		GameState.flags.get(event_key, false) and GameState.mission_state(mission) == 2 and GameState.gold == gold)
 	_expect("post-Dracula trial victory does not return to ending or title",
 		main.overlay_kind.is_empty() and is_instance_valid(main.world))
+	_expect("defeated guard is not drawn", not _guard_visible(own, route[4]))
 	var toward_center := "RR" if edge == 5 else "LL"
 	if not await _walk(toward_center, "orig-74", scene, 7, 7):
 		return
@@ -121,6 +127,15 @@ func _trial(route: Array) -> void:
 	await _dismiss()
 	if await _walk("D".repeat(18), "orig-72", 110, route[3], 18):
 		_expect("illusion return preserves southern facing", GameState.player_direction == "down")
+
+
+func _guard_visible(id: String, encounter: String) -> bool:
+	var marker := world._marker_layer.get_node_or_null("Encounter_" + id) as Node2D
+	if marker == null or not marker.visible or not marker.is_visible_in_tree():
+		return false
+	var sprite := marker.get_node_or_null("EncounterSprite") as Sprite2D
+	var enemy_id := str(DataDB.encounters[encounter]["enemies"][0])
+	return marker.position == world._tile_center(Vector2i(7, 7)) and marker.z_index == 0 and sprite != null and 		sprite.texture == DataDB.scene_art(DataDB.enemy_art(enemy_id))
 
 
 func _real_gate() -> void:
@@ -132,6 +147,9 @@ func _real_gate() -> void:
 		return
 	if not await _walk(TRUE_PASSAGE, "orig-74", 113, 7, 24):
 		return
+	_expect("the real gate has no illusion guards",
+		world._marker_layer.get_node_or_null("Encounter_timeGateGuardians") == null and
+		world._marker_layer.get_node_or_null("Encounter_time-gate-dragon-knight") == null)
 	if not await _walk("U".repeat(15), "orig-74", 113, 7, 9):
 		return
 	await _tap(KEY_UP)

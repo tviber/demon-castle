@@ -621,6 +621,60 @@ func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 			return {"ok": false, "message": "该道具无法在这里直接使用。"}
 
 
+# Original field menu's friendly healing/revival. It also listed temporary
+# buffs, but the original battle entry cleared them before the first turn.
+func is_field_skill(skill_id: String) -> bool:
+	var skill: Dictionary = DataDB.skills.get(skill_id, {})
+	var kind := str(skill.get("kind", ""))
+	return (kind == "heal" and bool(skill.get("flat", false))) or kind == "revive"
+
+
+func _field_skill_changes(skill_id: String) -> Dictionary:
+	var changes := {}
+	if not is_field_skill(skill_id):
+		return changes
+	var skill: Dictionary = DataDB.skills[skill_id]
+	for id in party_heroes():
+		var hp := int(party[id].get("hp", 0))
+		var maximum := int(effective_hero_stats(id).get("hp", 1))
+		if skill.kind == "revive":
+			if hp <= 0:
+				changes[id] = maxi(1, floori(maximum * float(skill.get("healRatio", 0.2))))
+		elif hp > 0 and hp < maximum:
+			changes[id] = mini(maximum, hp + int(skill.power))
+	return changes
+
+
+func field_skill_targets(skill_id: String) -> Array:
+	return _field_skill_changes(skill_id).keys()
+
+
+func cast_field_skill(caster_id: String, skill_id: String, target_id := "") -> Dictionary:
+	if not is_field_skill(skill_id) or not skills_for_hero(caster_id).has(skill_id):
+		return {"ok": false, "message": "无法在这里使用该技能。"}
+	var caster: Dictionary = party.get(caster_id, {})
+	if int(caster.get("hp", 0)) <= 0:
+		return {"ok": false, "message": "施法者已倒下。"}
+	var skill: Dictionary = DataDB.skills[skill_id]
+	var cost := int(skill.mp)
+	if int(caster.get("mp", 0)) < cost:
+		return {"ok": false, "message": "MP 不足。"}
+	var changes := _field_skill_changes(skill_id)
+	var targets: Array = changes.keys() if skill.target == "all-allies" else [target_id]
+	if targets.is_empty() or not changes.has(targets[0]):
+		return {"ok": false, "message": "没有可复活的同伴。" if skill.kind == "revive" else "没有可治疗的目标。"}
+	var feedback := PackedStringArray()
+	for id in targets:
+		var hero: Dictionary = party[id]
+		var gained := int(changes[id]) - int(hero.hp)
+		hero.hp = changes[id]
+		var hero_name := str(DataDB.characters.get(id, {}).get("name", id))
+		feedback.append("%s +%d HP" % [hero_name, gained])
+	caster.mp = int(caster.mp) - cost
+	state_changed.emit()
+	return {"ok": true, "message": "、".join(feedback) + "（-%d MP）" % cost}
+
+
 func toggle_active_member(character_id: String) -> Dictionary:
 	if not party.has(character_id):
 		return {"ok": false, "message": "找不到该同伴。"}

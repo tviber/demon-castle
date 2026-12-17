@@ -68,6 +68,93 @@ func check_settings(root: Node) -> void:
 		assert(slider.value == 50)
 
 
+func check_field_magic(menu: Control) -> void:
+	# Restore the portrait smoke's world fixture before it continues to battle.
+	var before := GameState._build_save_payload().duplicate(true)
+	GameState.new_game()
+	GameState.grant_service_skill("kong", "kong-mend")
+	GameState.party.kong.hp = 10
+	GameState.party.kong.mp = 3
+	GameState.party.helen.hp = 1
+	GameState.active_party = ["kong"] # Reserve members can be treated too.
+	menu._selected_id = "kong"
+	menu._select_layer("status")
+	await sample("field-magic")
+	var heal := menu.find_child("FieldSkill_kong-mend", true, false) as Button
+	assert(heal != null and not heal.disabled)
+	assert(menu.find_child("FieldSkill_holy-orb", true, false) == null)
+	menu._workspace.ensure_control_visible(heal)
+	menu._workspace.scroll_vertical += 6
+	await sample("field-magic-action")
+	click(heal)
+	await sample("field-magic-target")
+	assert(menu._layer == "skill_target")
+	click(button_in(menu, "返回技能"))
+	assert(GameState.party.kong.mp == 3 and GameState.party.helen.hp == 1)
+	menu._begin_skill_target("kong", "kong-mend")
+	await sample("field-magic-target-apply")
+	var targets: Array[Node] = menu._content_box.find_children("*", "Button", true, false)
+	assert(targets.size() == 2)
+	var recipient := targets[1] as Button
+	menu._workspace.ensure_control_visible(recipient)
+	menu._workspace.scroll_vertical += 6
+	await sample("field-magic-target-scroll")
+	click(recipient)
+	assert(GameState.party.helen.hp == mini(46, GameState.effective_hero_stats("helen").hp))
+	assert(GameState.party.kong.mp == 0 and menu._layer == "status")
+	assert(not GameState.cast_field_skill("kong", "kong-mend", "kong").ok)
+	GameState.grant_service_skill("kong", "kong-recover")
+	menu._refresh()
+	assert(menu.find_child("FieldSkill_kong-recover", true, false).disabled)
+	assert(menu.find_child("FieldSkill_kong-mend", true, false) == null)
+	GameState.party.kong.mp = 6
+	GameState.party.kong.hp = 1
+	# Replay the reported issue through the exploration menu, not just the rule API.
+	GameState.party.helen.hp = GameState.effective_hero_stats("helen").hp
+	menu._refresh()
+	await sample("field-recover")
+	var recover := menu.find_child("FieldSkill_kong-recover", true, false) as Button
+	assert(recover != null and not recover.disabled)
+	menu._workspace.ensure_control_visible(recover)
+	menu._workspace.scroll_vertical += 6
+	await sample("field-recover-action")
+	click(recover)
+	await sample("field-recover-target")
+	assert(menu._layer == "skill_target")
+	var self_target := button_in(menu, "施放")
+	assert(self_target != null)
+	menu._workspace.ensure_control_visible(self_target)
+	menu._workspace.scroll_vertical += 6
+	await sample("field-recover-target-scroll")
+	click(self_target)
+	assert(menu._layer == "status" and GameState.party.kong.mp == 0)
+	assert(GameState.party.kong.hp == mini(91, GameState.effective_hero_stats("kong").hp))
+	GameState.party.kong.mp = 6
+	GameState.party.helen.hp = 0
+	assert(not GameState.cast_field_skill("kong", "kong-recover", "helen").ok and GameState.party.kong.mp == 6)
+	assert(not GameState.cast_field_skill("kong", "holy-orb", "helen").ok)
+	assert(not GameState.cast_field_skill("helen", "kong-recover", "kong").ok)
+
+	GameState.recruit_hero("asura", 25)
+	GameState.party.asura.mp = 30
+	GameState.party.kong.hp = 1
+	GameState.party.asura.hp = 1
+	assert(GameState.cast_field_skill("asura", "holy-rain").ok)
+	assert(GameState.party.asura.mp == 18 and GameState.party.asura.hp == 121)
+	assert(GameState.party.helen.hp == 0 and GameState.party.kong.hp == mini(121, GameState.effective_hero_stats("kong").hp))
+	assert(GameState.cast_field_skill("asura", "blessing", "helen").ok)
+	assert(GameState.party.asura.mp == 8)
+	assert(GameState.party.helen.hp == floori(GameState.effective_hero_stats("helen").hp * 0.2))
+	assert(not GameState.is_field_skill("iron-wall") and not GameState.is_field_skill("crystal-wall"))
+	assert(not GameState.cast_field_skill("asura", "blessing", "helen").ok and GameState.party.asura.mp == 8)
+	GameState.party.asura.hp = 0
+	assert(not GameState.cast_field_skill("asura", "blessing", "asura").ok and GameState.party.asura.mp == 8)
+	assert(GameState._apply_save_payload(GameState._build_save_payload()))
+	assert(GameState.party.asura.mp == 8 and GameState.party.helen.hp > 0)
+	assert(GameState._apply_save_payload(before))
+	print("FIELD_MAGIC_OK")
+
+
 func check_dock(panel: Control) -> void:
 	var rect := panel.get_global_rect()
 	var view := Layout.viewport_size(self)
@@ -442,6 +529,7 @@ func run() -> void:
 	click(use)
 	assert(GameState.item_count("potion") == 1)
 	await sample("consumed")
+	await check_field_magic(menu)
 	menu._select_layer("system")
 	await sample("party-settings")
 	assert(world._active_overlay.find_child("PortraitMode", true, false) != null)

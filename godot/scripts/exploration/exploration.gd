@@ -47,10 +47,6 @@ var _backdrop_fill: ColorRect
 var _map_frame: Line2D
 var _fallback_map: ColorRect
 var _marker_layer: Node2D
-var _boss_marker: Node2D
-var _boss_sprite: Sprite2D
-var _boss_aura: Polygon2D
-var _boss_marker_base_position := Vector2.ZERO
 var _animated_props: Array[Dictionary] = []
 var _roam_layer: Node2D
 var _roam_monsters: Array[Dictionary] = []
@@ -199,15 +195,6 @@ func _process(delta: float) -> void:
 		# Natural JRPG stride: alternate left-step (col 0) and right-step (col 2) per tile, returning to neutral (col 1) at landing
 		var stride_col := 0 if (_step_parity % 2 == 0) else 2
 		_set_walk_column(stride_col if _walk_clock < STEP_DURATION * 0.68 else 1)
-	if _boss_marker != null and _boss_marker.visible:
-		var bob := sin(_clock * 2.6) * 2.6
-		if _boss_sprite != null:
-			_boss_sprite.position = Vector2(0.0, -24.0 + bob)
-		if _boss_aura != null:
-			var phase_wave := sin(_clock * 3.4)
-			var pulse := 1.0 + phase_wave * 0.08
-			_boss_aura.scale = Vector2(pulse, pulse)
-			_boss_aura.modulate.a = 0.55 + phase_wave * 0.18
 	for prop in _animated_props:
 		var node: Node2D = prop.get("node")
 		if node == null or not is_instance_valid(node):
@@ -493,34 +480,6 @@ func _emit_on_enter_cutscene_if_needed(previous_room: String) -> void:
 	GameState.flags[flag] = true
 	_gameState_autosave_if_needed(true)
 	cutscene_requested.emit(cutscene_id)
-
-
-func _update_boss_marker() -> void:
-	var event_data: Dictionary = room.get("event", {})
-	var hidden_hotspot := bool(event_data.get("hotspot", false)) and not event_data.has("markerTile")
-	if not _rules.boss_event_active() or event_data.get("hiddenMarker", false) or hidden_hotspot:
-		_boss_marker.visible = false
-		return
-	var event_tile := _rules.tile_from_array(event_data.get("markerTile", room.get("event_tile", [])), Vector2i(-1, -1))
-	if event_tile.x < 0:
-		_boss_marker.visible = false
-		return
-	var encounter_id := str(event_data.get("encounter", ""))
-	var encounter_def: Dictionary = DataDB.encounters.get(encounter_id, {})
-	var boss_enemy_id := ""
-	var enemies_list: Variant = encounter_def.get("enemies", [])
-	if enemies_list is Array and not (enemies_list as Array).is_empty():
-		boss_enemy_id = str((enemies_list as Array)[0])
-	var art_path := DataDB.enemy_art(boss_enemy_id) if not boss_enemy_id.is_empty() else "res://assets/enemies/boss-bone-sentinel.tres"
-	if ResourceLoader.exists(art_path):
-		var tex: Texture2D = DataDB.scene_art(art_path)
-		if tex != null:
-			_boss_sprite.texture = tex
-			var scale_factor := DataDB.enemy_scale(tex, 88.0, 0.14, 1.4)
-			_boss_sprite.scale = Vector2(scale_factor, scale_factor)
-	_boss_marker_base_position = _tile_center(event_tile)
-	_boss_marker.position = _boss_marker_base_position
-	_boss_marker.visible = true
 
 
 func _update_player_texture() -> void:
@@ -950,7 +909,7 @@ func _on_game_state_changed() -> void:
 	if not _ready_complete or room.is_empty() or _hud == null:
 		return
 	_hud.refresh_world_hud(room)
-	_update_boss_marker()
+	_room_renderer.refresh_encounter_markers()
 	if _leader_id != _select_leader_id():
 		_update_player_texture()
 

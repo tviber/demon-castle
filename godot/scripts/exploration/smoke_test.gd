@@ -299,7 +299,7 @@ func _ready() -> void:
 	GameState.flags["iceApostleDefeated"] = true
 	_exploration.refresh_room()
 	await get_tree().process_frame
-	if _exploration._boss_marker.visible:
+	if _exploration._marker_layer.get_node("Encounter_iceApostle").visible:
 		_fail("Boss marker stayed visible after its flag was set")
 		return
 	GameState.flags.erase("iceApostleDefeated")
