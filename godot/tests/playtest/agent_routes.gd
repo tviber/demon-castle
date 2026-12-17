@@ -122,6 +122,11 @@ func _routes() -> Array:
 		for y in [int(gate[1]), int(gate[1]) + 1]:
 			routes.append(_case("left-hall", "left-hall-%s-%d" % [gate[0], y], ["clock-gears", 8, 1, y],
 				[["left", ["catacomb-" + str(gate[0]), gate[2], gate[3], gate[4]]], ["right", ["clock-gears", 8, 1, gate[1]]]]))
+	for y in [19, 20]:
+		routes.append(_case("foyer-west", "foyer-west-%d" % y, ["gate-hall", 7, 1, y],
+			[["left", ["orig-5", 5, 45, 14]], ["right", ["gate-hall", 7, 1, 19]]]))
+	routes.append(_case("tower-top", "tower-top-roundtrip", ["orig-37", 37, 19, 5],
+		[["up", ["orig-38", 38, 3, 27]], ["up", ["orig-37", 37, 19, 5]]]))
 	return routes
 
 func _snapshot(world: Node) -> Array:
@@ -132,7 +137,9 @@ func _replay(route: Dictionary) -> Dictionary:
 	var initial: Array = route["initial"]
 	GameState.new_game()
 	var fixture_flags: Array[String] = []
-	if str(route["id"]).begins_with("left-hall-south-"):
+	if route.group == "foyer-west":
+		fixture_flags.assign(["original-event-96", "original-event-38", "original-event-109"])
+	elif str(route["id"]).begins_with("left-hall-south-"):
 		# Model revisiting the foyer after its one-time opening mission.
 		fixture_flags.assign(["original-event-96"])
 	elif route["id"] == "furnace-library-roundtrip":
