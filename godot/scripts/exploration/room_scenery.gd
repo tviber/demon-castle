@@ -18,13 +18,19 @@ func rebuild(room: Dictionary, base: Texture2D) -> void:
 	if _manifest.is_empty():
 		_manifest = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
 	var layout: PackedInt32Array = base.layout
+	if layout.size() < 2 or layout[0] <= 0:
+		return
 	var width := layout[0]
 	var side := ROOM_TEXTURE.SIDE
 	for row in _manifest.rooms.get(room.id, []):
 		var family: String = row[0]
 		var x := int(row[1])
 		var y := int(row[2])
-		var masks: Array = _manifest.profiles[family]
+		var profile: Dictionary = _manifest.profiles[family]
+		var masks: Array = profile.masks
+		var tiles: Array = profile.tiles
+		if not _matches_layout(layout, width, x, y, tiles):
+			continue
 		var object := Node2D.new()
 		object.name = "%s_%d_%d" % [family, x, y]
 		# A prop's bottom cell and the player use the same tile-center depth.
@@ -33,11 +39,21 @@ func rebuild(room: Dictionary, base: Texture2D) -> void:
 		add_child(object)
 		for dy in range(masks.size()):
 			var part := Sprite2D.new()
-			part.texture = _tile_texture(layout[1 + (y + dy) * width + x], masks[dy])
+			part.texture = _tile_texture(int(tiles[dy]), masks[dy])
 			part.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			part.position.y = (dy + 1 - masks.size()) * side
 			object.add_child(part)
 			_pieces[Vector2i(x, y + dy)] = part
+
+
+static func _matches_layout(layout: PackedInt32Array, width: int, x: int, y: int, tiles: Array) -> bool:
+	if x < 0 or x >= width or y < 0:
+		return false
+	for dy in tiles.size():
+		var index := 1 + (y + dy) * width + x
+		if index >= layout.size() or layout[index] != int(tiles[dy]):
+			return false
+	return true
 
 
 func apply_map_patches(cells: Array) -> void:

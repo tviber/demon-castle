@@ -70,7 +70,7 @@ def grid(path):
 def generate(path, rooms):
     report = {"source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "profiles": {}, "rooms": {}}
     for name, (atlas, cells, masks) in PROFILES.items():
-        report["profiles"][name] = ["".join(mask_rows(spec)) for spec in masks]
+        report["profiles"][name] = {"masks": ["".join(mask_rows(spec)) for spec in masks]}
     skipped = []
     with ZipFile(path) as jar:
         files = set(jar.namelist())
@@ -86,6 +86,7 @@ def generate(path, rooms):
                 continue
             if code != 2:
                 raise ValueError(f"{room}: original extra layers need separate art verification (code {code})")
+            _, hd = grid(MAPS / (room + ".tres"))
             occupied = set()
             records = []
             for name, (atlas, cells, _) in PROFILES.items():
@@ -98,6 +99,10 @@ def generate(path, rooms):
                         placed = {(x, y + dy) for dy in range(len(cells))}
                         if placed & occupied:
                             raise ValueError(f"{room}: ambiguous scenery at {(x,y)}")
+                        tiles = [hd[(y + dy) * width + x] for dy in range(len(cells))]
+                        approved = report["profiles"][name].setdefault("tiles", tiles)
+                        if approved != tiles:
+                            raise ValueError(f"{room}: ambiguous HD atlas variants for {name}: {approved} and {tiles}")
                         records.append([name, x, y])
                         occupied |= placed
             if records:
@@ -106,21 +111,25 @@ def generate(path, rooms):
     return report
 
 
-def validate(doc, rooms):
+def validate(doc, rooms, maps=MAPS):
     counts = Counter()
     for room, records in doc["rooms"].items():
         data = rooms[room]
-        width, layout = grid(MAPS / (room + ".tres"))
+        width, layout = grid(maps / (room + ".tres"))
         assert width == data["width"] and len(layout) == width * data["height"], room
         occupied = set()
         for family, x, y in records:
             atlas, chain, specs = PROFILES[family]
             assert atlas == data["atlas_id"], (room, family)
-            assert doc["profiles"][family] == ["".join(mask_rows(spec)) for spec in specs], family
+            profile = doc["profiles"][family]
+            assert profile["masks"] == ["".join(mask_rows(spec)) for spec in specs], family
+            assert len(profile["tiles"]) == len(chain), family
             for i in range(len(chain)):
                 assert 0 <= x < width and 0 <= y + i < data["height"], (room, x, y)
                 assert (x, y + i) not in occupied, (room, x, y)
                 occupied.add((x, y + i))
+                assert layout[(y + i) * width + x] == profile["tiles"][i], (
+                    f"{room}: stale HD atlas tile for {family} at {(x, y + i)}")
             counts[family] += 1
     assert counts["gold-lamp"] == 12, counts
     assert ["gold-lamp", 15, 9] in doc["rooms"]["orig-46"]

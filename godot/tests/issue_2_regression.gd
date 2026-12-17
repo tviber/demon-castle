@@ -376,6 +376,15 @@ func _map_scenery_depth() -> void:
 			_check(_world.player_tile == fixture[3], "laboratory lamp base no longer blocks by map geometry")
 			if DisplayServer.get_name() != "headless":
 				await _expect_lamp_pixels(prop, top)
+			var source: Texture2D = _world._room_sprite.texture
+			var swapped := source.duplicate()
+			var cells: PackedInt32Array = source.layout.duplicate()
+			cells[1 + 9 * cells[0] + 15] = cells[1]
+			swapped.layout = cells
+			layer.rebuild(_world.room, swapped)
+			_check(layer.get_node_or_null(fixture[4]) == null, "stale scenery must not cover changed layout tiles")
+			layer.rebuild(_world.room, source)
+			_check(layer.get_node_or_null(fixture[4]) != null, "restoring the baked chain restores scenery")
 		_world.debug_suppress_wandering = false
 
 
