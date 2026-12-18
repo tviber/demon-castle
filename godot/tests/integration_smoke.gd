@@ -309,7 +309,7 @@ func _check_shop_prices() -> void:
 			GameState.gold = price
 			shop._buy(target.kind, id)
 			_check(GameState.gold == 0 and int(bag.get(id, 0)) == before + 1, "wrong purchase price: " + id)
-	_check(shop._sell_price(DataDB.equipment["orig-item-82"]) == 8400, "buy multiplier leaked into resales")
+	_check(shop._sell_price(DataDB.equipment["orig-item-82"]) == 10080, "resale must use 60% of the base price without the buy multiplier")
 	shop.queue_free()
 	GameState.new_game()
 
@@ -398,7 +398,7 @@ func _check_original_services() -> void:
 	if quantity > 1:
 		_check(shop._quantity_modal.visible and GameState.gold == balance and GameState.item_count("potion") == quantity, "a sale quote changed inventory before confirmation")
 		shop._quantity_sell.pressed.emit()
-	balance += shop._sell_price(DataDB.items["potion"])
+	balance += 24 # Source red potion costs 40 G; 60% resale, not the buy multiplier.
 	quantity -= 1
 	_check(GameState.gold == balance and GameState.item_count("potion") == quantity, "valid sale rejected")
 	shop.close_shop()

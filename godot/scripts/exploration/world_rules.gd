@@ -165,18 +165,30 @@ func claim(chest: Dictionary) -> Dictionary:
 	return {"kind": "reward", "message": "\n".join(rewards)}
 
 
+static func active_entry_patch(snapshot: Dictionary, flags: Dictionary) -> Dictionary:
+	var replay: Dictionary = snapshot.get("entry_patch", {})
+	if not replay.is_empty() and int(snapshot.get("_source_scene", -1)) == int(replay.scene):
+		for flag in replay.flags:
+			if flags.get(flag, false):
+				return replay
+	return {}
+
+
 # Sprite interaction and entry replay use the same source event. No mutable
 # collision grid or sprite state survives a load.
 static func projection(snapshot: Dictionary, flags: Dictionary) -> Dictionary:
 	var gate: Dictionary = snapshot.get("tile_switch", {})
 	var base: Dictionary = snapshot.get("geometry", {})
-	var replay: Dictionary = snapshot.get("entry_patch", {})
-	if not replay.is_empty() and int(snapshot.get("_source_scene", -1)) == int(replay.scene):
-		for flag in replay.flags:
-			if flags.get(flag, false):
-				base = base.duplicate()
-				base["patches"] = base.get("patches", []) + replay.patches
-				break
+	var replay := active_entry_patch(snapshot, flags)
+	if not replay.is_empty():
+		base = base.duplicate()
+		base["patches"] = base.get("patches", []) + replay.patches
+		var entry_blocks: Array = replay.get("blocks", [])
+		if not entry_blocks.is_empty():
+			var blocked: Dictionary = base.get("blocked", {}).duplicate()
+			for cell in entry_blocks:
+				blocked[Vector2i(int(cell[0]), int(cell[1]))] = true
+			base["blocked"] = blocked
 	if gate.is_empty():
 		return base
 	var active := bool(flags.get(gate.flag, false))
@@ -202,6 +214,10 @@ func has_darkness() -> bool:
 
 func patches() -> Array:
 	return projection(room, state.flags).get("patches", [])
+
+
+func scene_scenery() -> Array:
+	return active_entry_patch(room, state.flags).get("scenery", [])
 
 
 func exit_matches_tile(exit_data: Dictionary, tile: Vector2i) -> bool:
@@ -389,6 +405,9 @@ func check_portal(chosen_exit: Dictionary) -> Dictionary:
 
 func resolve_arrival_tile(room_data: Dictionary, requested: Vector2i, from_room: String, use_saved_tile: bool = false) -> Vector2i:
 	var room_id: String = room_data["id"]
+	var rescue := _recover_closed_entry_tile(room_data, requested)
+	if rescue.x >= 0:
+		return rescue
 	if is_tile_walkable_in(room_data, requested):
 		return requested
 	if use_saved_tile and state.current_room == room_id and is_tile_walkable_in(room_data, state.player_tile):
@@ -398,6 +417,32 @@ func resolve_arrival_tile(room_data: Dictionary, requested: Vector2i, from_room:
 		if reciprocal.x >= 0:
 			return reciprocal
 	return default_spawn_for_room(room_data)
+
+
+# Old saves can stand on a newly closed cell or on the isolated tile
+# immediately behind it. Recover locally, never shift an ordinary entry.
+func _recover_closed_entry_tile(room_data: Dictionary, tile: Vector2i) -> Vector2i:
+	var neighbors := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
+	var changes: Array = active_entry_patch(room_data, state.flags).get("blocks", [])
+	for cell in changes:
+		var closed := Vector2i(int(cell[0]), int(cell[1]))
+		if not terrain_cell(room_data, closed):
+			continue # Already a wall in the base map.
+		if tile != closed:
+			if absi(tile.x - closed.x) + absi(tile.y - closed.y) != 1 or _has_walkable_neighbor(room_data, tile, neighbors):
+				continue
+		for direction: Vector2i in neighbors:
+			var candidate := closed + direction
+			if is_tile_walkable_in(room_data, candidate) and _has_walkable_neighbor(room_data, candidate, neighbors):
+				return candidate
+	return Vector2i(-1, -1)
+
+
+func _has_walkable_neighbor(room_data: Dictionary, tile: Vector2i, neighbors: Array) -> bool:
+	for direction: Vector2i in neighbors:
+		if is_tile_walkable_in(room_data, tile + direction):
+			return true
+	return false
 
 
 func _reverse_exit_spawn(from_room_id: String, target_room: Dictionary) -> Vector2i:
@@ -438,7 +483,7 @@ func is_tile_walkable_in(room_data: Dictionary, tile: Vector2i) -> bool:
 
 
 func terrain_walkable(room_data: Dictionary, tile: Vector2i) -> bool:
-	if (room_data.has("geometry") or room_data.has("tile_switch")) and projection(room_data, state.flags).get("blocked", {}).has(tile):
+	if (room_data.has("geometry") or room_data.has("tile_switch") or room_data.has("entry_patch")) and projection(room_data, state.flags).get("blocked", {}).has(tile):
 		return false
 	return terrain_cell(room_data, tile)
 

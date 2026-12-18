@@ -9,7 +9,10 @@ const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const BattleFighterScript := preload("res://scripts/battle/battle_fighter.gd")
 const BattleRules := preload("res://scripts/battle/battle_rules.gd")
 const BattleFxScript := preload("res://scripts/battle/battle_fx.gd")
+const OriginalNumbers := preload("res://scripts/core/original_numbers.gd")
 const BattleUIScript := preload("res://scripts/battle/battle_ui.gd")
+
+const ENEMY_BASIC_ATTACK := {"name": "攻击", "kind": "physical", "power": 1.0, "weight": 1, "element": "physical"}
 
 const HONEY := UIStyle.GOLD
 const SKY := UIStyle.STEEL
@@ -197,6 +200,8 @@ func _build_combatants() -> void:
 		var hero: Dictionary = GameState.new_hero_state(hero_id, int(entry_dict.get("level", 20))) if is_override else GameState.party[hero_id]
 		var hero_def: Dictionary = DataDB.characters.get(hero_id, {})
 		var stats: Dictionary = GameState.effective_hero_stats_for(hero_id, hero) if is_override else GameState.effective_hero_stats(hero_id)
+		var equipped: Dictionary = hero.get("equipment", {})
+		var weapon: Dictionary = DataDB.equipment.get(str(equipped.get("weapon", "")), {})
 		var max_hp := maxi(1, int(stats.get("hp", 1)))
 		var max_mp := maxi(0, int(stats.get("mp", 0)))
 		var hp := clampi(int(hero.get("hp", max_hp)), 0, max_hp)
@@ -220,6 +225,10 @@ func _build_combatants() -> void:
 			"mdef": int(stats.get("mdef", stats.get("def", 0))),
 			"spd": int(stats.get("spd", 0)),
 			"luck": int(stats.get("luck", 0)),
+			"crit": int(stats.get("crit", 0)),
+			"dodge": int(stats.get("dodge", 0)),
+			"flee": int(stats.get("flee", 0)),
+			"attack_elements": weapon.get("elements", []),
 			"crit_bonus": int(stats.get("crit_bonus", 0)),
 			"dodge_bonus": int(stats.get("dodge_bonus", 0)),
 			"flee_bonus": int(stats.get("flee_bonus", 0)),
@@ -247,6 +256,7 @@ func _build_combatants() -> void:
 			suffix = " " + str(suffixes[mini(count, suffixes.size() - 1)])
 		var enemy_name := str(enemy_def.get("name", enemy_id))
 		var enemy_max_hp := maxi(1, int(enemy_def.get("hp", 1)))
+		var enemy_max_mp := maxi(0, int(enemy_def.get("mp", 0)))
 		enemies.append({
 			"kind": "enemy",
 			"uid": "enemy-%d-%s" % [index, enemy_id],
@@ -255,14 +265,18 @@ func _build_combatants() -> void:
 			"level": int(enemy_def.get("level", 1)),
 			"hp": enemy_max_hp,
 			"max_hp": enemy_max_hp,
-			"mp": 0,
-			"max_mp": 0,
+			"mp": enemy_max_mp,
+			"max_mp": enemy_max_mp,
 			"atk": int(enemy_def.get("atk", 0)),
 			"def": int(enemy_def.get("def", 0)),
 			"mag": int(enemy_def.get("mag", 0)),
 			"mdef": int(enemy_def.get("mdef", enemy_def.get("def", 0))),
 			"spd": int(enemy_def.get("spd", 0)),
 			"luck": int(enemy_def.get("luck", 0)),
+			"crit": int(enemy_def.get("crit", 0)),
+			"dodge": int(enemy_def.get("dodge", 0)),
+			"flee": int(enemy_def.get("flee", 0)),
+			"resistances": enemy_def.get("resistances", {}),
 			"statuses": {},
 			"boss": bool(enemy_def.get("boss", false)),
 			"xp": int(enemy_def.get("xp", enemy_def.get("exp", 0))),
@@ -440,6 +454,7 @@ func _run_battle() -> void:
 				await _delay(0.16)
 		if finished:
 			break
+		_tick_source_round()
 		round_number += 1
 		active_uid = ""
 		_set_active_views()
@@ -868,6 +883,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func _tick_source_round() -> void:
+	for unit in _all_units():
+		BattleRules.tick_source_status(unit)
+
+
 func _tick_turn_start(unit: Dictionary) -> void:
 	var statuses: Dictionary = unit.get("statuses", {})
 	if BattleRules.status_value(unit, "burn") > 0:
@@ -944,14 +964,10 @@ func _perform_attack(actor: Dictionary, command: Dictionary) -> void:
 		return
 	var amount := int(hit.get("amount", 1))
 	var critical := bool(hit.get("critical", false))
-	_log(
-		"%s 攻击 %s，造成 %d 点物理伤害。" % [
-			str(actor.get("name", "同伴")),
-			str(target.get("name", "敌人")),
-			amount,
-		],
-		"critical" if critical else "normal"
-	)
+	if amount >= 0:
+		_log("%s 攻击 %s，造成 %d 点物理伤害。" % [
+			str(actor.get("name", "同伴")), str(target.get("name", "敌人")), amount,
+		], "critical" if critical else "normal")
 	_spawn_sword_slash(view, target_view, Color("#f0c762") if critical else Color("#f5e6c0"), critical)
 	_apply_damage_to_unit(target, amount, critical, "physical")
 	if view != null:
@@ -1030,6 +1046,7 @@ func _resolve_heal_skill(actor: Dictionary, skill: Dictionary, target_uid: Strin
 func _resolve_revive_skill(skill: Dictionary, target_uid: String) -> void:
 	var target := _unit_by_uid(target_uid)
 	if target.is_empty() or int(target.get("hp", 0)) > 0:
+		target = {}
 		for ally in allies:
 			if int(ally.get("hp", 0)) <= 0:
 				target = ally
@@ -1038,7 +1055,7 @@ func _resolve_revive_skill(skill: Dictionary, target_uid: String) -> void:
 		_log("没有需要复活的同伴。", "bad")
 		return
 	var ratio := clampf(float(skill.get("healRatio", 0.4)), 0.1, 1.0)
-	var revived_hp := maxi(1, roundi(float(target.get("max_hp", 1)) * ratio))
+	var revived_hp := maxi(1, OriginalNumbers.ratio_of(int(target.get("max_hp", 1)), ratio))
 	target["hp"] = revived_hp
 	target["statuses"] = {}
 	target["death_handled"] = false
@@ -1064,9 +1081,7 @@ func _resolve_buff_skill(actor: Dictionary, skill: Dictionary, target_uid: Strin
 			var heal_amount := maxi(1, roundi(float(target.get("max_hp", 1)) * ratio))
 			var actual := _heal_unit(target, heal_amount)
 			_log("%s 恢复了 %d 点生命。" % [str(target.get("name", "同伴")), actual], "good")
-		var status_id := str(skill.get("status", ""))
-		if not status_id.is_empty():
-			_apply_status(target, status_id, int(skill.get("statusTurns", 3)), 1.0)
+		_apply_skill_status(target, skill, 3, 1.0)
 		var view: Control = target.get("view", null)
 		_spawn_cast_aura(view, SKY)
 		if not animation.is_empty() and animation != "axe":
@@ -1089,7 +1104,7 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 		return
 	var kind := str(skill.get("kind", "physical"))
 	var element := str(skill.get("element", "physical"))
-	var magic := kind == "magic"
+	var magic := kind in ["magic", "drain"] or bool(skill.get("magic", false))
 	var animation := str(skill.get("animation", ""))
 	var element_color := BattleRules.element_color(element)
 	var hits := maxi(1, int(skill.get("hits", 1)))
@@ -1104,6 +1119,8 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 	totals.resize(targets.size())
 	var crits := PackedByteArray()
 	crits.resize(targets.size())
+	var landed := PackedByteArray()
+	landed.resize(targets.size())
 	for hit_index in range(hits):
 		var beat := ImpactBeat.new()
 		var survivors := false
@@ -1115,18 +1132,22 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 			var target_view: Control = target.get("view", null)
 			if hit_index == 0 and kind != "physical":
 				_spawn_cast_aura(target_view, element_color)
-			var hit := BattleRules.calculate_damage(actor, target, power, magic, _rng)
+			var hit := BattleRules.calculate_damage(actor, target, power, magic, _rng, str(skill.get("source_element", "")))
 			if bool(hit.get("missed", false)):
 				_log("%s 闪避了攻击。" % str(target.get("name", "敌人")), "system")
 				survivors = true
 				continue
 			var hit_amount := int(hit.get("amount", 1))
 			var hit_critical := bool(hit.get("critical", false))
-			totals[index] += hit_amount
+			landed[index] = 1
+			totals[index] += maxi(0, hit_amount)
 			if hit_critical:
 				crits[index] = 1
-			target["hp"] = maxi(0, int(target.get("hp", 0)) - hit_amount)
-			_refresh_target_hp()
+			if hit_amount >= 0:
+				target["hp"] = maxi(0, int(target.get("hp", 0)) - hit_amount)
+				_refresh_target_hp()
+			else:
+				_absorb_hit(target, -hit_amount)
 			if not animation.is_empty() and animation != "slash":
 				if hit_index == 0:
 					_spawn_skill_effect(animation, target_view, element_color)
@@ -1134,7 +1155,8 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 				_spawn_sword_slash(actor_view, target_view, element_color, hit_critical)
 				if actor_view != null:
 					actor_view.apply_hitstop(0.035 * _pacing)
-			_show_damage_feedback(target, hit_amount, hit_critical, element, beat)
+			if hit_amount >= 0:
+				_show_damage_feedback(target, hit_amount, hit_critical, element, beat)
 			if target_view != null:
 				target_view.apply_hitstop(0.04 * _pacing)
 			if target.hp <= 0:
@@ -1151,26 +1173,15 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 		var target := targets[index]
 		var target_damage := totals[index]
 		var critical := crits[index] != 0
-		if target_damage <= 0:
+		if landed[index] == 0:
 			continue
-		total_heal += target_damage
-		var element_name := str(ELEMENT_NAMES.get(element, "法术"))
-		_log(
-			"%s 受到 %d 点%s伤害。" % [
-				str(target.get("name", "敌人")),
-				target_damage,
-				element_name,
-			],
-			"critical" if critical else "normal"
-		)
-		var status_id := str(skill.get("status", ""))
-		if not status_id.is_empty() and int(target.get("hp", 0)) > 0:
-			_apply_status(
-				target,
-				status_id,
-				int(skill.get("statusTurns", 2)),
-				float(skill.get("statusChance", 0.25))
-			)
+		if target_damage > 0:
+			total_heal += target_damage
+			var element_name := str(ELEMENT_NAMES.get(element, "法术"))
+			_log("%s 受到 %d 点%s伤害。" % [
+				str(target.get("name", "敌人")), target_damage, element_name,
+			], "critical" if critical else "normal")
+		_apply_skill_status(target, skill, 2, 0.25)
 	if kind == "drain" and total_heal > 0:
 		var drain_ratio := float(skill.get("healRatio", 0.45))
 		var drain_heal := maxi(1, roundi(float(total_heal) * drain_ratio))
@@ -1212,9 +1223,16 @@ func _perform_item(actor: Dictionary, item_id: String, target_uid: String) -> vo
 	if use_kind != "revive" and int(target.get("hp", 0)) <= 0:
 		_log("倒下的同伴需要复活类道具。", "bad")
 		return
-	if use_kind == "restore" and int(target.get("hp", 0)) >= int(target.get("max_hp", 0)) and int(target.get("mp", 0)) >= int(target.get("max_mp", 0)):
-		_log("生命和魔力已经全满。", "bad")
-		return
+	var hp_amount := 0
+	var mp_amount := 0
+	if use_kind == "restore":
+		var max_hp := int(target.get("max_hp", 0))
+		var max_mp := int(target.get("max_mp", 0))
+		hp_amount = OriginalNumbers.ratio_of(max_hp, float(use.get("hp_pct", 0.0)))
+		mp_amount = OriginalNumbers.ratio_of(max_mp, float(use.get("mp_pct", 0.0)))
+		if (hp_amount <= 0 or int(target.get("hp", 0)) >= max_hp) and (mp_amount <= 0 or int(target.get("mp", 0)) >= max_mp):
+			_log("该道具无法进一步恢复同伴。", "bad")
+			return
 	if use_kind == "fruit":
 		await _perform_fruit(item_id, target)
 		return
@@ -1238,8 +1256,6 @@ func _perform_item(actor: Dictionary, item_id: String, target_uid: String) -> vo
 			if target_view != null:
 				_spawn_damage_number(target_view, restore, Color("#64bde5"), "+MP")
 		"restore":
-			var hp_amount := roundi(float(target.get("max_hp", 0)) * float(use.get("hp_pct", 0.0)))
-			var mp_amount := roundi(float(target.get("max_mp", 0)) * float(use.get("mp_pct", 0.0)))
 			var restored_hp := _heal_unit(target, hp_amount)
 			var before_mp := int(target.get("mp", 0))
 			target["mp"] = mini(int(target.get("max_mp", 0)), before_mp + mp_amount)
@@ -1247,7 +1263,7 @@ func _perform_item(actor: Dictionary, item_id: String, target_uid: String) -> vo
 			_log("%s 恢复了 %d 点生命和 %d 点魔力。" % [str(target.get("name", "同伴")), restored_hp, restored_mp], "good")
 		"revive":
 			var ratio := clampf(float(use.get("power", 0.45)), 0.1, 1.0)
-			target["hp"] = maxi(1, roundi(float(target.get("max_hp", 1)) * ratio))
+			target["hp"] = maxi(1, OriginalNumbers.ratio_of(int(target.get("max_hp", 1)), ratio))
 			target["statuses"] = {}
 			target["death_handled"] = false
 			if target_view != null:
@@ -1299,12 +1315,12 @@ func _perform_party_item(actor: Dictionary, item_id: String, item: Dictionary, u
 			continue
 		var view: Control = ally.get("view", null)
 		if hp_ratio > 0.0:
-			var amount := maxi(1, roundi(float(ally.get("max_hp", 1)) * hp_ratio))
+			var amount := OriginalNumbers.ratio_of(int(ally.get("max_hp", 1)), hp_ratio)
 			healed_total += _heal_unit(ally, amount)
 		if mp_ratio > 0.0:
 			var maximum := maxi(0, int(ally.get("max_mp", 0)))
 			var before := int(ally.get("mp", 0))
-			ally["mp"] = mini(maximum, before + roundi(float(maximum) * mp_ratio))
+			ally["mp"] = mini(maximum, before + OriginalNumbers.ratio_of(maximum, mp_ratio))
 			var restored := int(ally.get("mp", 0)) - before
 			mp_total += restored
 			if view != null:
@@ -1321,21 +1337,7 @@ func _attempt_flee(actor: Dictionary) -> void:
 		_spawn_cast_aura(actor.get("view", null), ROSE)
 		await _delay(0.42)
 		return
-	var party_speed := 0.0
-	var party_flee := 0.0
-	for ally in _living_allies():
-		party_speed += BattleRules.effective_spd(ally)
-		party_flee += float(ally.get("flee_bonus", 0))
-	if not _living_allies().is_empty():
-		party_speed /= float(_living_allies().size())
-		party_flee /= float(_living_allies().size())
-	var enemy_speed := 0.0
-	for enemy in _living_enemies():
-		enemy_speed += BattleRules.effective_spd(enemy)
-	if not _living_enemies().is_empty():
-		enemy_speed /= float(_living_enemies().size())
-	var chance := clampf(0.56 + (party_speed - enemy_speed) * 0.012 + party_flee / 100.0, 0.25, 0.95)
-	if _rng.randf() <= chance:
+	if BattleRules.roll_percent(_rng, BattleRules.flee_chance(actor)):
 		_log("队伍抓住了空隙，成功脱离战斗。", "system")
 		await _delay(0.38)
 		_complete_flee()
@@ -1349,9 +1351,14 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 	if int(enemy.get("hp", 0)) <= 0 or bool(enemy.get("fled", false)):
 		return
 	var moves: Array = enemy.get("moves", [])
-	if moves.is_empty():
-		moves = [{"name": "攻击", "kind": "physical", "power": 1.0, "weight": 1, "element": "physical"}]
-	var move := _pick_enemy_move(enemy, moves)
+	var move := ENEMY_BASIC_ATTACK if moves.is_empty() else _pick_enemy_move(enemy, moves)
+	var cost := int(move.get("source_mp", 0))
+	if cost > 0:
+		var mp := int(enemy.get("mp", 0))
+		if mp < cost:
+			move = ENEMY_BASIC_ATTACK
+		else:
+			enemy["mp"] = mp - cost
 	var move_kind := str(move.get("kind", "physical"))
 	var element := str(move.get("element", "physical"))
 	var enemy_view: Control = enemy.get("view", null)
@@ -1369,9 +1376,7 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 		_check_outcome()
 		return
 	if move_kind == "buff":
-		var status_id := str(move.get("status", ""))
-		if not status_id.is_empty():
-			_apply_status(enemy, status_id, int(move.get("statusTurns", 3)), 1.0)
+		_apply_skill_status(enemy, move, 3, 1.0)
 		_spawn_cast_aura(enemy_view, BattleRules.element_color(element))
 		_log("%s 的气息增强了。" % str(enemy.get("name", "敌人")), "bad")
 		await _delay(0.5)
@@ -1414,22 +1419,18 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 	var total_damage := 0
 	var beat := ImpactBeat.new()
 	for target in targets:
-		var hit := BattleRules.calculate_damage(enemy, target, float(move.get("power", 1.0)), magic, _rng)
+		var hit := BattleRules.calculate_damage(enemy, target, float(move.get("power", 1.0)), magic, _rng, str(move.get("source_element", "")))
 		if bool(hit.get("missed", false)):
 			_log("%s 闪避了攻击。" % str(target.get("name", "同伴")), "system")
 			continue
 		var amount := int(hit.get("amount", 1))
 		var critical := bool(hit.get("critical", false))
-		total_damage += amount
-		var element_name := str(ELEMENT_NAMES.get(element, "法术"))
-		_log(
-			"%s 受到 %d 点%s伤害。" % [
-				str(target.get("name", "同伴")),
-				amount,
-				element_name,
-			],
-			"critical" if critical else "bad"
-		)
+		if amount >= 0:
+			total_damage += amount
+			var element_name := str(ELEMENT_NAMES.get(element, "法术"))
+			_log("%s 受到 %d 点%s伤害。" % [
+				str(target.get("name", "同伴")), amount, element_name,
+			], "critical" if critical else "bad")
 		var target_view: Control = target.get("view", null)
 		if move_kind == "physical" and targets.size() == 1:
 			_spawn_sword_slash(enemy_view, target_view, BattleRules.element_color(element), critical)
@@ -1438,18 +1439,11 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 			enemy_view.apply_hitstop(0.05 * _pacing)
 		if target_view != null:
 			target_view.apply_hitstop(0.06 * _pacing)
-		var status_id := str(move.get("status", ""))
-		if not status_id.is_empty() and int(target.get("hp", 0)) > 0:
-			_apply_status(
-				target,
-				status_id,
-				int(move.get("statusTurns", 2)),
-				float(move.get("statusChance", 0.2))
-			)
+		_apply_skill_status(target, move, 2, 0.2)
 		var mp_drain := float(move.get("mpDrain", 0.0))
 		if mp_drain > 0.0 and int(target.get("hp", 0)) > 0:
 			var before_mp := int(target.get("mp", 0))
-			var mp_loss := maxi(1, roundi(float(target.get("max_mp", 0)) * mp_drain))
+			var mp_loss := OriginalNumbers.ratio_of(int(target.get("max_mp", 0)), mp_drain)
 			target["mp"] = maxi(0, before_mp - mp_loss)
 			var actual_loss := before_mp - int(target.get("mp", 0))
 			if actual_loss > 0:
@@ -1502,6 +1496,9 @@ func _pick_enemy_move(enemy: Dictionary, moves: Array) -> Dictionary:
 func _apply_damage_to_unit(target: Dictionary, amount: int, critical: bool, element: String, beat: ImpactBeat = null) -> void:
 	if int(target.get("hp", 0)) <= 0:
 		return
+	if amount < 0:
+		_absorb_hit(target, -amount)
+		return
 	var was_alive := int(target.get("hp", 0)) > 0
 	target["hp"] = maxi(0, int(target.get("hp", 0)) - maxi(0, amount))
 	_track_enemy(target)
@@ -1538,6 +1535,11 @@ func _show_damage_feedback(target: Dictionary, amount: int, critical: bool, elem
 		_play_beat(beat)
 
 
+func _absorb_hit(target: Dictionary, amount: int) -> void:
+	var healed := _heal_unit(target, amount)
+	_log("%s 吸收了攻击，回复 %d 点生命。" % [str(target.get("name", "")), healed], "good")
+
+
 func _heal_unit(target: Dictionary, amount: int) -> int:
 	if amount <= 0 or int(target.get("hp", 0)) <= 0:
 		return 0
@@ -1554,15 +1556,30 @@ func _heal_unit(target: Dictionary, amount: int) -> int:
 	return actual
 
 
+func _apply_skill_status(target: Dictionary, action: Dictionary, turns: int, chance: float) -> void:
+	var source: Dictionary = action.get("source_status", {})
+	if not source.is_empty():
+		if int(target.get("hp", 0)) > 0:
+			BattleRules.apply_source_status(target, source)
+			_log_status(target, str(source.id))
+	else:
+		_apply_status(target, str(action.get("status", "")), int(action.get("statusTurns", turns)),
+			float(action.get("statusChance", chance)))
+
+
 func _apply_status(target: Dictionary, status_id: String, turns: int, chance: float) -> bool:
 	if status_id.is_empty() or int(target.get("hp", 0)) <= 0:
 		return false
 	if _rng.randf() > clampf(chance, 0.0, 1.0):
 		return false
 	var statuses: Dictionary = target.get("statuses", {})
-	var previous := int(statuses.get(status_id, 0))
-	statuses[status_id] = maxi(previous, turns)
+	statuses[status_id] = maxi(int(statuses.get(status_id, 0)), turns)
 	target["statuses"] = statuses
+	_log_status(target, status_id)
+	return true
+
+
+func _log_status(target: Dictionary, status_id: String) -> void:
 	var name := str(STATUS_NAMES.get(status_id, status_id))
 	var negative := status_id == "burn" or status_id == "weaken" or status_id == "chill" or status_id == "sunder"
 	_log(
@@ -1570,7 +1587,6 @@ func _apply_status(target: Dictionary, status_id: String, turns: int, chance: fl
 		"bad" if negative else "good"
 	)
 	_refresh_ui()
-	return true
 
 
 func _handle_unit_death(unit: Dictionary) -> void:
@@ -1888,7 +1904,7 @@ func _refresh_ui() -> void:
 			int(unit.get("max_hp", 1)),
 			int(unit.get("mp", 0)),
 			int(unit.get("max_mp", 0)),
-			unit.get("statuses", {}),
+			BattleRules.display_statuses(unit),
 			int(unit.get("hp", 0)) > 0
 		)
 	_ui.refresh_turn_chips()

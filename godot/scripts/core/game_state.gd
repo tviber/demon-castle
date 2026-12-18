@@ -5,6 +5,7 @@ signal mission_started(mission_id: String, text: String)
 signal mission_completed(mission_id: String)
 signal key_item_received(item_id: String)
 
+const OriginalNumbers := preload("res://scripts/core/original_numbers.gd")
 const SAVE_PATH := "user://blood_summon_save.json"
 const SAVE_BAK_PATH := "user://blood_summon_save.json.bak"
 const SAVE_TMP_PATH := "user://blood_summon_save.json.tmp"
@@ -180,27 +181,25 @@ func effective_hero_stats_for(character_id: String, hero: Dictionary) -> Diction
 	for stat in FRUIT_STATS:
 		stats[stat] = int(stats[stat]) + int(fruit_bonus.get(stat, 0))
 	var equipped: Dictionary = hero.get("equipment", {})
+	var flat := {}
+	var percent := {}
 	for slot in ["weapon", "armor", "relic"]:
-		var equipment_id: String = str(equipped.get(slot, ""))
-		var piece: Dictionary = DataDB.equipment.get(equipment_id, {})
+		var piece: Dictionary = DataDB.equipment.get(str(equipped.get(slot, "")), {})
 		var bonus: Dictionary = piece.get("bonus", {})
-		for stat in bonus.keys():
-			if str(stat).ends_with("_pct") or str(stat) in ["crit", "dodge", "flee"]:
-				continue
-			stats[stat] = int(stats.get(stat, 0)) + int(bonus[stat])
-	for stat in STAT_KEYS:
-		var pct_key := "%s_pct" % stat
-		for slot in ["weapon", "armor", "relic"]:
-			var piece: Dictionary = DataDB.equipment.get(str(equipped.get(slot, "")), {})
-			var bonus: Dictionary = piece.get("bonus", {})
-			if bonus.has(pct_key):
-				stats[stat] = roundi(float(stats.get(stat, 0)) * (1.0 + float(bonus[pct_key]) / 100.0))
+		for key: String in bonus:
+			if key.ends_with("_pct"):
+				var stat := key.trim_suffix("_pct")
+				percent[stat] = int(percent.get(stat, 0)) + int(bonus[key])
+			else:
+				flat[key] = int(flat.get(key, 0)) + int(bonus[key])
+	for stat: String in STAT_KEYS:
+		# Source order: (base + all flat) × (100 + all %) / 100.
+		stats[stat] = OriginalNumbers.percent_of(int(stats[stat]) + int(flat.get(stat, 0)), 100 + int(percent.get(stat, 0)))
 	for stat in ["crit", "dodge", "flee"]:
-		stats["%s_bonus" % stat] = 0
-		for slot in ["weapon", "armor", "relic"]:
-			var piece: Dictionary = DataDB.equipment.get(str(equipped.get(slot, "")), {})
-			var bonus: Dictionary = piece.get("bonus", {})
-			stats["%s_bonus" % stat] = int(stats["%s_bonus" % stat]) + int(bonus.get(stat, 0))
+		var initial := int(base.get(stat, 0))
+		var total := OriginalNumbers.percent_of(initial + int(flat.get(stat, 0)), 100 + int(percent.get(stat, 0)))
+		stats[stat] = initial
+		stats["%s_bonus" % stat] = total - initial
 	return stats
 
 
@@ -234,7 +233,7 @@ func recruit_hero(character_id: String, forced_level: int = -1, with_starting_eq
 			total += int(party[id].get("level", 1))
 		average_level = float(total) / recruited.size()
 	var start_level := int(DataDB.characters.get(character_id, {}).get("startLevel", 1))
-	var level := clampi(max(start_level, roundi(average_level)), 1, MAX_LEVEL)
+	var level := clampi(max(start_level, roundi(average_level)), 1, character_level_cap(character_id))
 	if forced_level > 0:
 		level = clampi(forced_level, 1, MAX_LEVEL)
 	var hero := new_hero_state(character_id, level, with_starting_equipment)
@@ -247,36 +246,45 @@ func recruit_hero(character_id: String, forced_level: int = -1, with_starting_eq
 	return hero
 
 
+func character_level_cap(character_id: String) -> int:
+	var def: Dictionary = DataDB.characters.get(character_id, {})
+	var rows: Variant = def.get("levelTable", [])
+	if rows is Array and not rows.is_empty():
+		return clampi(int(def.get("levelTableStart", def.get("startLevel", 1))) + rows.size() - 1, 1, MAX_LEVEL)
+	return MAX_LEVEL
+
+
 func add_experience(amount: int) -> Array:
 	var level_ups := []
+	if amount <= 0:
+		return level_ups
 	for id in party_heroes():
 		var hero: Dictionary = party[id]
-		hero["xp"] = int(hero.get("xp", 0)) + amount
-		var guard := 0
-		while (
-			int(hero.get("level", 1)) < MAX_LEVEL
-			and int(hero.get("xp", 0)) >= xp_for_next_level(int(hero.get("level", 1)), id)
-			and guard < 50
-		):
-			hero["xp"] = int(hero.get("xp", 0)) - xp_for_next_level(int(hero.get("level", 1)), id)
-			var next_lv := int(hero.get("level", 1)) + 1
-			hero["level"] = next_lv
-			var stats := effective_hero_stats_for(id, hero)
-			hero["hp"] = int(stats["hp"])
-			hero["mp"] = int(stats["mp"])
-			var learned: Array[String] = []
-			var char_def: Dictionary = DataDB.characters.get(id, {})
-			for raw_unlock in char_def.get("unlocks", []):
-				if raw_unlock is Dictionary and int((raw_unlock as Dictionary).get("level", 0)) == next_lv:
-					var sid := str((raw_unlock as Dictionary).get("skill", ""))
-					var sdef: Dictionary = DataDB.skills.get(sid, {})
-					var sname := str(sdef.get("name", sid))
-					if not sname.is_empty():
-						learned.append(sname)
-			level_ups.append({"hero": id, "level": next_lv, "learned_skills": learned})
-			guard += 1
-		if int(hero.get("level", 1)) >= MAX_LEVEL:
-			hero["xp"] = 0
+		var level := int(hero.get("level", 1))
+		if level >= character_level_cap(id):
+			continue # Do not lower levels or erase progress from old saves.
+		var experience := int(hero.get("xp", 0)) + amount
+		var threshold := xp_for_next_level(level, id)
+		hero["xp"] = experience
+		if experience < threshold:
+			continue
+		# Original battle settlement advances a fighter once, with the
+		# remainder measured against the threshold just reached.
+		hero["xp"] = experience % threshold
+		var next_lv := level + 1
+		hero["level"] = next_lv
+		var stats := effective_hero_stats_for(id, hero)
+		hero["hp"] = int(stats["hp"])
+		hero["mp"] = int(stats["mp"])
+		var learned: Array[String] = []
+		var char_def: Dictionary = DataDB.characters.get(id, {})
+		for raw_unlock in char_def.get("unlocks", []):
+			if raw_unlock is Dictionary and int(raw_unlock.get("level", 0)) == next_lv:
+				var skill_id := str(raw_unlock.get("skill", ""))
+				var skill_name := str(DataDB.skills.get(skill_id, {}).get("name", skill_id))
+				if not skill_name.is_empty():
+					learned.append(skill_name)
+		level_ups.append({"hero": id, "level": next_lv, "learned_skills": learned})
 	if not level_ups.is_empty():
 		state_changed.emit()
 	return level_ups
@@ -506,7 +514,7 @@ func spend_item(item_id: String) -> bool:
 	return true
 
 
-func _use_party_item(item_id: String, item: Dictionary, use: Dictionary) -> Dictionary:
+func _use_party_item(item_id: String, use: Dictionary) -> Dictionary:
 	var hp_ratio := float(use.get("hp_pct", 0.0))
 	var mp_ratio := float(use.get("mp_pct", 0.0))
 	var changed := 0
@@ -517,11 +525,13 @@ func _use_party_item(item_id: String, item: Dictionary, use: Dictionary) -> Dict
 		var max_mp := maxi(0, int(stats.get("mp", 0)))
 		if int(hero.get("hp", 0)) <= 0:
 			continue
-		if hp_ratio > 0.0 and int(hero.get("hp", 0)) < max_hp:
-			hero["hp"] = mini(max_hp, int(hero.get("hp", 0)) + roundi(float(max_hp) * hp_ratio))
-			changed += 1
-		if mp_ratio > 0.0 and int(hero.get("mp", 0)) < max_mp:
-			hero["mp"] = mini(max_mp, int(hero.get("mp", 0)) + roundi(float(max_mp) * mp_ratio))
+		var hp := int(hero.get("hp", 0))
+		var mp := int(hero.get("mp", 0))
+		var hp_gain := mini(max_hp - hp, OriginalNumbers.ratio_of(max_hp, hp_ratio))
+		var mp_gain := mini(max_mp - mp, OriginalNumbers.ratio_of(max_mp, mp_ratio))
+		if hp_gain > 0 or mp_gain > 0:
+			hero["hp"] = hp + maxi(0, hp_gain)
+			hero["mp"] = mp + maxi(0, mp_gain)
 			changed += 1
 	if changed == 0:
 		return {"ok": false, "message": "全体同伴的状态良好，无需使用。"}
@@ -558,7 +568,7 @@ func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 	if item.is_empty() or use.is_empty():
 		return {"ok": false, "message": "该道具无法在这里直接使用。"}
 	if str(use.get("target", "")) == "all-allies":
-		return _use_party_item(item_id, item, use)
+		return _use_party_item(item_id, use)
 	var hero: Dictionary = party[character_id]
 	var hero_name := str(DataDB.characters.get(character_id, {}).get("name", character_id))
 	if use.get("kind") == "fruit":
@@ -591,8 +601,8 @@ func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 		"restore":
 			if hp <= 0:
 				return {"ok": false, "message": "%s 已倒下，请先使用复活道具。" % hero_name}
-			var restored_hp := mini(max_hp - hp, roundi(float(max_hp) * float(use.get("hp_pct", 0.0))))
-			var restored_mp := mini(max_mp - mp, roundi(float(max_mp) * float(use.get("mp_pct", 0.0))))
+			var restored_hp := mini(max_hp - hp, OriginalNumbers.ratio_of(max_hp, float(use.get("hp_pct", 0.0))))
+			var restored_mp := mini(max_mp - mp, OriginalNumbers.ratio_of(max_mp, float(use.get("mp_pct", 0.0))))
 			if restored_hp <= 0 and restored_mp <= 0:
 				return {"ok": false, "message": "%s 的生命与魔力已满。" % hero_name}
 			hero["hp"] = hp + maxi(0, restored_hp)
@@ -603,7 +613,7 @@ func use_item_on_hero(item_id: String, character_id: String) -> Dictionary:
 			if hp > 0:
 				return {"ok": false, "message": "%s 并未倒下，无需复活。" % hero_name}
 			var ratio := clampf(float(use.get("power", 0.45)), 0.1, 1.0)
-			var revived_hp := maxi(1, roundi(float(max_hp) * ratio))
+			var revived_hp := maxi(1, OriginalNumbers.ratio_of(max_hp, ratio))
 			hero["hp"] = revived_hp
 			spend_item(item_id)
 			return {"ok": true, "message": "%s 在圣光中苏醒（HP %d）。" % [hero_name, revived_hp]}
@@ -639,7 +649,7 @@ func _field_skill_changes(skill_id: String) -> Dictionary:
 		var maximum := int(effective_hero_stats(id).get("hp", 1))
 		if skill.kind == "revive":
 			if hp <= 0:
-				changes[id] = maxi(1, floori(maximum * float(skill.get("healRatio", 0.2))))
+				changes[id] = maxi(1, OriginalNumbers.ratio_of(maximum, float(skill.get("healRatio", 0.2))))
 		elif hp > 0 and hp < maximum:
 			changes[id] = mini(maximum, hp + int(skill.power))
 	return changes
@@ -703,6 +713,23 @@ func set_party_leader(character_id: String) -> Dictionary:
 	active_party.push_front(character_id)
 	state_changed.emit()
 	return {"ok": true, "message": "已将 %s 设为领队。" % hero_name}
+
+
+static func _shop_purchase_prefix(shop_ref: String) -> String:
+	return "shop-purchase:%s:" % shop_ref
+
+
+static func shop_purchase_key(shop_ref: String, original_item_id: int) -> String:
+	return _shop_purchase_prefix(shop_ref) + str(original_item_id)
+
+
+func restock_limited_shop(shop_ref: String) -> void:
+	if shop_ref.is_empty():
+		return
+	var prefix := _shop_purchase_prefix(shop_ref)
+	for key in flags.keys():
+		if str(key).begins_with(prefix):
+			flags.erase(key)
 
 
 func equip_item(character_id: String, equipment_id: String) -> Dictionary:

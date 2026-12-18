@@ -10,6 +10,7 @@ fi
 cd "$root"
 python3 scripts/validate_game_content.py --strict
 python3 scripts/validate_original_combat.py
+python3 scripts/build_original_fighter_stats.py --check
 python3 scripts/normalize_room_portals.py --check
 python3 scripts/build_missions.py --check
 python3 scripts/build_original_chests.py --check
@@ -42,6 +43,7 @@ done <<'CASES'
 tests/integration_smoke INTEGRATION_OK
 tests/portrait_layout_smoke PORTRAIT_LAYOUT_OK
 tests/battle_feedback_smoke BATTLE_FEEDBACK_OK
+tests/combat_numbers_smoke COMBAT_NUMBERS_OK
 tests/fairy_shutter_smoke FAIRY_SHUTTER_SMOKE_OK
 tests/skill_fx_smoke SKILL_FX_OK
 tests/skill_fx_integration SKILL_FX_INTEGRATION_OK

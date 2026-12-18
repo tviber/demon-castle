@@ -26,60 +26,109 @@ const ELEMENT_NAMES := {
 }
 
 
+static func display_statuses(unit: Dictionary) -> Dictionary:
+	var legacy: Dictionary = unit.get("statuses", {})
+	var slots: Dictionary = unit.get("source_status_slots", {})
+	if slots.is_empty():
+		return legacy
+	var visible := legacy.duplicate()
+	for effect: Dictionary in slots.values():
+		visible[effect.id] = maxi(int(visible.get(effect.id, 0)), int(effect.turns))
+	return visible
+
+
 static func status_value(unit: Dictionary, status_id: String) -> int:
+	return int(display_statuses(unit).get(status_id, 0))
+
+
+static func _legacy_status_value(unit: Dictionary, status_id: String) -> int:
 	var statuses: Dictionary = unit.get("statuses", {})
 	return int(statuses.get(status_id, 0))
 
 
+static func apply_source_status(unit: Dictionary, source: Dictionary) -> void:
+	var slots: Dictionary = unit.get("source_status_slots", {})
+	for stat: String in source.modifiers:
+		# A source effect replaces the slot for this stat only.
+		slots[stat] = {"id": source.id, "value": int(source.modifiers[stat]), "turns": int(source.turns)}
+	unit["source_status_slots"] = slots
+
+
+static func tick_source_status(unit: Dictionary) -> void:
+	var slots: Dictionary = unit.get("source_status_slots", {})
+	for stat: String in slots.keys():
+		var effect: Dictionary = slots[stat]
+		effect.turns -= 1
+		if effect.turns <= 0:
+			slots.erase(stat)
+
+
+static func _source_effect(unit: Dictionary, stat: String) -> Dictionary:
+	var slots: Dictionary = unit.get("source_status_slots", {})
+	return slots.get(stat, {})
+
+
 static func effective_atk(unit: Dictionary) -> float:
-	var value := float(unit.get("atk", 0))
+	var value := int(unit.get("atk", 0))
+	var source := _source_effect(unit, "atk")
+	if not source.is_empty():
+		return float(value * (100 + int(source.value)) / 100)
 	# 魂 raises physical attack only (original effect [6,2,30,3]).
-	if status_value(unit, "might") > 0:
-		value *= 1.30
-	if status_value(unit, "weaken") > 0:
-		value *= 0.76
-	return value
+	if _legacy_status_value(unit, "might") > 0:
+		value = value * 130 / 100
+	if _legacy_status_value(unit, "weaken") > 0:
+		value = value * 80 / 100
+	return float(value)
 
 
 static func effective_mag(unit: Dictionary) -> float:
-	var value := float(unit.get("mag", 0))
+	var value := int(unit.get("mag", 0))
+	var source := _source_effect(unit, "mag")
+	if not source.is_empty():
+		return float(value * (100 + int(source.value)) / 100)
 	# 狂暴 / 热血 raise magic only (original effect [7,2,30,3]).
-	if status_value(unit, "focus") > 0:
-		value *= 1.30
-	if status_value(unit, "weaken") > 0:
-		value *= 0.76
-	return value
+	if _legacy_status_value(unit, "focus") > 0:
+		value = value * 130 / 100
+	if _legacy_status_value(unit, "weaken") > 0:
+		value = value * 80 / 100
+	return float(value)
 
 
 static func effective_def(unit: Dictionary) -> float:
-	var value := float(unit.get("def", 0))
-	if status_value(unit, "shield") > 0:
-		value *= 1.45
-	if status_value(unit, "iron_wall") > 0:
-		value *= 1.28
-	if status_value(unit, "sunder") > 0:
-		value *= 0.85
-	return value
+	var value := int(unit.get("def", 0))
+	var source := _source_effect(unit, "def")
+	if not source.is_empty():
+		return float(value * (100 + int(source.value)) / 100)
+	if _legacy_status_value(unit, "shield") > 0:
+		value = value * 145 / 100
+	if _legacy_status_value(unit, "iron_wall") > 0:
+		value = value * 128 / 100
+	if _legacy_status_value(unit, "sunder") > 0:
+		value = value * 85 / 100
+	return float(value)
 
 
 static func effective_mdef(unit: Dictionary) -> float:
-	var value := float(unit.get("mdef", unit.get("def", 0)))
-	if status_value(unit, "shield") > 0:
-		value *= 1.45
-	if status_value(unit, "crystal_wall") > 0:
-		value *= 1.28
-	if status_value(unit, "sunder") > 0:
-		value *= 0.85
-	return value
+	var value := int(unit.get("mdef", unit.get("def", 0)))
+	var source := _source_effect(unit, "mdef")
+	if not source.is_empty():
+		return float(value * (100 + int(source.value)) / 100)
+	if _legacy_status_value(unit, "shield") > 0:
+		value = value * 145 / 100
+	if _legacy_status_value(unit, "crystal_wall") > 0:
+		value = value * 128 / 100
+	if _legacy_status_value(unit, "sunder") > 0:
+		value = value * 85 / 100
+	return float(value)
 
 
 static func effective_spd(unit: Dictionary) -> float:
-	var value := float(unit.get("spd", 0))
-	if status_value(unit, "haste") > 0:
-		value *= 1.28
-	if status_value(unit, "chill") > 0:
-		value *= 0.72
-	return value
+	var value := int(unit.get("spd", 0))
+	if _legacy_status_value(unit, "haste") > 0:
+		value = value * 128 / 100
+	if _legacy_status_value(unit, "chill") > 0:
+		value = value * 72 / 100
+	return float(value)
 
 
 # One seed per encounter. Standalone rule probes may also use a seeded global source.
@@ -89,29 +138,49 @@ static func new_rng(initial_seed: int = randi()) -> RandomNumberGenerator:
 	return rng
 
 
-static func calculate_damage(attacker: Dictionary, defender: Dictionary, power: float, magic: bool, rng: RandomNumberGenerator = new_rng()) -> Dictionary:
-	var dodge_chance := clampf(float(defender.get("dodge_bonus", 0)) / 100.0, 0.0, 0.7)
-	if dodge_chance > 0.0 and rng.randf() < dodge_chance:
+# All probabilities are integer percentages from the original property
+# table. Ordinary attacks roll 0..99, then compare strict > / < respectively.
+static func dodge_chance(unit: Dictionary) -> int:
+	return clampi(int(unit.get("dodge", 0)) + int(unit.get("dodge_bonus", 0)) + 1, 0, 100)
+
+
+static func critical_chance(unit: Dictionary) -> int:
+	var focus := int(_source_effect(unit, "crit").get("value", 0))
+	return clampi(int(unit.get("crit", 0)) + int(unit.get("crit_bonus", 0)) + focus, 0, 100)
+
+
+static func flee_chance(unit: Dictionary) -> int:
+	return clampi(int(unit.get("flee", 0)) + int(unit.get("flee_bonus", 0)), 0, 100)
+
+
+static func roll_percent(rng: RandomNumberGenerator, percentage: int) -> bool:
+	return rng.randi_range(0, 99) < percentage
+
+
+static func calculate_damage(attacker: Dictionary, defender: Dictionary, power: float, magic: bool, rng: RandomNumberGenerator = new_rng(), source_element := "") -> Dictionary:
+	var resistances: Dictionary = defender.get("resistances", {})
+	if magic:
+		# m.java::a(m,ad): multiply and divide in source order. Spell hits
+		# never consume the basic-attack hit, critical, or low-damage rolls.
+		var scaled_mag := int(effective_mag(attacker)) * roundi(power * 100.0) * 120 / 100
+		var raw := maxi(1, (scaled_mag - int(effective_mdef(defender)) * 144) / 100)
+		return {"amount": raw - raw * int(resistances.get(source_element, 0)) / 100, "critical": false}
+
+	if roll_percent(rng, dodge_chance(defender)):
 		return {"amount": 0, "critical": false, "missed": true}
-	var offense := effective_mag(attacker) if magic else effective_atk(attacker)
-	var defense := effective_mdef(defender) if magic else effective_def(defender)
-	# Exact original Java ME formula (a.class):
-	# Physical: ((ATK - DEF) * 12) / 10, min rand(1..3)
-	# Magic: (MAG * power * 1.2 - MDEF * 1.44), min 1
-	var raw := (offense * power * 1.2 - defense * 1.44) if magic else ((offense * power - defense) * 1.2)
-	var low_floor := raw < 1.0
-	if low_floor:
-		raw = float(rng.randi_range(1, 3))
-	var variance := 1.0 if low_floor else rng.randf_range(0.94, 1.06)
-	var luck := maxi(0, int(attacker.get("luck", 0)))
-	var critical_chance := clampf(
-		0.045 + float(luck) * 0.0035 + float(attacker.get("crit_bonus", 0)) / 100.0,
-		0.03,
-		0.75
-	)
-	var critical := rng.randf() < critical_chance
-	var amount := roundi(raw * variance * (1.62 if critical else 1.0))
-	return {"amount": maxi(1, amount), "critical": critical}
+	var critical := roll_percent(rng, critical_chance(attacker))
+	# i.java passes 3 for a player's heavy strike, 2 for an enemy's.
+	var multiple := (2 if attacker.get("kind", "ally") == "enemy" else 3) if critical else 1
+	var offense := int(effective_atk(attacker) * power)
+	var raw := (offense - int(effective_def(defender))) * 12 * multiple / 10
+	if raw <= 1:
+		raw = rng.randi_range(1, 3)
+	# Each equipped element contributes against the same pre-resistance
+	# damage, not against the result of the previous element.
+	var amount := raw
+	for element in attacker.get("attack_elements", []):
+		amount -= raw * int(resistances.get(element, 0)) / 100
+	return {"amount": amount, "critical": critical}
 
 
 static func pick_enemy_move(enemy: Dictionary, moves: Array, rng: RandomNumberGenerator = new_rng()) -> Dictionary:
@@ -185,8 +254,8 @@ static func collect_definition_drops(
 			if not (raw_entry is Dictionary):
 				continue
 			var entry: Dictionary = raw_entry
-			var chance := clampf(float(entry.get("chance", 1.0)), 0.0, 1.0)
-			if rng.randf() > chance:
+			var chance := clampi(roundi(float(entry.get("chance", 1.0)) * 100.0), 0, 100)
+			if not roll_percent(rng, chance):
 				continue
 			var item_id := str(entry.get("item", entry.get("id", "")))
 			var amount := maxi(0, int(entry.get("amount", 1)))

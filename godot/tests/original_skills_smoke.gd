@@ -57,17 +57,19 @@ func _check_walls(battle: Node) -> void:
 	await battle._tick_turn_start(target)
 	_check(_damage(enemy, target, false) < physical, "Iron Wall expired before the first target turn")
 
-	# Crystal Wall is cast after that turn. Its separate expiry must not refresh Iron Wall.
+	# Source effects decrement together at the round boundary, not on the unit's turn.
+	battle._tick_source_round()
 	await battle._perform_skill(actor, "crystal-wall", target["uid"])
 	_check(actor["mp"] == 20 and target["hp"] == 17, "Crystal Wall healed or did not spend 5 MP")
 	_check(is_equal_approx(BattleRules.effective_mdef(target), 128.0)
 		and _damage(enemy, target, false) < physical and _damage(enemy, target, true) < magical,
 		"Two distinct wall effects cannot coexist")
-	await battle._tick_turn_start(target)
+	battle._tick_source_round()
 	_check(_damage(enemy, target, false) == physical and _damage(enemy, target, true) < magical,
-		"The older wall should expire on its second target-turn tick without expiring the newer one")
-	await battle._tick_turn_start(target)
-	_check(_damage(enemy, target, true) == magical, "Crystal Wall should expire on its second target-turn tick")
+		"The older wall should expire on its second round boundary without expiring the newer one")
+	battle._tick_source_round()
+	_check(_damage(enemy, target, true) == magical, "Crystal Wall should expire on its second round")
+
 
 	var legacy_enemy := {"def": 100, "mdef": 100, "statuses": {"shield": 2}}
 	_check(is_equal_approx(BattleRules.effective_def(legacy_enemy), 145.0)
@@ -77,7 +79,7 @@ func _check_walls(battle: Node) -> void:
 
 func _damage(attacker: Dictionary, target: Dictionary, magic: bool) -> int:
 	seed(141)
-	return int(BattleRules.calculate_damage(attacker, target, 1.0, magic)["amount"])
+	return int(BattleRules.calculate_damage(attacker, target.merged({"dodge": -1}, true), 1.0, magic)["amount"])
 
 
 func _check_recovery(battle: Node) -> void:
