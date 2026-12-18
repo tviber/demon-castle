@@ -242,6 +242,7 @@ func _build_interface() -> void:
 	var quick_save := UIStyle.action("快速保存")
 	quick_save.custom_minimum_size.y = 40
 	quick_save.focus_mode = Control.FOCUS_NONE
+	quick_save.disabled = not DataDB.manual_save_allowed()
 	UIStyle.apply_button_icon(quick_save, "save", 16)
 	UIStyle.indigo_action(quick_save, true)
 	quick_save.pressed.connect(_save_game)
@@ -686,6 +687,9 @@ func _set_leader(hero_id: String) -> void:
 
 
 func _save_game() -> void:
+	if not DataDB.manual_save_allowed():
+		_set_feedback("此处不能手动存档。", false)
+		return
 	var ok := GameState.save_game()
 	AudioManager.play_sfx("confirm" if ok else "cancel")
 	_set_feedback("游戏进度已保存。" if ok else "保存失败。", ok)

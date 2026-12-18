@@ -608,13 +608,19 @@ func boss_event_tiles(room_data: Dictionary = room) -> Array:
 
 
 func encounter_active(data: Dictionary) -> bool:
+	return encounter_available(data, state.flags, state.visit_flags)
+
+
+static func encounter_available(data: Dictionary, flags: Dictionary, visit_flags: Dictionary) -> bool:
+	var visit_group := str(data.get("visit_group", ""))
+	# Repeatable encounters can keep permanent first-win mission flags.
+	# Only the current visit is allowed to suppress their trigger.
+	if not visit_group.is_empty():
+		return not bool(visit_flags.get(visit_group, false))
 	var flag := str(data.get("flag", ""))
 	var original_event := int(data.get("originalDoneEvent", -1))
-	var visit_group := str(data.get("visit_group", ""))
-	return (
-		not bool(state.flags.get(flag, false))
-		and (original_event < 0 or not bool(state.flags.get("original-event-%d" % original_event, false)))
-		and not bool(state.visit_flags.get(visit_group, false))
+	return not bool(flags.get(flag, false)) and (
+		original_event < 0 or not bool(flags.get("original-event-%d" % original_event, false))
 	)
 
 

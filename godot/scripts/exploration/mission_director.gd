@@ -74,6 +74,8 @@ func on_interact(room_id: String, interaction: Dictionary) -> Dictionary:
 
 func service_options(npc_id: String) -> Array:
 	var npc := DataDB.original_npc(npc_id)
+	if npc.has("free_payment_event") and _has_event(int(npc["free_payment_event"])):
+		return [{"label": "打开", "action": "script", "choice": -1}]
 	if npc.has("dialogue_after_event") and _has_event(int(npc["dialogue_after_event"])):
 		return []
 	return npc.get("options", [])

@@ -516,6 +516,60 @@ def place(doc, services, source):
     return doc
 
 
+def compile_time_maze(source):
+    scenes = {s["scene"]: s for s in source["scenes"]}
+    enemies = {e["originalFighterId"]: k for k, e in contents(DATA/"game_data.json")["enemies"].items()
+               if "originalFighterId" in e}
+    rules = {
+        str(scene): {
+            "name": scenes[scene]["name"],
+            "manual_save": scenes[scene]["save_allowed"],
+            "randomEncounter": {"records": [
+                {"enemy": enemies[row["enemy_id"]], "weights": row["weights_for_enemy_counts"]}
+                for row in scenes[scene]["random_encounter"]["records"]
+            ]},
+        }
+        for scene in range(108, 116)
+    }
+    chest_flags = {(row["originalSourceScene"], tuple(row["tile"])): row["flag"]
+                   for row in contents(DATA/"original_chests.json")["rooms"]["orig-74"]}
+    fights = {}
+    for scene in (113, 114, 115):
+        # The leading fight operand controls whether the escape action is allowed.
+        mode, = {f["mode"] for f in scenes[scene]["fights"]}
+        backdrop, = {f["battle_background"] for f in scenes[scene]["fights"]}
+        fights[str(scene)] = {"allow_flee": mode == 1, "battle_map_id": backdrop}
+    npc_models = {}
+    for scene in (114, 115):
+        for index in (1, 2):
+            sprite = scenes[scene]["sprites"][index]
+            raw = sprite["commands"]
+            reward_event, = (int(c["args"][1]) for c in raw
+                             if c["op"] == "trigger" and not c["guards"])
+            npc_id = f"npc-s{scene:03d}-{index:02d}"
+            service = "gift" if index == 1 else "task"
+            model = {
+                "id": npc_id, "scene": scene, "source_ref": sprite["source_ref"],
+                "source_tile": [sprite["x"], sprite["y"]], "art": sprite["sprite"],
+                "label": "宝箱", "service": service, "once": True,
+                "hide_if_event": reward_event,
+                "legacy_claim_flag": chest_flags[scene, (sprite["x"], sprite["y"])],
+                "lines": [c["args"][3] for c in raw if c["op"] == "say" and not c["args"][3].isdigit()],
+                "commands": commands(raw), "options": get_options(scene, sprite, service),
+            }
+            if index == 2:
+                seal_event, = (int(c["args"][1]) for c in raw if c["op"] == "trigger" and c["guards"])
+                model.update(free_payment=True, free_payment_event=seal_event)
+                model["options"][0]["label"] = "解除封印"
+            npc_models[npc_id] = model
+    return {
+        "scenes": rules, "npcs": npc_models, "fights": fights,
+        # Remake policy: allow rematches without changing original first-win progress.
+        "repeatable_guards": {"timeGateGuardians": "time-gate-dark-duke",
+                              "time-gate-dragon-knight": "time-gate-dragon-knight"},
+    }
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--place", action="store_true")
@@ -524,6 +578,12 @@ def main():
     old=contents(SERVICES)
     source = read_snapshot()
     updated = compile_services(source, deepcopy(old))
+    time_maze = compile_time_maze(source)
+    time_maze_path = DATA / "time_maze.json"
+    if args.check and time_maze != contents(time_maze_path):
+        raise SystemExit("time_maze.json is out of date")
+    if not args.check:
+        write(time_maze_path, time_maze)
     if args.check:
         if updated != old:
             raise SystemExit("original_services.json is out of date")
