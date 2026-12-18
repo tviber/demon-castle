@@ -3,6 +3,7 @@ extends Node
 const SaveTransfer = preload("res://scripts/core/save_transfer.gd")
 const DisplaySettings = preload("res://scripts/core/display_settings.gd")
 const AudioSettings = preload("res://scripts/core/audio_settings.gd")
+const WorldRules = preload("res://scripts/exploration/world_rules.gd")
 const DoorShutter = preload("res://scripts/exploration/door_shutter.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
@@ -558,8 +559,7 @@ func _on_boss_requested(event_data: Dictionary) -> void:
 	if event_data.is_empty():
 		_reload_world()
 		return
-	var flag := str(event_data.get("flag", ""))
-	if not flag.is_empty() and GameState.flags.get(flag, false):
+	if not WorldRules.encounter_available(event_data, GameState.flags, GameState.visit_flags):
 		_reload_world()
 		return
 	pending_boss_event = event_data.duplicate(true)
@@ -576,7 +576,11 @@ func _start_pending_boss_battle() -> void:
 		pending_boss_event = {}
 		_reload_world()
 		return
-	_start_battle(encounter_id, {"boss": true, "event": pending_boss_event})
+	var options := {"boss": true, "event": pending_boss_event}
+	var scene := int(pending_boss_event.get("source_scene", -1))
+	if int(TIME_MAZE_RESTOCK_SCENES.get(encounter_id, -2)) == scene:
+		options.merge(DataDB.time_maze_fight_rules(scene))
+	_start_battle(encounter_id, options)
 
 
 func _resolve_boss_encounter(event_data: Dictionary) -> String:
@@ -662,11 +666,11 @@ func _on_battle_finished(result: Dictionary) -> void:
 		AudioManager.play_sfx("defeat")
 		_show_game_over()
 		return
-	if victory and not pending_boss_event.is_empty():
+	if victory and not fled and not pending_boss_event.is_empty():
 		var event := pending_boss_event.duplicate(true)
 		pending_boss_event = {}
 		var encounter := str(event.get("encounter", ""))
-		if not fled and TIME_MAZE_RESTOCK_SCENES.has(encounter) \
+		if TIME_MAZE_RESTOCK_SCENES.has(encounter) \
 				and event.get("source_scene") == TIME_MAZE_RESTOCK_SCENES[encounter] \
 				and result.get("encounter_id", "") == encounter:
 			GameState.restock_limited_shop("scene-26-main")

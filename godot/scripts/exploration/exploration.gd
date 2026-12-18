@@ -726,29 +726,9 @@ func _trigger_battle_interaction(interaction: Dictionary) -> void:
 	if encounter_id.is_empty() or not DataDB.encounters.has(encounter_id):
 		_hud.show_toast("这里没有反应。", "sky", 1.2)
 		return
-	var flag := str(data.get("flag", ""))
-	if not flag.is_empty() and bool(GameState.flags.get(flag, false)):
-		_hud.show_toast("这里的强敌已经被击败。", "sky", 1.8)
+	if not _rules.encounter_active(data):
 		return
-	_cancel_virtual_stick()
-	_transitioning = true
-	_hud.set_controls_enabled(false)
-	var payload := {
-		"id": str(data.get("id", encounter_id)),
-		"encounter": encounter_id,
-		"flag": flag,
-		"reward": _rules.dictionary_value(data.get("reward", {})),
-		"pre": str(data.get("pre", "")),
-		"post": str(data.get("post", "")),
-		"visit_group": str(data.get("visit_group", "")),
-		"source_scene": DataDB.active_scene_for_room(current_room_id),
-		"source_ref": str(data.get("source_ref", "")),
-	}
-	_hud.play_encounter_flash(Color("d95b65"), func() -> void:
-		if not is_inside_tree():
-			return
-		boss_requested.emit(payload)
-	)
+	_trigger_boss({"event": data})
 
 
 func _mission_director() -> Node:

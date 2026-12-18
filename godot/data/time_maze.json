@@ -1,0 +1,718 @@
+{
+  "scenes": {
+    "108": {
+      "name": "时空之门入口",
+      "manual_save": false,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-heavy-samurai",
+            "weights": [
+              30,
+              30,
+              30
+            ]
+          },
+          {
+            "enemy": "orig-brawler-beast",
+            "weights": [
+              30,
+              30,
+              30
+            ]
+          },
+          {
+            "enemy": "orig-treasure-thief",
+            "weights": [
+              20,
+              20,
+              20
+            ]
+          },
+          {
+            "enemy": "abyss-wraith",
+            "weights": [
+              20,
+              20,
+              20
+            ]
+          }
+        ]
+      }
+    },
+    "109": {
+      "name": "时空之门通道内",
+      "manual_save": true,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-thunder-hawk",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "gargoyle",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-proud-catgirl",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-demon-pixie",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          }
+        ]
+      }
+    },
+    "110": {
+      "name": "时空之门通道内",
+      "manual_save": false,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-thunder-hawk",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "gargoyle",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-proud-catgirl",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-demon-pixie",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          }
+        ]
+      }
+    },
+    "111": {
+      "name": "时空之门通道内",
+      "manual_save": false,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-thunder-hawk",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "gargoyle",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-proud-catgirl",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-demon-pixie",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          }
+        ]
+      }
+    },
+    "112": {
+      "name": "时空之门通道内",
+      "manual_save": true,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-beast-king",
+            "weights": [
+              30,
+              30,
+              30
+            ]
+          },
+          {
+            "enemy": "orig-night-angel",
+            "weights": [
+              30,
+              30,
+              30
+            ]
+          },
+          {
+            "enemy": "orig-magic-witch",
+            "weights": [
+              40,
+              40,
+              40
+            ]
+          }
+        ]
+      }
+    },
+    "113": {
+      "name": "时空之门",
+      "manual_save": true,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-beast-king",
+            "weights": [
+              30,
+              30,
+              30
+            ]
+          },
+          {
+            "enemy": "orig-night-angel",
+            "weights": [
+              30,
+              30,
+              30
+            ]
+          },
+          {
+            "enemy": "orig-magic-witch",
+            "weights": [
+              40,
+              40,
+              40
+            ]
+          }
+        ]
+      }
+    },
+    "114": {
+      "name": "虚幻时空之门",
+      "manual_save": true,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-thunder-hawk",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "gargoyle",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-proud-catgirl",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-demon-pixie",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          }
+        ]
+      }
+    },
+    "115": {
+      "name": "虚幻时空之门",
+      "manual_save": true,
+      "randomEncounter": {
+        "records": [
+          {
+            "enemy": "orig-thunder-hawk",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "gargoyle",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-proud-catgirl",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          },
+          {
+            "enemy": "orig-demon-pixie",
+            "weights": [
+              25,
+              25,
+              25
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "npcs": {
+    "npc-s114-01": {
+      "id": "npc-s114-01",
+      "scene": 114,
+      "source_ref": "sprite:1",
+      "source_tile": [
+        4,
+        4
+      ],
+      "art": "30",
+      "label": "宝箱",
+      "service": "gift",
+      "once": true,
+      "hide_if_event": 91,
+      "legacy_claim_flag": "orig-chest-114-4-4",
+      "lines": [],
+      "commands": [
+        {
+          "op": "info",
+          "args": [
+            "获得(炎之魔法书"
+          ],
+          "guards": [],
+          "raw": "info 获得(炎之魔法书"
+        },
+        {
+          "op": "item",
+          "args": [
+            "27",
+            "1"
+          ],
+          "guards": [],
+          "raw": "item 27 1"
+        },
+        {
+          "op": "trigger",
+          "args": [
+            "91"
+          ],
+          "guards": [],
+          "raw": "trigger 91"
+        }
+      ],
+      "options": [
+        {
+          "label": "领取",
+          "action": "script",
+          "choice": -1
+        }
+      ]
+    },
+    "npc-s114-02": {
+      "id": "npc-s114-02",
+      "scene": 114,
+      "source_ref": "sprite:2",
+      "source_tile": [
+        10,
+        4
+      ],
+      "art": "30",
+      "label": "宝箱",
+      "service": "task",
+      "once": true,
+      "hide_if_event": 92,
+      "legacy_claim_flag": "orig-chest-114-10-4",
+      "lines": [
+        "这个宝箱被魔法封印着，无法开启。"
+      ],
+      "commands": [
+        {
+          "op": "say",
+          "args": [
+            "0",
+            "1",
+            "这个宝箱被魔法封印着，无法开启。"
+          ],
+          "guards": [
+            "!event[116]"
+          ],
+          "raw": "say 0 1 这个宝箱被魔法封印着，无法开启。"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-2",
+            "0",
+            "8"
+          ],
+          "guards": [
+            "!event[116]"
+          ],
+          "raw": "say -2 0 8"
+        },
+        {
+          "op": "halt",
+          "args": [],
+          "guards": [
+            "!event[116]",
+            "choice=1"
+          ],
+          "raw": "halt"
+        },
+        {
+          "op": "halt",
+          "args": [],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=0"
+          ],
+          "raw": "halt"
+        },
+        {
+          "op": "info",
+          "args": [
+            "学习技能"
+          ],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "info 学习技能"
+        },
+        {
+          "op": "trigger",
+          "args": [
+            "116"
+          ],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "trigger 116"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-2",
+            "0",
+            "9"
+          ],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "say -2 0 9"
+        },
+        {
+          "op": "asave",
+          "args": [],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "asave"
+        },
+        {
+          "op": "info",
+          "args": [
+            "获得(冰之魔法书"
+          ],
+          "guards": [],
+          "raw": "info 获得(冰之魔法书"
+        },
+        {
+          "op": "item",
+          "args": [
+            "28",
+            "1"
+          ],
+          "guards": [],
+          "raw": "item 28 1"
+        },
+        {
+          "op": "trigger",
+          "args": [
+            "92"
+          ],
+          "guards": [],
+          "raw": "trigger 92"
+        }
+      ],
+      "options": [
+        {
+          "label": "解除封印",
+          "action": "script",
+          "choice": 0
+        }
+      ],
+      "free_payment": true,
+      "free_payment_event": 116
+    },
+    "npc-s115-01": {
+      "id": "npc-s115-01",
+      "scene": 115,
+      "source_ref": "sprite:1",
+      "source_tile": [
+        4,
+        4
+      ],
+      "art": "30",
+      "label": "宝箱",
+      "service": "gift",
+      "once": true,
+      "hide_if_event": 93,
+      "legacy_claim_flag": "orig-chest-115-4-4",
+      "lines": [],
+      "commands": [
+        {
+          "op": "info",
+          "args": [
+            "获得(雷之魔法书"
+          ],
+          "guards": [],
+          "raw": "info 获得(雷之魔法书"
+        },
+        {
+          "op": "item",
+          "args": [
+            "29",
+            "1"
+          ],
+          "guards": [],
+          "raw": "item 29 1"
+        },
+        {
+          "op": "trigger",
+          "args": [
+            "93"
+          ],
+          "guards": [],
+          "raw": "trigger 93"
+        }
+      ],
+      "options": [
+        {
+          "label": "领取",
+          "action": "script",
+          "choice": -1
+        }
+      ]
+    },
+    "npc-s115-02": {
+      "id": "npc-s115-02",
+      "scene": 115,
+      "source_ref": "sprite:2",
+      "source_tile": [
+        10,
+        4
+      ],
+      "art": "30",
+      "label": "宝箱",
+      "service": "task",
+      "once": true,
+      "hide_if_event": 94,
+      "legacy_claim_flag": "orig-chest-115-10-4",
+      "lines": [
+        "这个宝箱被魔法封印着，无法开启。"
+      ],
+      "commands": [
+        {
+          "op": "say",
+          "args": [
+            "0",
+            "1",
+            "这个宝箱被魔法封印着，无法开启。"
+          ],
+          "guards": [
+            "!event[116]"
+          ],
+          "raw": "say 0 1 这个宝箱被魔法封印着，无法开启。"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-2",
+            "0",
+            "8"
+          ],
+          "guards": [
+            "!event[116]"
+          ],
+          "raw": "say -2 0 8"
+        },
+        {
+          "op": "halt",
+          "args": [],
+          "guards": [
+            "!event[116]",
+            "choice=1"
+          ],
+          "raw": "halt"
+        },
+        {
+          "op": "halt",
+          "args": [],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=0"
+          ],
+          "raw": "halt"
+        },
+        {
+          "op": "info",
+          "args": [
+            "学习技能"
+          ],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "info 学习技能"
+        },
+        {
+          "op": "trigger",
+          "args": [
+            "116"
+          ],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "trigger 116"
+        },
+        {
+          "op": "say",
+          "args": [
+            "-2",
+            "0",
+            "9"
+          ],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "say -2 0 9"
+        },
+        {
+          "op": "asave",
+          "args": [],
+          "guards": [
+            "!event[116]",
+            "choice=0",
+            "pay=1"
+          ],
+          "raw": "asave"
+        },
+        {
+          "op": "info",
+          "args": [
+            "获得(光之魔法书"
+          ],
+          "guards": [],
+          "raw": "info 获得(光之魔法书"
+        },
+        {
+          "op": "item",
+          "args": [
+            "30",
+            "1"
+          ],
+          "guards": [],
+          "raw": "item 30 1"
+        },
+        {
+          "op": "trigger",
+          "args": [
+            "94"
+          ],
+          "guards": [],
+          "raw": "trigger 94"
+        }
+      ],
+      "options": [
+        {
+          "label": "解除封印",
+          "action": "script",
+          "choice": 0
+        }
+      ],
+      "free_payment": true,
+      "free_payment_event": 116
+    }
+  },
+  "fights": {
+    "113": {
+      "allow_flee": false,
+      "battle_map_id": 111
+    },
+    "114": {
+      "allow_flee": false,
+      "battle_map_id": 111
+    },
+    "115": {
+      "allow_flee": false,
+      "battle_map_id": 111
+    }
+  },
+  "repeatable_guards": {
+    "timeGateGuardians": "time-gate-dark-duke",
+    "time-gate-dragon-knight": "time-gate-dragon-knight"
+  }
+}

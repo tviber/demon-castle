@@ -27,6 +27,8 @@ var _recent_art: Dictionary[String, Texture2D] = {}
 var _art_bytes := 0
 var _final_maze_geometry_cache: Dictionary = {}
 var _final_maze_geometry: Dictionary = {}
+var _scene_play_rules: Dictionary = {}
+var _time_maze_fight_rules: Dictionary = {}
 
 
 func _notification(what: int) -> void:
@@ -131,6 +133,7 @@ func _ready() -> void:
 	character_animations = _load_json("res://assets/characters/animations.json")
 	enemy_animations = _load_json("res://assets/enemies/animations.json")
 	_index_catalog()
+	_apply_time_maze_rules()
 	_apply_original_chest_interactables()
 	_ensure_input_actions()
 
@@ -159,6 +162,10 @@ func room(room_id: String, scene := -1) -> Dictionary:
 		return room_data
 	var active_scene := scene if _scene_in_room(room_data, scene) else active_scene_for_room(room_id)
 	room_data["_source_scene"] = active_scene
+	var play_rules := scene_play_rules(active_scene)
+	if play_rules.has("randomEncounter"):
+		room_data["randomEncounter"] = play_rules["randomEncounter"]
+		room_data["encounters"] = [] # use the source scene's table, not the map fallback
 	# Arrival validation may run before the room has been drawn. Derive
 	# collisions from the same source variant as the visual maze tiles.
 	if active_scene >= 60 and active_scene < 91:
@@ -189,9 +196,22 @@ func room(room_id: String, scene := -1) -> Dictionary:
 	return room_data
 
 
+func scene_play_rules(scene: int) -> Dictionary:
+	return _scene_play_rules.get(str(scene), {})
+
+
+func time_maze_fight_rules(scene: int) -> Dictionary:
+	return _time_maze_fight_rules.get(str(scene), {})
+
+
+func manual_save_allowed() -> bool:
+	return bool(scene_play_rules(active_scene_for_room(GameState.current_room)).get("manual_save", true))
+
+
 func room_display_name(room_id: String) -> String:
 	var room_data: Dictionary = rooms_walk.get(room_id, {})
-	var original := str(room_data.get("original_name", "")).strip_edges()
+	var rules := scene_play_rules(active_scene_for_room(room_id))
+	var original := str(rules.get("name", room_data.get("original_name", ""))).strip_edges()
 	if not original.is_empty():
 		return original
 	return str(room_data.get("name", room_id))
@@ -393,7 +413,8 @@ func npc_active(room_id: String, marker: Dictionary, scene := -1) -> bool:
 		scene = active_scene_for_room(room_id)
 	if npc.is_empty() or int(npc.get("scene", -1)) != scene:
 		return false
-	if bool(npc.get("hidden", false)) or (marker.has("chest") and chest_opened(marker)):
+	if (bool(npc.get("hidden", false)) or (marker.has("chest") and chest_opened(marker))
+			or GameState.flags.get(str(npc.get("legacy_claim_flag", "")), false)):
 		return false
 	for key in ["show_if_event", "hide_if_event"]:
 		if not npc.has(key):
@@ -482,6 +503,31 @@ func prayers_for_room(room_id: String, refs: Array = []) -> Array:
 
 func original_item_target(original_item_id: Variant) -> Dictionary:
 	return _resolve_original_item(original_item_id)
+
+
+func _apply_time_maze_rules() -> void:
+	var table := _load_json("res://data/time_maze.json")
+	_scene_play_rules = table.get("scenes", {})
+	_time_maze_fight_rules = table.get("fights", {})
+	var npcs: Dictionary = table.get("npcs", {})
+	var overrides: Dictionary = table.get("repeatable_guards", {})
+	var room_data: Dictionary = rooms_walk.get("orig-74", {})
+	if room_data.is_empty():
+		return
+	var interactables: Array = room_data["interactables"]
+	var events := interactables + [room_data.get("event", {})]
+	for event: Dictionary in events:
+		var id := str(event.get("id", ""))
+		if overrides.has(id):
+			event["visit_group"] = overrides[id]
+	for npc: Dictionary in npcs.values():
+		# Install the scripted interaction before the chest pass. That pass
+		# attaches the artwork and old-save chest flag to the same marker.
+		original_services["npcs"][npc["id"]] = npc
+		interactables.append({
+			"type": "npc", "id": npc["id"], "tile": npc["source_tile"],
+			"scene": npc["scene"], "source_ref": npc["source_ref"], "service": npc["service"],
+		})
 
 
 func _apply_original_chest_interactables() -> void:

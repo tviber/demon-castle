@@ -338,8 +338,11 @@ func _build_system_view() -> void:
 	save_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	save_btn.focus_mode = Control.FOCUS_NONE
 	UIStyle.apply_button_icon(save_btn, "save", 18)
+	save_btn.disabled = not DataDB.manual_save_allowed()
 	save_btn.pressed.connect(exp._save_game)
 	exp._content_box.add_child(save_btn)
+	if save_btn.disabled:
+		exp._content_box.add_child(UIStyle.make_label("此处不能手动存档。", 14, UIStyle.TEXT))
 
 	var return_title_btn := UIStyle.action("返回标题画面")
 	return_title_btn.custom_minimum_size = Vector2(0, 48)

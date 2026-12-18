@@ -44,6 +44,8 @@ func run(runner: Node, _screenshots: String) -> Dictionary:
 	# The true gate still gives its original locked line before Dracula.
 	await _real_gate()
 	await _stop()
+	await _book_chests()
+	_scene_rules()
 	Engine.time_scale = speed
 	return {"id": "time-maze", "group": "feedback", "fixture": "initial rooms, key and active trial missions only; battle outcomes injected after directional contact",
 		"no_wandering": true, "steps": rows, "passed": not failed}
@@ -122,8 +124,13 @@ func _trial(route: Array) -> void:
 		return
 	_expect("fight starts on original outside hotspot", _where("orig-74", scene, edge, 7) and not GameState.flags.get(event_key, false))
 	_exhaust_merchant()
+	var first_fight: Node = main.battle_scene
+	await first_fight._attempt_flee(first_fight.allies[0])
+	_expect("the original guardian fight forbids escaping",
+		not first_fight.options.get("allow_flee", true) and not first_fight.finished and _check_merchant_restock(false))
+	# Force a non-win result to verify the world cannot consume the fight.
 	main._on_battle_finished({"fled": true})
-	_expect("trying to flee does not restock", _check_merchant_restock(false))
+	_expect("a non-win result does not restock", _check_merchant_restock(false))
 	if not await _walk("D", "orig-74", scene, edge, 8):
 		return
 	_expect("failed attempt keeps the guard, event and mission available",
@@ -145,8 +152,92 @@ func _trial(route: Array) -> void:
 	await _tap(KEY_UP)
 	_portrait("kong", "这里只是虚幻的时空之门入口，我们无法进去。")
 	await _dismiss()
-	if await _walk("D".repeat(18), "orig-72", 110, route[3], 18):
-		_expect("illusion return preserves southern facing", GameState.player_direction == "down")
+	if not await _walk("D".repeat(18), "orig-72", 110, route[3], 18):
+		return
+	_expect("illusion return preserves southern facing", GameState.player_direction == "down")
+	if not await _walk("U", "orig-72", 110, 12, 14) or not await _walk(NW, "orig-72", 111, 12, 14):
+		return
+	if not await _walk(route[0], "orig-74", scene, 7, 24):
+		return
+	_expect("illusion guard respawns without erasing saved first-win progress",
+		_guard_visible(own, route[4]) and GameState.flags.get(event_key, false) and GameState.mission_state(mission) == 2)
+	if not await _walk("U".repeat(16) + lateral, "orig-74", scene, edge, 8):
+		return
+	await _tap(KEY_UP)
+	if not await _battle(route[4]):
+		return
+	var fight: Node = main.battle_scene
+	fight.enemies[0].hp = 0
+	var rewards: Dictionary = fight._collect_rewards()
+	var drop_id := "weapon-simpe-lion" if scene == 114 else "orig-item-156"
+	_expect("rematch has source gold and both guaranteed drops", rewards.get("gold", 0) == (12000 if scene == 114 else 18000) and
+		rewards.get("items", {}).get("orig-material-26", 0) == 1 and
+		(drop_id in rewards.get("equipment", []) or rewards.get("items", {}).has(drop_id)))
+	_exhaust_merchant()
+	main._on_battle_finished({"victory": true, "encounter_id": route[4]})
+	_expect("another win restocks again but does not re-trigger the mission",
+		_check_merchant_restock(true) and GameState.mission_state(mission) == 2 and not _guard_visible(own, route[4]))
+	if not _expect("first-win flags and completed mission survive save and reload",
+		GameState.load_game() and GameState.flags.get(event_key, false) and GameState.mission_state(mission) == 2):
+		return
+	main._reload_world()
+	world = main.world
+	if not await _walk("D", "orig-74", scene, edge, 8):
+		return
+	await _tap(KEY_UP)
+	if await _battle(route[4]):
+		_exhaust_merchant()
+		main._on_battle_finished({"defeat": true, "encounter_id": route[4]})
+		_expect("an actual defeat result neither restocks nor erases first-win progress",
+			main.overlay_kind == "game_over" and _check_merchant_restock(false) and GameState.mission_state(mission) == 2)
+
+
+
+func _book_chests() -> void:
+	# Old saves from the generic chest implementation use an orig-chest flag.
+	# A re-entered scene already has the globally learned unseal operation.
+	await _start(["orig-74", 114, 10, 5])
+	var before := GameState.gold
+	await _tap(KEY_UP)
+	_expect("ice book shows a seal instead of granting the item", world._overlay_open and
+		_contains(world._active_overlay, "魔法封印") and GameState.item_count("orig-book-28") == 0)
+	await _dismiss()
+	_expect("cancelled unseal changes no progress", not GameState.flags.get("original-event-116", false) and
+		not GameState.flags.get("original-event-92", false) and GameState.gold == before)
+	await _tap(KEY_UP)
+	if await _choose("解除封印"):
+		_expect("confirm learns the shared unseal and grants the ice book once, for free",
+			GameState.flags.get("original-event-116", false) and GameState.flags.get("original-event-92", false)
+			and GameState.item_count("orig-book-28") == 1 and GameState.gold == before)
+	await _stop()
+
+	GameState.enter_room("orig-74", Vector2i(10, 5), false, 115)
+	await _boot()
+	if await _ready():
+		await _tap(KEY_UP)
+		_expect("the learned unseal opens the light book without prompting", not world._overlay_open and
+			GameState.flags.get("original-event-94", false) and GameState.item_count("orig-book-30") == 1)
+		await _dismiss()
+		GameState.flags["orig-chest-115-4-4"] = true
+		_expect("old saves with an already opened chest cannot claim it a second time",
+			world._interaction_at(Vector2i(4, 4)).is_empty() and
+			not MissionDirector.commit_npc("npc-s115-01", 0).get("ok", false))
+	await _stop()
+
+
+func _scene_rules() -> void:
+	for scene in range(108, 116):
+		var room_id := DataDB.room_for_original_scene(scene)
+		GameState.enter_room(room_id, Vector2i(-1, -1), false, scene)
+		var room := DataDB.room(room_id)
+		var ids: Array = []
+		for record: Dictionary in room.get("randomEncounter", {}).get("records", []):
+			ids.append(int(DataDB.enemies[record["enemy"]]["originalFighterId"]))
+		var expected := [32, 33, 34, 35] if scene == 108 else (
+			[53, 54, 55] if scene in [112, 113] else [43, 44, 45, 46])
+		_expect("original scene %d owns its encounter table and manual-save rule" % scene,
+			ids == expected and room.get("encounters", []).is_empty() and
+			DataDB.manual_save_allowed() == (scene not in [108, 110, 111]))
 
 
 func _guard_visible(id: String, encounter: String) -> bool:

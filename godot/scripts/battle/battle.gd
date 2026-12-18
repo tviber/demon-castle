@@ -1328,7 +1328,7 @@ func _perform_party_item(actor: Dictionary, item_id: String, item: Dictionary, u
 
 
 func _attempt_flee(actor: Dictionary) -> void:
-	if is_boss_encounter:
+	if not bool(options.get("allow_flee", not is_boss_encounter)):
 		_log("强敌封锁了退路，无法逃跑。", "bad")
 		_spawn_cast_aura(actor.get("view", null), ROSE)
 		await _delay(0.42)
