@@ -537,6 +537,153 @@ static func fit_row_action(button: Button, width: float, scale := 1.0) -> void:
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 
 
+static func inventory_categories() -> Array:
+	return [
+		{"id": "weapon", "label": "武器"},
+		{"id": "armor", "label": "防具"},
+		{"id": "relic", "label": "饰品"},
+		{"id": "items", "label": "道具"},
+	]
+
+
+static func inventory_category(kind: String, definition: Dictionary = {}) -> String:
+	if kind != "equipment":
+		return "items"
+	var slot := str(definition.get("slot", ""))
+	return slot if slot in ["weapon", "armor", "relic"] else ""
+
+
+static func _inventory_button_style(bg: Color, border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(5)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 2
+	style.content_margin_bottom = 2
+	return style
+
+
+static func inventory_action(caption: String, width := 62) -> Button:
+	var button := row_action(caption, width, DENSE_ACTION_FONT)
+	button.add_theme_stylebox_override("normal", _inventory_button_style(Color("2b3858"), Color(COPPER, 0.65)))
+	button.add_theme_stylebox_override("hover", _inventory_button_style(Color("344265"), COPPER))
+	button.add_theme_stylebox_override("pressed", _inventory_button_style(Color("414a63"), GOLD_BRIGHT))
+	button.add_theme_stylebox_override("disabled", _inventory_button_style(Color("222d48"), Color(COPPER, 0.25)))
+	var focus := _inventory_button_style(Color.TRANSPARENT, GOLD_BRIGHT)
+	focus.draw_center = false
+	button.add_theme_stylebox_override("focus", focus)
+	button.add_theme_color_override("font_disabled_color", TEXT_MUTED)
+	return button
+
+
+static func inventory_tabs(entries: Array, selected: String, changed: Callable) -> HBoxContainer:
+	var tabs := HBoxContainer.new()
+	tabs.name = "InventoryTabs"
+	tabs.add_theme_constant_override("separation", 4)
+	var group := ButtonGroup.new()
+	for entry: Dictionary in entries:
+		var id := str(entry["id"])
+		var tab := inventory_action(str(entry["label"]), 44)
+		tab.name = "Tab_" + id
+		tab.set_meta("inventory_tab", id)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tab.set_pressed_no_signal(id == selected)
+		tab.disabled = bool(entry.get("disabled", false))
+		tab.add_theme_stylebox_override("normal", _inventory_button_style(Color("222c46"), Color(COPPER, 0.28)))
+		tab.add_theme_stylebox_override("pressed", _inventory_button_style(Color("394462"), GOLD))
+		tab.add_theme_stylebox_override("hover_pressed", _inventory_button_style(Color("394462"), GOLD))
+		if changed.is_valid():
+			tab.pressed.connect(changed.bind(id))
+		tabs.add_child(tab)
+	return tabs
+
+
+static func select_inventory_tab(bar: HBoxContainer, id: String) -> void:
+	for tab: Button in bar.get_children():
+		tab.set_pressed_no_signal(str(tab.get_meta("inventory_tab", "")) == id)
+
+
+static func _inventory_label(text_value: String, size: int, ink: Color) -> Label:
+	var result := make_label(text_value, size, ink)
+	result.add_theme_font_size_override("font_size", size)
+	result.add_theme_constant_override("outline_size", 0)
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return result
+
+
+# Only the growing description wraps. The icon and the action column keep
+# their widths, instead of turning into four stacked rows on a phone.
+static func inventory_row(icon_id: String, title: String, details: String, meta: String, action_button: Button = null) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "InventoryRow"
+	var style := row_style(false, ROW_SOFT, 6)
+	style.content_margin_left = 7
+	style.content_margin_right = 7
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	panel.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	panel.add_child(row)
+	if not icon_id.is_empty():
+		var icon := make_item_icon(icon_id, 23)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(icon)
+	var text := VBoxContainer.new()
+	text.name = "RowText"
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text.add_theme_constant_override("separation", 1)
+	row.add_child(text)
+	var heading := _inventory_label(title, 17, TEXT)
+	heading.add_theme_font_override("font", get_heading_font())
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.tooltip_text = title
+	text.add_child(heading)
+	if not details.is_empty():
+		var detail := _inventory_label(details, 15, TEXT_MUTED)
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(detail)
+	if not meta.is_empty() or action_button != null:
+		var trailing := VBoxContainer.new()
+		trailing.name = "RowActions"
+		trailing.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		trailing.add_theme_constant_override("separation", 0)
+		row.add_child(trailing)
+		if not meta.is_empty():
+			var value := _inventory_label(meta, 15, GOLD)
+			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			trailing.add_child(value)
+		if action_button != null:
+			trailing.add_child(action_button)
+	return panel
+
+
+static func add_inventory_footer(content: VBoxContainer, caption: String, close: Callable) -> Label:
+	content.add_child(indigo_rule())
+	var footer := HBoxContainer.new()
+	footer.name = "InventoryFooter"
+	footer.custom_minimum_size.y = 50
+	footer.add_theme_constant_override("separation", 6)
+	content.add_child(footer)
+	var feedback := _inventory_label("", 15, SAGE)
+	feedback.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	feedback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	feedback.max_lines_visible = 2
+	footer.add_child(feedback)
+	var button := inventory_action(caption, 83)
+	button.pressed.connect(close)
+	footer.add_child(button)
+	return feedback
+
+
 static func make_button(caption: String, callback: Callable, font_size: int = ACTION_FONT) -> Button:
 	var button := action(caption, font_size)
 	button.add_theme_color_override("font_color", TEXT)

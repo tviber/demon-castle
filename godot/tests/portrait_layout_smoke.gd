@@ -167,9 +167,61 @@ func check_items(menu: Control) -> void:
 		if button.text == "使用":
 			actions.append(button)
 			check_bounds(button)
-			assert(absf(button.get_rect().get_center().y - button.get_parent().size.y / 2) <= 1)
+			var row := button.get_parent().get_parent().get_parent() as Control
+			assert(row.get_global_rect().grow(1).encloses(button.get_global_rect()))
 	assert(actions.size() == 2 and actions[0].size == actions[1].size)
-	assert(actions[0].size.y >= 44 and actions[0].size.y < actions[1].get_parent().size.y)
+	assert(actions[0].size.y >= 44)
+
+
+func check_equipment_tabs(menu: Control) -> void:
+	var old := GameState._build_save_payload().duplicate(true)
+	GameState.recruit_hero("asura", 25)
+	GameState.equipment_bag.clear()
+	for id: String in DataDB.equipment:
+		GameState.equipment_bag[id] = 1
+	menu._selected_id = "kong"
+	menu._select_layer("equipment")
+	menu._select_equipment_category("weapon")
+	await sample("compact-equipment")
+	var heroes := menu.find_child("HeroTabs", true, false) as Control
+	var categories := menu.find_child("EquipmentTabs", true, false) as Control
+	assert(is_instance_valid(heroes) and is_instance_valid(categories))
+	assert(not menu._workspace.is_ancestor_of(heroes) and not menu._workspace.is_ancestor_of(categories))
+	for button: Button in heroes.find_children("*", "Button", true, false):
+		check_bounds(button)
+		assert(button.size.y >= 44)
+	var heroes_before := heroes.get_global_rect()
+	var types_before := categories.get_global_rect()
+	assert(menu._workspace.get_v_scroll_bar().visible)
+	menu._workspace.scroll_vertical = 180
+	await sample("compact-equipment-scrolled")
+	assert(menu._workspace.scroll_vertical > 0)
+	assert(heroes.get_global_rect().is_equal_approx(heroes_before))
+	assert(categories.get_global_rect().is_equal_approx(types_before))
+	var helen_tab := button_in(heroes, "海伦")
+	helen_tab.grab_focus()
+	helen_tab.pressed.emit()
+	await sample("compact-equipment-helen")
+	assert(helen_tab.has_focus() and heroes == menu.find_child("HeroTabs", true, false))
+	assert(menu._selected_id == "helen" and menu._equipment_category == "weapon")
+	assert(menu._workspace.scroll_vertical == 0)
+	click(button_in(menu.find_child("HeroTabs", true, false), "阿修罗"))
+	await sample("compact-equipment-asura")
+	assert(menu._selected_id == "asura")
+	var relic_tab := button_in(categories, "饰品")
+	relic_tab.grab_focus()
+	relic_tab.pressed.emit()
+	await sample("compact-equipment-relics")
+	assert(relic_tab.has_focus() and categories == menu.find_child("EquipmentTabs", true, false))
+	assert(menu._selected_id == "asura" and menu._equipment_category == "relic")
+	var items_tab := button_in(categories, "道具")
+	items_tab.grab_focus()
+	items_tab.pressed.emit()
+	await sample("compact-equipment-items")
+	assert(items_tab.has_focus() and categories == menu.find_child("EquipmentTabs", true, false))
+	assert(menu._layer == "items")
+	assert(not menu._workspace.is_ancestor_of(menu.find_child("EquipmentTabs", true, false)))
+	assert(GameState._apply_save_payload(old))
 
 
 func check_switch(scene: int, event: int, feedback: String) -> void:
@@ -285,6 +337,8 @@ func check_shop_sales(shop: Control) -> void:
 	assert(not shop._quantity_modal.visible and not GameState.inventory.has("potion"))
 	assert(GameState.gold == original_gold + 4 * potion_price and trades[0] == 2)
 	await sample("sell-single")
+	click(button_in(shop._category_tabs, "武器"))
+	await sample("sell-weapons-tab")
 	click(shop_sale_button(shop, gear_name))
 	await sample("sell-gear")
 	click(shop._quantity_all)
@@ -324,6 +378,60 @@ func check_shop_sales(shop: Control) -> void:
 	GameState.party["kong"]["equipment"] = original_equipment
 	GameState.gold = original_gold
 	assert(GameState.save_game())
+
+
+
+func check_compact_merchant(shop: Control) -> void:
+	var old_gold := GameState.gold
+	var old_bag := GameState.inventory.duplicate()
+	var old_equipment := GameState.equipment_bag.duplicate()
+	var old_flags := GameState.flags.duplicate()
+	GameState.gold = 1221292
+	var fruit := str(DataDB.original_item_target(17)["target_id"])
+	var sword := str(DataDB.original_item_target(151)["target_id"])
+	GameState.inventory.erase(fruit)
+	shop.open_shop("orig-51", "all", "商店精灵", "scene-51-main")
+	await sample("compact-shop-before-buy")
+	for tab_bar in [shop._mode_tabs, shop._category_tabs]:
+		assert(not shop._scroll.is_ancestor_of(tab_bar))
+		for tab: Button in tab_bar.find_children("*", "Button", true, false):
+			assert(tab.size.y >= 44)
+			check_bounds(tab)
+	var fruit_row := merchant_row(shop, fruit)
+	var before_rect: Rect2 = shop._scroll.get_global_rect()
+	var before_height := fruit_row.size.y
+	click(button_in(fruit_row, "购买"))
+	await sample("compact-shop-after-buy")
+	assert(GameState.gold == 681292 and GameState.item_count(fruit) == 1)
+	check_balance(shop)
+	assert(shop._category == "items")
+	assert(shop._scroll.get_global_rect().is_equal_approx(before_rect))
+	assert(is_equal_approx(merchant_row(shop, fruit).size.y, before_height))
+	assert(merchant_row(shop, fruit).find_children("*", "Label", true, false).any(
+		func(label: Label) -> bool: return "持有 1" in label.text))
+	assert("540000 G" in shop._feedback.text)
+	click(button_in(shop._category_tabs, "武器"))
+	await sample("compact-shop-cant-afford")
+	var sword_button := button_in(merchant_row(shop, sword), "金币不足")
+	assert(sword_button.disabled)
+	var prior := GameState.gold
+	var owned := int(GameState.equipment_bag.get(sword, 0))
+	click(sword_button)
+	assert(GameState.gold == prior and int(GameState.equipment_bag.get(sword, 0)) == owned)
+	click(button_in(shop, "离开商店"))
+	GameState.gold = old_gold
+	GameState.inventory = old_bag
+	GameState.equipment_bag = old_equipment
+	GameState.flags = old_flags
+	assert(GameState.save_game())
+
+
+func merchant_row(shop: Control, item_id: String) -> Control:
+	for child: Node in shop._stock_list.get_children():
+		if child.get_meta("item_id", "") == item_id:
+			return child as Control
+	assert(false, "Missing merchant row: " + item_id)
+	return null
 
 
 func shop_sale_button(shop: Control, display_name: String) -> Button:
@@ -530,6 +638,7 @@ func run() -> void:
 	assert(GameState.item_count("potion") == 1)
 	await sample("consumed")
 	await check_field_magic(menu)
+	await check_equipment_tabs(menu)
 	menu._select_layer("system")
 	await sample("party-settings")
 	assert(world._active_overlay.find_child("PortraitMode", true, false) != null)
@@ -553,7 +662,7 @@ func run() -> void:
 	await sample("shop")
 	check_bounds(shop._stock_list.find_children("*", "Button", true, false)[0])
 	await check_shop_sales(shop)
-	click(button_in(shop, "离开商店"))
+	await check_compact_merchant(shop)
 	var prayer := preload("res://scripts/exploration/prayer_overlay.gd").new()
 	world._open_overlay(prayer)
 	prayer.open_prayer("orig-51")

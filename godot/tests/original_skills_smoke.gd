@@ -148,6 +148,7 @@ func _check_equipment_ui() -> void:
 		menu._selected_id = "kong"
 		menu._layer = menu.LAYER_EQUIPMENT
 		menu._refresh()
+		menu._select_equipment_category("relic")
 		var shop := SHOP.new()
 		add_child(shop)
 		shop.visible = true

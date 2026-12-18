@@ -11,7 +11,6 @@ const DisplaySettings = preload("res://scripts/core/display_settings.gd")
 const AudioSettings = preload("res://scripts/core/audio_settings.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
 const UILayout = preload("res://scripts/core/ui_layout.gd")
-const SLOT_ICONS := {"weapon": "sword", "armor": "shield", "relic": "sparkles"}
 
 var exp
 
@@ -46,71 +45,44 @@ func _build_main_overview() -> void:
 
 
 func _build_items_view() -> void:
-	var consumables: Array = []
-	var key_items: Array = []
-	for raw_id in GameState.inventory.keys():
+	var consumables: Array[String] = []
+	var key_items: Array[String] = []
+	for raw_id in GameState.inventory:
 		var item_id := str(raw_id)
-		var count := GameState.item_count(item_id)
-		if count <= 0:
-			continue
 		var item: Dictionary = DataDB.items.get(item_id, {})
-		if item.is_empty():
+		if item.is_empty() or GameState.item_count(item_id) <= 0:
 			continue
 		if str(item.get("category", "")) == "consumable" and item.has("use"):
 			consumables.append(item_id)
 		else:
 			key_items.append(item_id)
 
-	exp._content_box.add_child(UIStyle.make_heading("消耗品", 20, UIStyle.GOLD_BRIGHT))
+	exp._content_box.add_child(UIStyle.make_heading("消耗品", 17, UIStyle.GOLD_BRIGHT))
 	if consumables.is_empty():
-		exp._content_box.add_child(UIStyle.make_label("背包中暂无可用消耗品。", 16, UIStyle.TEXT_MUTED))
-	else:
-		for item_id in consumables:
-			var item: Dictionary = DataDB.items[item_id]
-			var count := GameState.item_count(item_id)
-			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", UIStyle.row_style(false, UIStyle.ROW_SOFT, 14))
-			exp._content_box.add_child(row_panel)
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 12)
-			row_panel.add_child(row)
-			var icon := UIStyle.make_item_icon(item_id, 28)
-			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(icon)
-			var info := VBoxContainer.new()
-			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			info.add_theme_constant_override("separation", 2)
-			row.add_child(info)
-			var item_name := UIStyle.make_label("%s  ×%d" % [str(item.get("name", item_id)), count], 18, UIStyle.TEXT)
-			item_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			info.add_child(item_name)
-			var desc := UIStyle.make_label(str(item.get("description", "")), 14, UIStyle.TEXT_MUTED)
-			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			info.add_child(desc)
-			var use_btn := UIStyle.row_action("使用")
-			use_btn.focus_mode = Control.FOCUS_NONE
-			use_btn.pressed.connect(exp._begin_item_target.bind(item_id))
-			row.add_child(use_btn)
+		exp._content_box.add_child(UIStyle.make_label("背包中暂无可用消耗品。", 15, UIStyle.TEXT_MUTED))
+	for item_id in consumables:
+		_add_item_row(item_id, true)
 
 	if not key_items.is_empty():
-		exp._content_box.add_child(UIStyle.make_heading("重要物品与圣印", 20, UIStyle.GOLD_BRIGHT))
+		exp._content_box.add_child(UIStyle.make_heading("重要物品与圣印", 17, UIStyle.GOLD_BRIGHT))
 		for item_id in key_items:
-			var item: Dictionary = DataDB.items[item_id]
-			var count := GameState.item_count(item_id)
-			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", UIStyle.row_style(false, UIStyle.ROW_SOFT, 14))
-			exp._content_box.add_child(row_panel)
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 12)
-			row_panel.add_child(row)
-			row.add_child(UIStyle.make_item_icon(item_id, 26))
-			var info := VBoxContainer.new()
-			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(info)
-			info.add_child(UIStyle.make_label("%s  ×%d" % [str(item.get("name", item_id)), count], 17, UIStyle.TEXT))
-			var desc := UIStyle.make_label(str(item.get("description", "")), 14, UIStyle.TEXT_MUTED)
-			desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			info.add_child(desc)
+			_add_item_row(item_id, false)
+
+
+func _add_item_row(item_id: String, usable: bool) -> void:
+	var item: Dictionary = DataDB.items[item_id]
+	var count := GameState.item_count(item_id)
+	var action: Button
+	if usable:
+		action = UIStyle.inventory_action("使用")
+		var serial: int = exp._inventory_view_serial
+		action.pressed.connect(func() -> void:
+			if serial == exp._inventory_view_serial and exp._layer == exp.LAYER_ITEMS:
+				exp._begin_item_target(item_id)
+		)
+	exp._content_box.add_child(UIStyle.inventory_row(
+		item_id, str(item.get("name", item_id)), str(item.get("description", "")), "×%d" % count, action
+	))
 
 
 func _build_item_target_view() -> void:
@@ -155,130 +127,45 @@ func _build_item_target_view() -> void:
 
 
 func _build_equipment_view() -> void:
-	exp._content_box.add_child(exp._make_hero_selector_bar())
-	if exp._selected_id.is_empty() or not GameState.party.has(exp._selected_id):
+	var hero_id: String = exp._selected_id
+	if hero_id.is_empty() or not GameState.party.has(hero_id):
 		return
-	var hero: Dictionary = GameState.party[exp._selected_id]
-	var equipped: Dictionary = hero.get("equipment", {})
-	var stats: Dictionary = GameState.effective_hero_stats(exp._selected_id)
-	var compact := UILayout.is_compact(exp)
+	var slot: String = exp._equipment_category
+	var equipped: Dictionary = GameState.party[hero_id].get("equipment", {})
+	var stats: Dictionary = GameState.effective_hero_stats(hero_id)
+	var current_id := str(equipped.get(slot, ""))
+	var current: Dictionary = DataDB.equipment.get(current_id, {})
 
-	var current := VBoxContainer.new()
-	current.add_theme_constant_override("separation", 5 if compact else 7)
-	exp._content_box.add_child(current)
-	current.add_child(UIStyle.make_heading("当前装备", 20, UIStyle.GOLD_BRIGHT))
-	var slots := HFlowContainer.new()
-	slots.add_theme_constant_override("h_separation", 8)
-	slots.add_theme_constant_override("v_separation", 8)
-	current.add_child(slots)
-	for slot in ["weapon", "armor", "relic"]:
-		var piece: Dictionary = DataDB.equipment.get(str(equipped.get(slot, "")), {})
-		var card := _equipment_panel(piece.is_empty(), compact)
-		card.custom_minimum_size.x = 138
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slots.add_child(card)
-		var info := VBoxContainer.new()
-		info.add_theme_constant_override("separation", 1 if compact else 4)
-		card.add_child(info)
-		info.add_child(_equipment_slot(slot))
-		var heading := HBoxContainer.new()
-		info.add_child(heading)
-		if not piece.is_empty():
-			heading.add_child(UIStyle.make_item_icon(str(piece.id), 32.0))
-		var name := UIStyle.make_heading(str(piece.get("name", "未装备")), 21 if compact else 22, UIStyle.TEXT_MUTED if piece.is_empty() else UIStyle.TEXT)
-		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		heading.add_child(name)
-		if not piece.is_empty():
-			var summary := UIStyle.make_body_label(exp._equipment_detail_text(piece), 17, UIStyle.STEEL_SOFT)
-			summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			info.add_child(summary)
-
-	var inventory := VBoxContainer.new()
-	inventory.add_theme_constant_override("separation", 5 if compact else 7)
-	exp._content_box.add_child(inventory)
-	inventory.add_child(UIStyle.make_heading("可更换装备", 20, UIStyle.GOLD_BRIGHT))
+	exp._content_box.add_child(UIStyle.make_heading("当前装备", 17, UIStyle.GOLD_BRIGHT))
+	exp._content_box.add_child(UIStyle.inventory_row(
+		current_id, str(current.get("name", "未装备")), exp._equipment_detail_text(current), ""
+	))
+	exp._content_box.add_child(UIStyle.make_heading("可更换装备", 17, UIStyle.GOLD_BRIGHT))
 	var any := false
-	for raw_eq_id in GameState.equipment_bag.keys():
+	for raw_eq_id in DataDB.equipment:
 		var eq_id := str(raw_eq_id)
 		var count := int(GameState.equipment_bag.get(eq_id, 0))
 		var piece: Dictionary = DataDB.equipment.get(eq_id, {})
-		if count <= 0 or piece.is_empty() or not DataDB.equipment_allowed(exp._selected_id, eq_id):
+		if count <= 0 or piece.is_empty() or UIStyle.inventory_category("equipment", piece) != slot or not DataDB.equipment_allowed(hero_id, eq_id):
 			continue
 		any = true
-		inventory.add_child(_equipment_option(eq_id, piece, count, stats, compact))
+		var detail: String = exp._equipment_detail_text(piece)
+		var changes: Array[Dictionary] = exp._stat_changes(hero_id, eq_id, stats)
+		var parts: PackedStringArray = []
+		for change in changes:
+			parts.append("%s %+d%s" % [change["label"], int(change["value"]), change.get("suffix", "")])
+		var comparison := "属性不变" if parts.is_empty() else "换装后  %s" % "  ".join(parts)
+		var action := UIStyle.inventory_action("已装备" if eq_id == current_id else "装备")
+		action.disabled = eq_id == current_id
+		action.pressed.connect(exp._equip_from_row.bind(eq_id, hero_id, slot, exp._inventory_view_serial))
+		exp._content_box.add_child(UIStyle.inventory_row(
+			eq_id, str(piece.get("name", eq_id)), comparison if detail.is_empty() else "%s\n%s" % [detail, comparison], "×%d" % count, action
+		))
 	if not any:
-		var empty := _equipment_panel(true, compact)
-		empty.add_child(UIStyle.make_body_label("背包里暂无此角色可更换的装备。", 18))
-		inventory.add_child(empty)
-
-
-func _equipment_panel(empty: bool, compact: bool) -> PanelContainer:
-	var panel := PanelContainer.new()
-	var style := UIStyle.row_style(false, Color("222c45") if empty else Color("2a3652"))
-	style.set_corner_radius_all(7)
-	style.content_margin_top = 6 if compact else 10
-	style.content_margin_bottom = 6 if compact else 10
-	panel.add_theme_stylebox_override("panel", style)
-	return panel
-
-
-func _equipment_slot(slot: String) -> HBoxContainer:
-	var label := HBoxContainer.new()
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	label.add_theme_constant_override("separation", 6)
-	var icon := UIStyle.make_icon(str(SLOT_ICONS.get(slot, "bag")), 16, UIStyle.GOLD)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	label.add_child(icon)
-	label.add_child(UIStyle.make_label(str(exp.SLOT_NAMES.get(slot, "装备")), 17, UIStyle.GOLD))
-	return label
-
-
-func _equipment_option(eq_id: String, piece: Dictionary, count: int, stats: Dictionary, compact: bool) -> PanelContainer:
-	var panel := _equipment_panel(false, compact)
-	var row := UILayout.adaptive_row(exp)
-	row.add_theme_constant_override("separation", 12)
-	panel.add_child(row)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 2 if compact else 4)
-	row.add_child(UIStyle.make_item_icon(eq_id, 32.0))
-	row.add_child(info)
-	var header := HFlowContainer.new()
-	header.add_theme_constant_override("h_separation", 9)
-	header.add_theme_constant_override("v_separation", 2)
-	info.add_child(header)
-	header.add_child(_equipment_slot(str(piece.get("slot", ""))))
-	header.add_child(UIStyle.make_heading(str(piece.get("name", eq_id)), 21 if compact else 22, UIStyle.TEXT))
-	var quantity := UIStyle.make_label("×%d" % count, 17, UIStyle.STEEL_SOFT)
-	quantity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	header.add_child(quantity)
-
-	var detail: String = exp._equipment_detail_text(piece)
-	if not detail.is_empty():
-		var summary := UIStyle.make_body_label(detail, 17, UIStyle.STEEL_SOFT)
-		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.add_child(summary)
-	var comparison := HFlowContainer.new()
-	comparison.add_theme_constant_override("h_separation", 11)
-	comparison.add_theme_constant_override("v_separation", 3)
-	info.add_child(comparison)
-	var changes: Array[Dictionary] = exp._stat_changes(exp._selected_id, eq_id, stats)
-	comparison.add_child(UIStyle.make_label("属性不变" if changes.is_empty() else "换装后", 17, UIStyle.TEXT_MUTED))
-	for change in changes:
-		var value := int(change["value"])
-		var ink := UIStyle.SAGE_SOFT if value > 0 else Color("f2a1a9")
-		comparison.add_child(UIStyle.make_heading("%s %+d%s" % [change["label"], value, change.get("suffix", "")], 17, ink))
-
-	var equip_btn := UIStyle.row_action("装备")
-	equip_btn.focus_mode = Control.FOCUS_NONE
-	equip_btn.pressed.connect(exp._equip.bind(eq_id))
-	row.add_child(equip_btn)
-	return panel
+		exp._content_box.add_child(UIStyle.make_label("没有可更换的%s。" % str(exp.SLOT_NAMES[slot]), 15, UIStyle.TEXT_MUTED))
 
 
 func _build_status_view() -> void:
-	exp._content_box.add_child(exp._make_hero_selector_bar())
 	if exp._selected_id.is_empty() or not GameState.party.has(exp._selected_id):
 		return
 	var hero: Dictionary = GameState.party[exp._selected_id]

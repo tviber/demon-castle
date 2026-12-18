@@ -5,7 +5,6 @@ signal purchase_made(message: String)
 
 const GoldBalance = preload("res://scripts/exploration/gold_balance.gd")
 const UIStyle = preload("res://scripts/exploration/ui_style.gd")
-const UILayout = preload("res://scripts/core/ui_layout.gd")
 const EquipmentText := preload("res://scripts/exploration/equipment_text.gd")
 const OriginalNumbers := preload("res://scripts/core/original_numbers.gd")
 const MAX_GOLD := 9223372036854775807
@@ -19,7 +18,10 @@ var _shop_mode := "all"
 var _shop_ref := ""
 var _scene_id := -1
 var _selling := false
+var _category := "items"
 var _mode_button: Button
+var _mode_tabs: VBoxContainer
+var _category_tabs: VBoxContainer
 var _scroll: ScrollContainer
 var _shop_panel: Control
 var _quantity_modal: Control
@@ -55,6 +57,7 @@ func open_shop(room_id: String = "", shop_mode: String = "all", title_text: Stri
 	_shop_ref = shop_ref
 	_selling = false
 	_shop_mode = shop_mode if not shop_mode.is_empty() else "all"
+	_category = _default_category(_purchase_rows())
 	if _title_label != null:
 		if not title_text.is_empty():
 			_title_label.text = title_text
@@ -66,7 +69,7 @@ func open_shop(room_id: String = "", shop_mode: String = "all", title_text: Stri
 			_title_label.text = "商店"
 	visible = true
 	_feedback.text = ""
-	_refresh()
+	_refresh(false)
 	move_to_front()
 
 
@@ -79,77 +82,146 @@ func close_shop() -> void:
 
 
 func _build_interface() -> void:
-	var content := UIStyle.add_centered_panel(self, Vector2(960, 672), 7)
+	var content := UIStyle.add_centered_panel(self, Vector2(960, 672), 5)
 	_shop_panel = content.get_parent() as Control
 
-	var header := HFlowContainer.new()
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 6)
 	content.add_child(header)
-	header.add_child(UIStyle.make_icon("store", 24, UIStyle.GOLD))
-	_title_label = UIStyle.make_heading("商店", 32, UIStyle.TEXT)
+	header.add_child(UIStyle.make_icon("store", 19, UIStyle.GOLD))
+	_title_label = UIStyle.make_heading("商店", 23, UIStyle.TEXT)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(_title_label)
 	_balance = GoldBalance.new()
 	header.add_child(_balance)
-	_mode_button = UIStyle.action("", UIStyle.PRIMARY_ACTION_FONT)
-	_mode_button.custom_minimum_size = Vector2(64, 44)
-	_mode_button.pressed.connect(func() -> void:
-		if not _sale_offer.is_empty():
-			return
-		_selling = not _selling
-		_feedback.text = ""
-		_refresh()
-	)
-	header.add_child(_mode_button)
+	_balance.amount.add_theme_font_size_override("font_size", 15)
+	_balance.amount.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_balance.amount.custom_minimum_size.x = 94
 
-	content.add_child(HSeparator.new())
+	_mode_tabs = VBoxContainer.new()
+	_mode_tabs.name = "ShopModeTabs"
+	content.add_child(_mode_tabs)
+	_category_tabs = VBoxContainer.new()
+	_category_tabs.name = "ShopCategoryTabs"
+	content.add_child(_category_tabs)
+	content.add_child(UIStyle.indigo_rule())
 
 	var scroll := ScrollContainer.new()
+	scroll.name = "ShopListScroll"
 	_scroll = scroll
-	var scroll_wrap := Control.new()
-	scroll_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_child(scroll_wrap)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.clip_contents = true
 	UIStyle.apply_scroll_theme(scroll)
 	UIStyle.enable_touch_scroll(scroll)
-	scroll_wrap.add_child(scroll)
-	scroll_wrap.add_child(UIStyle.make_scroll_fade())
+	content.add_child(scroll)
 	_stock_list = VBoxContainer.new()
 	_stock_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stock_list.add_theme_constant_override("separation", 4)
 	scroll.add_child(_stock_list)
 
-	_feedback = UIStyle.add_service_footer(content, "离开商店", close_shop)
+	_feedback = UIStyle.add_inventory_footer(content, "离开商店", close_shop)
 	_build_quantity_modal()
 
 
-func _refresh() -> void:
-	# Retire every callback from the previous rows, including after a trade.
+func _set_mode(mode: String) -> void:
+	if not _sale_offer.is_empty() or (mode == "sell") == _selling:
+		return
+	_selling = mode == "sell"
+	var rows := _sell_rows() if _selling else _purchase_rows()
+	if not rows.any(func(row: Dictionary) -> bool: return _row_category(row) == _category):
+		_category = _default_category(rows)
+	_feedback.text = ""
+	_refresh(false)
+
+
+func _set_category(category: String) -> void:
+	if not _sale_offer.is_empty() or category == _category or category not in ["weapon", "armor", "relic", "items"]:
+		return
+	_category = category
+	_feedback.text = ""
+	_refresh(false)
+
+
+func _purchase_rows() -> Array:
+	var stock := _shop_stock()
+	var result: Array = []
+	if _shop_mode != "equipment":
+		result.append_array(stock.get("item_entries", []))
+	if _shop_mode != "items":
+		result.append_array(stock.get("equipment_entries", []))
+	return result
+
+
+func _sell_rows() -> Array:
+	var rows: Array = []
+	for kind in ["item", "equipment"]:
+		var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory
+		for raw_id in bag:
+			var offer := _inventory_offer(kind, str(raw_id))
+			if not offer.is_empty():
+				rows.append(offer)
+	return rows
+
+
+func _row_category(row: Dictionary) -> String:
+	var kind := str(row.get("kind", "item"))
+	var catalog := DataDB.equipment if kind == "equipment" else DataDB.items
+	return UIStyle.inventory_category(kind, catalog.get(str(row.get("target_id", row.get("id", ""))), {}))
+
+
+func _default_category(rows: Array) -> String:
+	for category in ["items", "weapon", "armor", "relic"]:
+		if rows.any(func(row: Dictionary) -> bool: return _row_category(row) == category):
+			return category
+	return "items"
+
+
+func _refresh(preserve_scroll := true) -> void:
+	# Retire stale row callbacks, but do not move the list after a trade.
+	var scroll_position := _scroll.scroll_vertical if preserve_scroll else 0
 	_view_serial += 1
 	_balance.refresh()
+	_balance.amount.tooltip_text = _balance.amount.text
+	_rebuild_tabs()
 	UIStyle.clear_children(_stock_list)
-	_mode_button.text = "购买" if _selling else "卖出"
-	if _selling:
-		_refresh_sell_rows()
-		return
-	var stock := _shop_stock()
-	var item_rows: Array = [] if _shop_mode == "equipment" else stock.get("item_entries", [])
-	var equipment_rows: Array = [] if _shop_mode == "items" else stock.get("equipment_entries", [])
-	if item_rows.is_empty() and equipment_rows.is_empty():
-		_stock_list.add_child(UIStyle.make_label("货架暂时空了。", 18, UIStyle.TEXT_MUTED))
-		return
-	if not item_rows.is_empty():
-		_stock_list.add_child(UIStyle.make_label("道具", 16, UIStyle.SAGE))
-	for entry in item_rows:
-		_add_purchase_row(entry)
-	if not equipment_rows.is_empty():
-		_stock_list.add_child(UIStyle.make_label("装备", 16, UIStyle.STEEL))
-	for entry in equipment_rows:
-		_add_purchase_row(entry)
-	var scroll_safe := Control.new()
-	scroll_safe.custom_minimum_size = Vector2(0.0, 8.0)
-	_stock_list.add_child(scroll_safe)
+	var rows := _sell_rows() if _selling else _purchase_rows()
+	for row in rows:
+		if _row_category(row) != _category:
+			continue
+		if _selling:
+			_add_sale_row(row)
+		else:
+			_add_purchase_row(row)
+	if _stock_list.get_child_count() == 0:
+		_stock_list.add_child(UIStyle.make_label("没有可卖的此类物品。" if _selling else "本店暂无此类商品。", 15, UIStyle.TEXT_MUTED))
+	_scroll.scroll_vertical = scroll_position
+	_restore_scroll.call_deferred(_view_serial, scroll_position)
+
+
+func _restore_scroll(serial: int, scroll_position: int) -> void:
+	await get_tree().process_frame
+	if is_inside_tree() and visible and _view_serial == serial:
+		_scroll.scroll_vertical = scroll_position
+
+
+func _rebuild_tabs() -> void:
+	var selected_mode := "sell" if _selling else "buy"
+	if _mode_tabs.get_child_count() == 0:
+		var entries := [{"id": "buy", "label": "购买"}, {"id": "sell", "label": "卖出"}]
+		_mode_tabs.add_child(UIStyle.inventory_tabs(entries, selected_mode, _set_mode))
+	if _category_tabs.get_child_count() == 0:
+		_category_tabs.add_child(UIStyle.inventory_tabs(UIStyle.inventory_categories(), _category, _set_category))
+	var mode_bar := _mode_tabs.get_child(0) as HBoxContainer
+	_mode_button = mode_bar.get_child(0 if _selling else 1) as Button
+	UIStyle.select_inventory_tab(mode_bar, selected_mode)
+	UIStyle.select_inventory_tab(_category_tabs.get_child(0) as HBoxContainer, _category)
+
+
+func _description(kind: String, definition: Dictionary) -> String:
+	return EquipmentText.describe(definition) if kind == "equipment" else str(definition.get("description", ""))
 
 
 func _add_purchase_row(entry: Dictionary) -> void:
@@ -159,50 +231,50 @@ func _add_purchase_row(entry: Dictionary) -> void:
 	var definition: Dictionary = catalog.get(id, {})
 	if definition.is_empty():
 		return
-	var description := EquipmentText.describe(definition) if kind == "equipment" else str(definition.get("description", ""))
-	_add_stock_row(
-		id, str(definition.get("name", id)), description, int(entry["price"]),
-		_buy.bind(kind, id, _view_serial), _stock_button(entry), _sold_out(entry)
-	)
+	var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory
+	var price := int(entry["price"])
+	var remaining := _remaining(entry)
+	var sold_out := _sold_out(entry)
+	var caption := "售罄" if sold_out else ("金币不足" if price > GameState.gold else "购买")
+	var owned := maxi(0, int(bag.get(id, 0)))
+	var worn := 0
+	if kind == "equipment":
+		var slot := str(definition.get("slot", ""))
+		for hero_id in GameState.party:
+			var hero: Dictionary = GameState.party[hero_id]
+			if str(hero.get("equipment", {}).get(slot, "")) == id:
+				worn += 1
+	var stock_detail := "持有 %d" % (owned + mini(worn, MAX_GOLD - owned))
+	if worn > 0:
+		stock_detail += " · 已装备 %d" % worn
+	if remaining >= 0 or sold_out:
+		stock_detail += " · 库存 %d" % maxi(remaining, 0)
+	var description := _description(kind, definition)
+	if not description.is_empty():
+		description += "\n"
+	_add_stock_row(id, str(definition.get("name", id)), description + stock_detail, price,
+		_buy.bind(kind, id, _view_serial), caption, sold_out or price > GameState.gold)
 
 
-func _add_stock_row(icon_id: String, title_value: String, description: String, price: int, buy_action: Callable, caption: String = "购买", disabled: bool = false, unit_price: bool = false) -> void:
-	var row_panel := PanelContainer.new()
-	row_panel.custom_minimum_size = Vector2(0, 50)
-	var row_style := UIStyle.row_style(
-		false,
-		UIStyle.ROW_SOFT,
-		14
-	)
-	row_style.content_margin_top = 4.0
-	row_style.content_margin_bottom = 4.0
-	row_panel.add_theme_stylebox_override("panel", row_style)
-	_stock_list.add_child(row_panel)
-	var row := UILayout.adaptive_row(self, 500)
-	row.add_theme_constant_override("separation", 10)
-	row_panel.add_child(row)
-	row.add_child(UIStyle.make_item_icon(icon_id, 28))
-	var text_content := VBoxContainer.new()
-	text_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text_content.add_theme_constant_override("separation", 1)
-	row.add_child(text_content)
-	var title_label := UIStyle.make_label(title_value, 18, UIStyle.TEXT)
-	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_label.tooltip_text = title_value
-	text_content.add_child(title_label)
-	var description_label := UIStyle.make_label(description, 15, UIStyle.TEXT_MUTED)
-	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_content.add_child(description_label)
-	var price_label := UIStyle.make_label(("%d G / 件" if unit_price else "%d G") % maxi(price, 0), 18, UIStyle.GOLD)
-	price_label.custom_minimum_size = Vector2(76, 0)
-	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(price_label)
-	var buy_button := UIStyle.row_action(caption, 92, UIStyle.PRIMARY_ACTION_FONT)
-	buy_button.disabled = disabled
-	UIStyle.apply_button_icon(buy_button, "bag", 18)
-	buy_button.pressed.connect(buy_action)
-	row.add_child(buy_button)
+func _add_sale_row(offer: Dictionary) -> void:
+	var id := str(offer["id"])
+	var kind := str(offer["kind"])
+	var catalog := DataDB.equipment if kind == "equipment" else DataDB.items
+	var description := _description(kind, catalog.get(id, {}))
+	if not description.is_empty():
+		description += "\n"
+	_add_stock_row(id, offer["name"], "%s可卖 %d" % [description, offer["count"]], offer["price"],
+		_sell.bind(kind, id, _view_serial), "卖出", false, true)
+
+
+func _add_stock_row(icon_id: String, title_value: String, description: String, price: int, trade: Callable, caption: String = "购买", disabled: bool = false, unit_price: bool = false) -> void:
+	var button := UIStyle.inventory_action(caption, 76)
+	button.disabled = disabled
+	button.pressed.connect(trade)
+	var row := UIStyle.inventory_row(icon_id, title_value, description,
+		("%d G / 件" if unit_price else "%d G") % maxi(price, 0), button)
+	row.set_meta("item_id", icon_id)
+	_stock_list.add_child(row)
 
 
 func _entry(kind: String, id: String) -> Dictionary:
@@ -224,14 +296,6 @@ func _remaining(entry: Dictionary) -> int:
 
 func _sold_out(entry: Dictionary) -> bool:
 	return int(entry.get("limit", 0)) > 0 and _remaining(entry) <= 0
-
-
-func _stock_button(entry: Dictionary) -> String:
-	if _sold_out(entry):
-		return "售罄"
-	if int(entry.get("limit", 0)) > 0:
-		return "限购 %d" % _remaining(entry)
-	return "购买"
 
 
 func _buy_item(item_id: String) -> void:
@@ -270,21 +334,7 @@ func _buy(kind: String, id: String, view_serial: int = -1) -> void:
 		var flag := _limit_key(entry)
 		GameState.flags[flag] = int(GameState.flags.get(flag, 0)) + 1
 	var catalog := DataDB.equipment if kind == "equipment" else DataDB.items
-	_commit_trade("购买了 %s。" % str(catalog.get(id, {}).get("name", id)))
-
-
-func _refresh_sell_rows() -> void:
-	for kind in ["item", "equipment"]:
-		var bag := GameState.equipment_bag if kind == "equipment" else GameState.inventory
-		for raw_id in bag:
-			var id := str(raw_id)
-			var offer := _inventory_offer(kind, id)
-			if offer.is_empty():
-				continue
-			_add_stock_row(id, offer["name"], "持有 %d 件" % offer["count"], offer["price"],
-				_sell.bind(kind, id, _view_serial), "卖出", false, true)
-	if _stock_list.get_child_count() == 0:
-		_stock_list.add_child(UIStyle.make_label("背包没有可卖的物品。", 18, UIStyle.TEXT_MUTED))
+	_commit_trade("购买了 %s，花费 %d G。" % [str(catalog.get(id, {}).get("name", id)), price])
 
 
 func _sell_price(definition: Dictionary) -> int:
@@ -358,7 +408,7 @@ func _confirm_sale(sale_serial: int) -> void:
 	var quantity := _sale_quantity
 	_clear_sale_offer(false)
 	_complete_sale(offer, quantity)
-	_mode_button.grab_focus()
+	(_mode_tabs.get_child(0).get_child(1) as Button).grab_focus()
 
 
 func _complete_sale(offer: Dictionary, quantity: int) -> void:
@@ -380,9 +430,7 @@ func _complete_sale(offer: Dictionary, quantity: int) -> void:
 	else:
 		bag[id] = remaining
 	GameState.gold += total
-	var scroll_position := _scroll.scroll_vertical
 	_commit_trade("卖出了 %s ×%d，获得 %d G。" % [current["name"], quantity, total])
-	_scroll.set_deferred("scroll_vertical", scroll_position)
 
 
 func _sale_proceeds(price: int, quantity: int) -> int:
@@ -491,6 +539,7 @@ func _commit_trade(message: String) -> void:
 
 func _set_feedback(message: String, success: bool) -> void:
 	_feedback.text = message
+	_feedback.tooltip_text = message
 	_feedback.add_theme_color_override(
 		"font_color",
 		UIStyle.SAGE if success else UIStyle.BLOOD_SOFT

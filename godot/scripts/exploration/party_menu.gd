@@ -33,6 +33,12 @@ var _layer := LAYER_MAIN
 var _pending_item_id := ""
 var _pending_skill_id := ""
 var _skill_list_scroll := 0
+var _equipment_category := "weapon"
+var _inventory_view_serial := 0
+var _role_tab_members: Array = []
+var _role_tabs_epoch := 0
+var _role_tabs: HBoxContainer
+var _category_tabs: HBoxContainer
 
 var _page_title: Label
 var _header_meta: Label
@@ -46,6 +52,7 @@ var _menu_body: VBoxContainer
 var _menu_columns: BoxContainer
 var _menu_navigation: GridContainer
 var _workspace: ScrollContainer
+var _workspace_chrome: VBoxContainer
 var _narrow := false
 
 # View builder split out of this file; state/logic stay here.
@@ -65,6 +72,8 @@ func open_menu() -> void:
 	_layer = LAYER_MAIN
 	_pending_item_id = ""
 	_pending_skill_id = ""
+	_equipment_category = "weapon"
+	_workspace.scroll_vertical = 0
 	var heroes := GameState.party_heroes()
 	if not heroes.is_empty() and not heroes.has(_selected_id):
 		_selected_id = str(heroes[0])
@@ -182,8 +191,22 @@ func _build_interface() -> void:
 	_style_nav(map_button, false)
 	sidebar.add_child(map_button)
 
-	# Workspace scroll
+	var workspace_column := VBoxContainer.new()
+	workspace_column.name = "InventoryWorkspace"
+	workspace_column.size_flags_horizontal = SIZE_EXPAND_FILL
+	workspace_column.size_flags_vertical = SIZE_EXPAND_FILL
+	workspace_column.add_theme_constant_override("separation", 4)
+	body.add_child(workspace_column)
+	body.move_child(workspace_column, 0)
+
+	_workspace_chrome = VBoxContainer.new()
+	_workspace_chrome.name = "InventoryFilters"
+	_workspace_chrome.add_theme_constant_override("separation", 3)
+	_workspace_chrome.hide()
+	workspace_column.add_child(_workspace_chrome)
+
 	var scroll := ScrollContainer.new()
+	scroll.name = "InventoryList"
 	_workspace = scroll
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -192,8 +215,7 @@ func _build_interface() -> void:
 	scroll.clip_contents = true
 	UIStyle.apply_scroll_theme(scroll)
 	UIStyle.enable_touch_scroll(scroll)
-	body.add_child(scroll)
-	body.move_child(scroll, 0)
+	workspace_column.add_child(scroll)
 
 	_content_box = VBoxContainer.new()
 	_content_box.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -242,7 +264,7 @@ func _resize_frame() -> void:
 	_narrow = size.x < 760.0
 	_frame_panel.add_theme_stylebox_override("panel", UIStyle.indigo_frame(16 if compact else 20, 8 if compact else 14))
 	_menu_body.add_theme_constant_override("separation", 7 if compact else 12)
-	_content_box.add_theme_constant_override("separation", 8 if compact else 13)
+	_content_box.add_theme_constant_override("separation", 4 if _layer in [LAYER_EQUIPMENT, LAYER_ITEMS] else (8 if compact else 13))
 	var portrait := UILayout.is_portrait(self)
 	_menu_columns.vertical = portrait
 	_menu_navigation.columns = 2 if portrait else 1
@@ -288,6 +310,8 @@ func _refresh() -> void:
 	]
 	_update_nav_styles()
 	_update_title_and_back()
+	_inventory_view_serial += 1
+	_refresh_workspace_chrome(heroes)
 	UIStyle.clear_children(_content_box)
 	match _layer:
 		LAYER_ITEMS:
@@ -444,33 +468,99 @@ func _cast_field_skill(skill_id: String, hero_id: String) -> void:
 		_workspace.set_deferred("scroll_vertical", _skill_list_scroll)
 
 
+func _refresh_workspace_chrome(heroes: Array) -> void:
+	var shows_roles := _layer in [LAYER_EQUIPMENT, LAYER_STATUS]
+	var shows_categories := _layer in [LAYER_EQUIPMENT, LAYER_ITEMS]
+	_workspace.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if shows_categories else ScrollContainer.SCROLL_MODE_AUTO
+	_content_box.add_theme_constant_override("separation", 4 if shows_categories else (8 if UILayout.is_compact(self) else 13))
+	_workspace_chrome.visible = shows_roles or shows_categories
+	if shows_roles and (_role_tabs == null or _role_tab_members != heroes):
+		_role_tabs_epoch += 1
+		_role_tab_members = heroes.duplicate()
+		var focus_id := ""
+		var focus := get_viewport().gui_get_focus_owner()
+		if is_instance_valid(_role_tabs):
+			if focus != null and _role_tabs.is_ancestor_of(focus):
+				focus_id = str(focus.get_meta("inventory_tab", ""))
+			_workspace_chrome.remove_child(_role_tabs)
+			_role_tabs.queue_free()
+		var members: Array = []
+		for hero_id in heroes:
+			var definition: Dictionary = DataDB.characters.get(hero_id, {})
+			members.append({"id": str(hero_id), "label": str(definition.get("name", hero_id))})
+		var epoch := _role_tabs_epoch
+		_role_tabs = UIStyle.inventory_tabs(members, _selected_id, func(hero_id: String) -> void:
+			if visible and epoch == _role_tabs_epoch and _layer in [LAYER_EQUIPMENT, LAYER_STATUS] and GameState.party.has(hero_id) and _selected_id != hero_id:
+				_selected_id = hero_id
+				_set_feedback("", true)
+				_workspace.scroll_vertical = 0
+				_refresh()
+		)
+		_role_tabs.name = "HeroTabs"
+		_workspace_chrome.add_child(_role_tabs)
+		_workspace_chrome.move_child(_role_tabs, 0)
+		if not focus_id.is_empty():
+			var next_focus := _role_tabs.get_node_or_null("Tab_" + focus_id) as Button
+			if next_focus == null:
+				next_focus = _role_tabs.get_node_or_null("Tab_" + _selected_id) as Button
+			if next_focus != null:
+				next_focus.grab_focus()
+	if _role_tabs != null:
+		_role_tabs.visible = shows_roles and not heroes.is_empty()
+		UIStyle.select_inventory_tab(_role_tabs, _selected_id)
+	if shows_categories and _category_tabs == null:
+		_category_tabs = UIStyle.inventory_tabs(UIStyle.inventory_categories(), _equipment_category, func(category: String) -> void:
+			if visible and _category_tabs.visible:
+				_select_equipment_category(category)
+		)
+		_category_tabs.name = "EquipmentTabs"
+		_workspace_chrome.add_child(_category_tabs)
+	if _category_tabs != null:
+		_category_tabs.visible = shows_categories
+		UIStyle.select_inventory_tab(_category_tabs, "items" if _layer == LAYER_ITEMS else _equipment_category)
+
+
+func _select_equipment_category(category: String) -> void:
+	if not _layer in [LAYER_EQUIPMENT, LAYER_ITEMS]:
+		return
+	if category == "items":
+		if _layer == LAYER_ITEMS:
+			return
+		_layer = LAYER_ITEMS
+	elif SLOT_NAMES.has(category):
+		if _layer == LAYER_EQUIPMENT and category == _equipment_category:
+			return
+		_layer = LAYER_EQUIPMENT
+		_equipment_category = category
+	else:
+		return
+	_set_feedback("", true)
+	_workspace.scroll_vertical = 0
+	_refresh()
+
+
+func _equip_from_row(equipment_id: String, hero_id: String, category: String, serial: int) -> void:
+	if not visible or _layer != LAYER_EQUIPMENT or serial != _inventory_view_serial or hero_id != _selected_id or category != _equipment_category:
+		return
+	_equip(equipment_id)
+
+
 func _equip(equipment_id: String) -> void:
 	if _selected_id.is_empty():
 		return
+	var offset := _workspace.scroll_vertical
 	var result := GameState.equip_item(_selected_id, equipment_id)
 	var ok := bool(result.get("ok", false))
 	AudioManager.play_sfx("confirm" if ok else "cancel")
 	_set_feedback(str(result.get("message", "")), ok)
 	_refresh()
+	_restore_equipment_scroll.call_deferred(_inventory_view_serial, offset)
 
 
-func _make_hero_selector_bar() -> HFlowContainer:
-	var bar := HFlowContainer.new()
-	bar.add_theme_constant_override("h_separation", 6)
-	bar.add_theme_constant_override("v_separation", 6)
-	for raw_id in GameState.party_heroes():
-		var hero_id := str(raw_id)
-		var def: Dictionary = DataDB.characters.get(hero_id, {})
-		var btn := UIStyle.action(str(def.get("name", hero_id)))
-		btn.custom_minimum_size = Vector2(86, 34 if UILayout.is_compact(self) else 38)
-		btn.focus_mode = Control.FOCUS_NONE
-		_style_nav(btn, hero_id == _selected_id)
-		btn.pressed.connect(func() -> void:
-			_selected_id = hero_id
-			_refresh()
-		)
-		bar.add_child(btn)
-	return bar
+func _restore_equipment_scroll(serial: int, offset: int) -> void:
+	if serial != _inventory_view_serial or _layer != LAYER_EQUIPMENT:
+		return
+	_workspace.scroll_vertical = offset
 
 
 func _make_hero_card(hero_id: String, is_active: bool, on_click: Callable, action_text: String = "") -> PanelContainer:
