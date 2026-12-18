@@ -1,5 +1,6 @@
 extends Node
 
+const UI_STYLE = preload("res://scripts/exploration/ui_style.gd")
 const SHOP_OVERLAY = preload("res://scripts/exploration/shop_overlay.gd")
 const PRAYER_OVERLAY = preload("res://scripts/exploration/prayer_overlay.gd")
 const BATTLE_RULES = preload("res://scripts/battle/battle_rules.gd")
@@ -301,6 +302,8 @@ func _check_shop_prices() -> void:
 			var price: int = expected[scene][original_id]
 			var bag := GameState.equipment_bag if target.kind == "equipment" else GameState.inventory
 			var before := int(bag.get(id, 0))
+			var catalog := DataDB.equipment if target.kind == "equipment" else DataDB.items
+			shop._set_category(UI_STYLE.inventory_category(target.kind, catalog[id]))
 			_check(shop._stock_list.find_children("*", "Label", true, false).any(
 				func(l): return l.text == "%d G" % price), "incorrect displayed price: " + id)
 			GameState.gold = price - 1

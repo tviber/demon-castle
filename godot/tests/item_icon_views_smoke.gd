@@ -28,7 +28,9 @@ func _ready() -> void:
 	party._select_layer(party.LAYER_ITEMS)
 	await _show(party._content_box, [1, 50], "inventory")
 	party._select_layer(party.LAYER_EQUIPMENT)
-	await _show(party._content_box, [10, 48, 12], "equipment")
+	await _show(party._content_box, [10, 12], "equipment-weapon")
+	party._select_equipment_category("armor")
+	await _show(party._content_box, [48], "equipment-armor")
 	party.queue_free()
 	await get_tree().process_frame
 

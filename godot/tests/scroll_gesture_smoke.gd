@@ -17,7 +17,7 @@ func _ready() -> void:
 	add_child(host)
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	GameState.new_game()
-	GameState.inventory = {"potion": 1}
+	GameState.inventory = _shop_inventory(1)
 	GameState.equipment_bag = {"weapon-kong-moon": 1}
 	for id in DataDB.equipment:
 		if id in GameState.party["kong"]["equipment"].values():
@@ -33,7 +33,7 @@ func _ready() -> void:
 	var gold := GameState.gold
 	await _exercise(shop._stock_list, "卖出")
 	_check(GameState.gold > gold, "single sale failed")
-	GameState.inventory = {"potion": 3}
+	GameState.inventory = _shop_inventory(3)
 	shop._refresh()
 	await _layout()
 	var stale_row: Button = shop._stock_list.find_children("*", "Button", true, false)[0]
@@ -66,6 +66,16 @@ func _ready() -> void:
 	if not failed:
 		print("SCROLL_GESTURE_OK")
 	get_tree().quit(int(failed))
+
+
+
+func _shop_inventory(potions: int) -> Dictionary:
+	var stock := {"potion": potions}
+	for id: String in DataDB.items:
+		var item: Dictionary = DataDB.items[id]
+		if id != "potion" and int(item.get("price", 0)) > 1 and not DataDB.is_key_item(item):
+			stock[id] = 1
+	return stock
 
 
 func _exercise(content: Control, caption: String) -> void:
