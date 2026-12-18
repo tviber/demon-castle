@@ -46,6 +46,7 @@ var _nav_buttons: Dictionary = {}
 var _content_box: VBoxContainer
 var _feedback_label: Label
 var _back_button: Button
+var _quick_save_button: Button
 var _nav_panel: PanelContainer
 var _frame_panel: PanelContainer
 var _menu_body: VBoxContainer
@@ -240,6 +241,7 @@ func _build_interface() -> void:
 
 	# Save actions stay reachable even when the compact command rail scrolls.
 	var quick_save := UIStyle.action("快速保存")
+	_quick_save_button = quick_save
 	quick_save.custom_minimum_size.y = 40
 	quick_save.focus_mode = Control.FOCUS_NONE
 	UIStyle.apply_button_icon(quick_save, "save", 16)
@@ -272,7 +274,9 @@ func _resize_frame() -> void:
 	_nav_panel.custom_minimum_size = Vector2(0, 178) if portrait else Vector2(136.0 if compact else 168.0, 0)
 	for button: Button in _nav_buttons.values():
 		button.custom_minimum_size.y = 35 if compact else 40
-	_page_title.add_theme_font_size_override("font_size", 25 if compact else 29)
+	_page_title.add_theme_font_size_override("font_size", 23 if portrait else (25 if compact else 29))
+	_update_menu_chrome()
+
 
 
 func _select_layer(next_layer: String) -> void:
@@ -290,7 +294,7 @@ func _select_layer(next_layer: String) -> void:
 func _on_back_pressed() -> void:
 	UIStyle.haptic_tap()
 	AudioManager.play_sfx("cancel")
-	if _layer in [LAYER_ITEM_TARGET, LAYER_SKILL_TARGET]:
+	if _layer in [LAYER_ITEM_TARGET, LAYER_SKILL_TARGET] or UILayout.is_portrait(self):
 		handle_back()
 	else:
 		close_menu()
@@ -303,7 +307,7 @@ func _refresh() -> void:
 	if not heroes.is_empty() and not heroes.has(_selected_id):
 		_selected_id = str(heroes[0])
 	var room_name := DataDB.room_display_name(GameState.current_room)
-	_header_meta.text = "金币 %d G" % GameState.gold if _narrow else "%s  ·  金币 %d G  ·  探索 %d 室" % [
+	_header_meta.text = "%d G" % GameState.gold if _narrow else "%s  ·  金币 %d G  ·  探索 %d 室" % [
 		room_name,
 		GameState.gold,
 		GameState.visited.size(),
@@ -364,8 +368,20 @@ func _style_nav(button: Button, selected: bool) -> void:
 	button.add_theme_color_override("icon_normal_color", UIStyle.GOLD if selected else UIStyle.TEXT_MUTED)
 
 
+func _update_menu_chrome() -> void:
+	var child_page := UILayout.is_portrait(self) and _layer != LAYER_MAIN
+	_nav_panel.visible = not child_page
+	_quick_save_button.visible = not child_page
+	if _layer == LAYER_ITEM_TARGET:
+		_back_button.text = "返回道具栏"
+	elif _layer == LAYER_SKILL_TARGET:
+		_back_button.text = "返回技能"
+	else:
+		_back_button.text = "返回菜单" if child_page else "退出"
+
+
 func _update_title_and_back() -> void:
-	_back_button.text = "返回道具栏" if _layer == LAYER_ITEM_TARGET else ("返回技能" if _layer == LAYER_SKILL_TARGET else "退出")
+	_update_menu_chrome()
 	match _layer:
 		LAYER_MAIN:
 			_page_title.text = "队伍总览"

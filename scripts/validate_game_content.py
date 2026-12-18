@@ -1788,6 +1788,19 @@ def validate_boss_variant_gating(
                 )
 
 
+def validate_catalog_numbers(data: dict[str, Any], report: Report) -> None:
+    numbers = {}
+    for catalog in ("items", "equipment"):
+        for key, definition in data.get(catalog, {}).items():
+            number = definition.get("originalItemId")
+            if type(number) is not int or number < 1:
+                report.error(f"{catalog}/{key}: expected a positive catalog number (originalItemId)")
+            elif number in numbers:
+                report.error(f"{catalog}/{key}: catalog number {number} is also assigned to {numbers[number]}")
+            else:
+                numbers[number] = key
+
+
 def validate_item_uses(items: dict[str, Any], report: Report) -> None:
     for item_id, item in items.items():
         if not isinstance(item, dict):
@@ -1980,6 +1993,7 @@ def main() -> int:
     args = parser.parse_args()
     report = Report()
     data = load_json(DATA_PATH)
+    validate_catalog_numbers(data, report)
     walk = load_json(WALK_PATH)
     all_rooms = walk.get("rooms", {})
     if not isinstance(all_rooms, dict):

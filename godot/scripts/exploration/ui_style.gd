@@ -595,9 +595,14 @@ static func inventory_tabs(entries: Array, selected: String, changed: Callable) 
 		tab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tab.set_pressed_no_signal(id == selected)
 		tab.disabled = bool(entry.get("disabled", false))
-		tab.add_theme_stylebox_override("normal", _inventory_button_style(Color("222c46"), Color(COPPER, 0.28)))
-		tab.add_theme_stylebox_override("pressed", _inventory_button_style(Color("394462"), GOLD))
-		tab.add_theme_stylebox_override("hover_pressed", _inventory_button_style(Color("394462"), GOLD))
+		tab.add_theme_stylebox_override("normal", _inventory_button_style(Color("222c46"), Color.TRANSPARENT))
+		tab.add_theme_stylebox_override("hover", _inventory_button_style(Color("303a55"), Color.TRANSPARENT))
+		var active := _inventory_button_style(Color("303b58"), GOLD)
+		active.set_border_width_all(0)
+		active.border_width_bottom = 2
+		tab.add_theme_stylebox_override("pressed", active)
+		tab.add_theme_stylebox_override("hover_pressed", active)
+		tab.add_theme_color_override("font_pressed_color", GOLD_BRIGHT)
 		if changed.is_valid():
 			tab.pressed.connect(changed.bind(id))
 		tabs.add_child(tab)
@@ -619,10 +624,11 @@ static func _inventory_label(text_value: String, size: int, ink: Color) -> Label
 
 # Only the growing description wraps. The icon and the action column keep
 # their widths, instead of turning into four stacked rows on a phone.
-static func inventory_row(icon_id: String, title: String, details: String, meta: String, action_button: Button = null) -> PanelContainer:
+static func inventory_row(icon_id: String, title: String, details: String, meta: String, action_button: Button = null, equipped := false) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "InventoryRow"
-	var style := row_style(false, ROW_SOFT, 6)
+	panel.set_meta("item_id", icon_id)
+	var style := row_style(false, Color("303953") if equipped else ROW_SOFT, 6)
 	style.content_margin_left = 7
 	style.content_margin_right = 7
 	style.content_margin_top = 4
@@ -641,11 +647,21 @@ static func inventory_row(icon_id: String, title: String, details: String, meta:
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text.add_theme_constant_override("separation", 1)
 	row.add_child(text)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 6)
+	text.add_child(title_row)
+	var number := DataDB.catalog_item_number(icon_id)
+	if number > 0:
+		var id_label := _inventory_label("#%03d" % number, 12, TEXT_MUTED)
+		id_label.name = "CatalogNumber"
+		id_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title_row.add_child(id_label)
 	var heading := _inventory_label(title, 17, TEXT)
 	heading.add_theme_font_override("font", get_heading_font())
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.tooltip_text = title
-	text.add_child(heading)
+	title_row.add_child(heading)
 	if not details.is_empty():
 		var detail := _inventory_label(details, 15, TEXT_MUTED)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
