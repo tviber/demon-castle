@@ -836,7 +836,7 @@ func _check_restored_enemy_skills() -> void:
 			dread_points += 1
 		if str(interactable.get("encounter", "")).begins_with("event-time-gate-"):
 			duel_points += 1
-	_check(dread_points == 5, "Dread Lord should have five original encounter sprites")
+	_check(dread_points == 5, "Dread Lord should retain all five original trigger records")
 	_check(duel_points == 2, "time-gate guardians should be two separate battles")
 	var post_lines: Array = (DataDB.story.get("cutscenes", {}).get("dracula-post", {}) as Dictionary).get("lines", [])
 	var has_mirror_gates := false

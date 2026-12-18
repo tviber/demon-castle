@@ -540,7 +540,8 @@ func _source_variant_scenes() -> void:
 		match scene:
 			113:
 				_check(dread_count == 5 and dragon_count == 0 and event.is_empty(),
-					"scene 113 should show five Dread Lords and no later guardian")
+					"scene 113 should keep five Dread Lord contact tiles and no later guardian")
+				_check_dread_lord_footprint(variant)
 			114:
 				_check(dread_count == 0 and dragon_count == 0 and str(event.get("flag", "")) == "timeGateDukeDefeated",
 					"scene 114 should show only the duke boss event")
@@ -551,6 +552,44 @@ func _source_variant_scenes() -> void:
 					"scene 115 should show the dragon without the duke event")
 				_check(book_ids.has("orig-book-29") and book_ids.has("orig-book-30"),
 					"scene 115 lost its variant magic-book chests")
+
+
+func _check_dread_lord_footprint(variant: Dictionary) -> void:
+	var markers: Node = _world._marker_layer
+	var actor := markers.get_node_or_null("Encounter_time-gate-dread-lords") as Node2D
+	_check(actor != null and actor.visible and markers.find_children("Encounter_time-gate-dread-lord*", "Node2D", false, false).size() == 1,
+		"five contacts must render just one Dread Lord")
+	var scale_value: float = _world.tile_size
+	if actor != null:
+		var sprite := actor.get_node_or_null("EncounterSprite") as Sprite2D
+		_check(sprite != null, "missing Dread Lord art")
+		if sprite != null:
+			var art_size := sprite.texture.get_size() * sprite.scale
+			_check(is_equal_approx(art_size.x, 5.0 * scale_value) and art_size.y > 4.0 * scale_value,
+				"Dread Lord art should span five columns and grow upward")
+			_check(actor.position.is_equal_approx(Vector2(7.5, 9.0) * scale_value)
+				and is_zero_approx(sprite.position.y + art_size.y * 0.5) and actor.z_index == 0,
+				"Dread Lord feet must align with the bottom contact edge")
+	var rules: RefCounted = _world._rules
+	var saved_tile := GameState.player_tile
+	var saved_direction := GameState.player_direction
+	for x in range(5, 10):
+		rules.bind_room(variant, Vector2i(x, 9), "up")
+		var step: Dictionary = rules.step("up")
+		var hit: Dictionary = step.get("hit", {})
+		var encounter: Dictionary = hit.get("data", {})
+		_check(step.get("kind") == "interaction" and hit.get("tile") == Vector2i(x, 8)
+			and encounter.get("encounter") == "event-dread-lord" and encounter.get("visit_group") == "time-gate-dread-lords",
+			"Dread Lord no longer triggers from below on column %d" % x)
+	GameState.visit_flags["time-gate-dread-lords"] = true
+	_world._room_renderer.refresh_encounter_markers()
+	_check(actor == null or not actor.visible, "defeat left the grouped actor visible")
+	for x in range(5, 10):
+		_check(rules.interaction_at(variant, Vector2i(x, 8)).is_empty(), "victory left a blocked contact tile")
+	GameState.visit_flags.erase("time-gate-dread-lords")
+	_world._room_renderer.refresh_encounter_markers()
+	_check(actor == null or actor.visible, "clearing the visit flag did not restore the grouped actor")
+	rules.bind_room(_world.room, saved_tile, saved_direction)
 
 
 func _services() -> void:

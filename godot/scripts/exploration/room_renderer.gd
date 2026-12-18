@@ -297,6 +297,8 @@ func _rebuild_markers() -> void:
 		if child is LockedDoor or _encounter_markers.has(child):
 			exp._marker_layer.remove_child(child)
 	_encounter_markers.clear()
+	var layouts: Dictionary = exp.room.get("encounter_marker_groups", {})
+	var grouped := {}
 	var interactables_value: Variant = exp.room.get("interactables", [])
 	if interactables_value is Array:
 		var interactables: Array = interactables_value
@@ -325,7 +327,13 @@ func _rebuild_markers() -> void:
 			if type_value == "chest" and not exp._rules.physical_chest(interactable):
 				continue
 			if type_value == "battle":
-				_add_encounter_marker(interactable, interactable.get("tile", []), float(idx) * 1.1)
+				var group := str(interactable.get("visit_group", ""))
+				if layouts.has(group):
+					if not grouped.has(group):
+						grouped[group] = []
+					grouped[group].append(interactable)
+				else:
+					_add_encounter_marker(interactable, interactable.get("tile", []), float(idx) * 1.1)
 				continue
 			if type_value == "dialogue":
 				continue
@@ -333,6 +341,9 @@ func _rebuild_markers() -> void:
 			if marker_tile.x < 0:
 				continue
 			_add_world_prop(marker_tile, type_value, interactable, float(idx) * 1.1)
+	for group: String in grouped:
+		var profile: Dictionary = layouts[group]
+		_add_encounter_group(group, grouped[group], float(profile.get("height_tiles", 0.0)))
 	_rebuild_lock_markers()
 	_add_encounter_marker(exp.room.get("event", {}), exp.room.get("event_tile", []), 0.0)
 	refresh_encounter_markers()
@@ -526,7 +537,35 @@ func _add_world_prop(tile: Vector2i, type_value: String, data: Dictionary, phase
 			exp._animated_props.append({"node": glint, "base_y": -8.0, "amp": 2.5, "speed": 3.0, "phase": phase})
 
 
-func _add_encounter_marker(data: Dictionary, default_tile: Variant, phase: float) -> void:
+# Opt-in visual profiles fold adjacent source records into one actor. The
+# records themselves still drive movement, victory, and room re-entry.
+func _add_encounter_group(id: String, entries: Array, height_tiles: float) -> void:
+	var footprint := Rect2i()
+	var tiles := {}
+	var first: Dictionary = entries[0]
+	var compatible := height_tiles > 0.0 and entries.size() > 1
+	for entry: Dictionary in entries:
+		var cell: Vector2i = exp._rules.tile_from_array(entry.get("tile", []), Vector2i(-1, -1))
+		if cell.x < 0 or cell.y < 0 or entry.get("hiddenMarker", false) \
+				or (entry.get("hotspot", false) and not entry.has("markerTile")) \
+				or entry.get("encounter") != first.get("encounter") \
+				or entry.get("flag") != first.get("flag") \
+				or entry.get("originalDoneEvent") != first.get("originalDoneEvent"):
+			compatible = false
+			break
+		var rect := Rect2i(cell, Vector2i.ONE)
+		footprint = footprint.merge(rect) if footprint.has_area() else rect
+		tiles[cell] = true
+	if compatible and footprint.size.y == 1 and tiles.size() == footprint.size.x:
+		_add_encounter_marker(first, first.get("tile", []), 0.0, footprint, height_tiles, id)
+		return
+	for i in entries.size():
+		var entry: Dictionary = entries[i]
+		_add_encounter_marker(entry, entry.get("tile", []), float(i) * 1.1)
+
+
+func _add_encounter_marker(data: Dictionary, default_tile: Variant, phase: float,
+		footprint := Rect2i(), height_tiles := 0.0, group_id := "") -> void:
 	# Walking into a hotspot and drawing its optional visible actor are separate.
 	# Room snapshots are already filtered to the active original scene.
 	if data.is_empty() or data.get("hiddenMarker", false):
@@ -545,24 +584,36 @@ func _add_encounter_marker(data: Dictionary, default_tile: Variant, phase: float
 	if tex == null:
 		return
 	var marker := Node2D.new()
-	marker.name = "Encounter_" + str(data.get("id", encounter_id))
+	marker.name = "Encounter_" + (str(data.get("id", encounter_id)) if group_id.is_empty() else group_id)
 	marker.position = exp._tile_center(tile)
+	var tile_size: float = exp.tile_size
+	if footprint.has_area():
+		marker.position = Vector2(footprint.position.x + footprint.size.x * 0.5, footprint.end.y) * tile_size
 	exp._marker_layer.add_child(marker)
 	_encounter_markers[marker] = data
-	var aura := _make_ellipse(30.0, 12.0, Color(0.78, 0.16, 0.24, 0.40))
-	aura.position.y = 18.0
+	var floor_width := float(footprint.size.x) * tile_size
+	var floor_y := -3.0 if footprint.has_area() else 18.0
+	var aura := _make_ellipse(floor_width * 0.47 if footprint.has_area() else 30.0,
+		12.0, Color(0.78, 0.16, 0.24, 0.40))
+	aura.position.y = floor_y
 	marker.add_child(aura)
-	var shadow := _make_ellipse(24.0, 8.0, Color(0.0, 0.0, 0.0, 0.48))
-	shadow.position.y = 18.0
+	var shadow := _make_ellipse(floor_width * 0.41 if footprint.has_area() else 24.0,
+		8.0, Color(0.0, 0.0, 0.0, 0.48))
+	shadow.position.y = floor_y
 	marker.add_child(shadow)
 	var sprite := Sprite2D.new()
 	sprite.name = "EncounterSprite"
 	sprite.texture = tex
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.scale = Vector2.ONE * DataDB.enemy_scale(tex, 104.0, 0.14, 1.8)
-	sprite.position.y = -24.0
+	if footprint.has_area():
+		var height := height_tiles * tile_size
+		sprite.scale = Vector2(floor_width, height) / tex.get_size()
+		sprite.position.y = -height * 0.5
+	else:
+		sprite.scale = Vector2.ONE * DataDB.enemy_scale(tex, 104.0, 0.14, 1.8)
+		sprite.position.y = -24.0
+		exp._animated_props.append({"node": sprite, "base_y": -24.0, "amp": 3.0, "speed": 2.6, "phase": phase})
 	marker.add_child(sprite)
-	exp._animated_props.append({"node": sprite, "base_y": -24.0, "amp": 3.0, "speed": 2.6, "phase": phase})
 
 
 func _render_chest(prop_root: Node2D, data: Dictionary) -> void:
