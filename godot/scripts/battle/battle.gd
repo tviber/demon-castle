@@ -950,7 +950,7 @@ func _perform_attack(actor: Dictionary, command: Dictionary) -> void:
 		view.play_attack(_pacing)
 		_lunge_view(view, target_view)
 	await _delay(0.12)
-	var hit := BattleRules.calculate_damage(actor, target, 1.0, false, _rng)
+	var hit := BattleRules.calculate_attack_damage(actor, target, _rng)
 	if bool(hit.get("missed", false)):
 		_log("%s 闪避了 %s 的攻击。" % [
 			str(target.get("name", "敌人")),
@@ -1132,11 +1132,7 @@ func _resolve_damage_skill(actor: Dictionary, skill: Dictionary, target_uid: Str
 			var target_view: Control = target.get("view", null)
 			if hit_index == 0 and kind != "physical":
 				_spawn_cast_aura(target_view, element_color)
-			var hit := BattleRules.calculate_damage(actor, target, power, magic, _rng, str(skill.get("source_element", "")))
-			if bool(hit.get("missed", false)):
-				_log("%s 闪避了攻击。" % str(target.get("name", "敌人")), "system")
-				survivors = true
-				continue
+			var hit := BattleRules.calculate_skill_damage(actor, target, power, magic, _rng, str(skill.get("source_element", "")))
 			var hit_amount := int(hit.get("amount", 1))
 			var hit_critical := bool(hit.get("critical", false))
 			landed[index] = 1
@@ -1415,11 +1411,15 @@ func _perform_enemy_turn(enemy: Dictionary) -> void:
 			enemy_view.play_attack(_pacing)
 		_lunge_view(enemy_view, targets[0].get("view", null))
 		await _delay(0.12)
+	# The data table reserves this physical move name for ordinary attacks.
+	var basic_attack := move_kind == "physical" and str(move.get("name", "")) == str(ENEMY_BASIC_ATTACK.name) and not move.has("originalSkillId")
 	var magic := move_kind == "magic" or move_kind == "drain" or bool(move.get("magic", false))
 	var total_damage := 0
 	var beat := ImpactBeat.new()
 	for target in targets:
-		var hit := BattleRules.calculate_damage(enemy, target, float(move.get("power", 1.0)), magic, _rng, str(move.get("source_element", "")))
+		var hit := BattleRules.calculate_attack_damage(enemy, target, _rng) if basic_attack else BattleRules.calculate_skill_damage(
+			enemy, target, float(move.get("power", 1.0)), magic, _rng, str(move.get("source_element", ""))
+		)
 		if bool(hit.get("missed", false)):
 			_log("%s 闪避了攻击。" % str(target.get("name", "同伴")), "system")
 			continue

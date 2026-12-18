@@ -807,7 +807,7 @@ func _check_restored_enemy_skills() -> void:
 	_check(str(ai_b.get("sequence", [])) == "[\"地狱震魂歌\"]", "split Dracula B lost its original skill sequence")
 	var magic_move: Dictionary = (split_b.get("moves", []) as Array)[0]
 	_check(str(magic_move.get("kind", "")) == "magic" and float(magic_move.get("power", 0.0)) >= 1.5, "hellsong no longer uses original magic power")
-	var hit: Dictionary = BATTLE_RULES.calculate_damage(
+	var hit: Dictionary = BATTLE_RULES.calculate_skill_damage(
 		{"mag": int(split_b.get("mag", 0)), "luck": int(split_b.get("luck", 0))},
 		{"mdef": 174, "hp": 207},
 		float(magic_move.get("power", 1.0)),

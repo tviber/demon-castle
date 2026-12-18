@@ -10,6 +10,7 @@ var errors: Array[String] = []
 func _ready() -> void:
 	_rules()
 	await _equipment_and_scene()
+	await _skill_hit_rules()
 	await _enemy_mp_limit()
 	for message in errors:
 		push_error("COMBAT_NUMBERS_FAIL: " + message)
@@ -27,7 +28,7 @@ func _rules() -> void:
 		var actual := [0, 0, 0]
 		for i in 2000:
 			var roll := oracle.randi_range(0, 99)
-			var hit := RULES.calculate_damage({"atk": 100, "crit": row[0]}, {"def": 10, "dodge": row[1]}, 1.0, false, hit_rng)
+			var hit := RULES.calculate_attack_damage({"atk": 100, "crit": row[0]}, {"def": 10, "dodge": row[1]}, hit_rng)
 			var missed: bool = roll <= row[1]
 			var critical: bool = not missed and oracle.randi_range(0, 99) < row[0]
 			actual[0 if missed else (1 if critical else 2)] += 1
@@ -45,13 +46,13 @@ func _rules() -> void:
 	var a := {"kind": "enemy", "atk": 111, "crit": 100, "mag": 101}
 	var d := {"def": 10, "dodge": -1, "mdef": 13, "resistances": {"fire": 110, "ice": -20, "lightning": 10}}
 	var rng := RULES.new_rng(599)
-	_check(RULES.calculate_damage(a, d, 1.0, false, rng).amount == 242, "enemy heavy strike is integer-truncated 2×")
+	_check(RULES.calculate_attack_damage(a, d, rng).amount == 242, "enemy heavy strike is integer-truncated 2×")
 	a.attack_elements = ["ice", "lightning"]
-	_check(RULES.calculate_damage(a, d, 1.0, false, rng).amount == 266, "weapon elements independently modify the same damage")
+	_check(RULES.calculate_attack_damage(a, d, rng).amount == 266, "weapon elements independently modify the same damage")
 	var before := rng.state
-	_check(RULES.calculate_damage(a, d, 0.9, true, rng, "ice").amount == 108, "spell damage uses original arithmetic and signed weakness")
-	_check(RULES.calculate_damage(a, d, 0.9, true, rng, "fire").amount == -9, "110% fire resistance absorbs damage")
-	_check(RULES.calculate_damage({"mag": 0}, d, 0.9, true, rng).amount == 1, "low spell damage floors to one")
+	_check(RULES.calculate_skill_damage(a, d, 0.9, true, rng, "ice").amount == 108, "spell damage uses original arithmetic and signed weakness")
+	_check(RULES.calculate_skill_damage(a, d, 0.9, true, rng, "fire").amount == -9, "110% fire resistance absorbs damage")
+	_check(RULES.calculate_skill_damage({"mag": 0}, d, 0.9, true, rng).amount == 1, "low spell damage floors to one")
 	_check(before == rng.state, "spells never roll hit/critical/floor")
 	var focused := {"crit": 5, "mag": 101}
 	RULES.apply_source_status(focused, _original_move(146).source_status)
@@ -70,7 +71,7 @@ func _rules() -> void:
 		"a surviving crit slot must not resurrect its overwritten MAG slot")
 
 	var min_rng := RULES.new_rng(41)
-	var hit := RULES.calculate_damage({"atk": 1}, {"def": 0, "dodge": -1}, 1.0, false, min_rng)
+	var hit := RULES.calculate_attack_damage({"atk": 1}, {"def": 0, "dodge": -1}, min_rng)
 	_check(hit.amount in [1, 2, 3], "low physical damage gets original 1–3 floor")
 	var drops := {}
 	var equipment: Array[String] = []
@@ -182,6 +183,59 @@ func _equipment_and_scene() -> void:
 	_check(GameState.effective_hero_stats_for("kong", cursed_mp).mp == 3, "85% reduction uses truncation instead of nearest integer")
 
 
+func _skill_hit_rules() -> void:
+	GameState.new_game()
+	var battle := BATTLE.instantiate()
+	battle.setup("gate-patrol", {"battle_seed": 92, "pacing": 0.05})
+	add_child(battle)
+	battle.finished = true
+	var ally: Dictionary = battle.allies[0]
+	ally.atk = 100
+	ally.crit = 0
+	ally.crit_bonus = 0
+	for enemy: Dictionary in battle.enemies:
+		enemy.hp = 600
+		enemy.max_hp = 600
+		enemy.def = 10
+		enemy.dodge = 99
+		enemy.resistances = {}
+	await battle._perform_attack(ally, {"target_uid": battle.enemies[0].uid})
+	_check(battle.enemies[0].hp == 600, "100% enemy dodge still stops a player basic attack")
+	await battle._resolve_damage_skill(ally, {"kind": "physical", "target": "all-enemies", "hits": 2}, "")
+	for enemy: Dictionary in battle.enemies:
+		_check(enemy.hp == 384, "both physical skill hits land on every 100%-dodge target")
+
+	for actor: Dictionary in battle.allies:
+		actor.hp = 600
+		actor.max_hp = 600
+		actor.def = 10
+		actor.dodge = 99
+		actor.resistances = {}
+	var caster: Dictionary = battle.enemies[0]
+	caster.atk = 100
+	caster.crit = 0
+	caster.ai = {"sequence": ["攻击"]}
+	caster.moves = DataDB.enemies["orig-water-bean"].moves
+	await battle._perform_enemy_turn(caster)
+	_check(battle.allies.all(func(actor): return actor.hp == 600),
+		"a scripted enemy basic attack still misses against 100% dodge")
+
+	caster.ai = {"sequence": ["重剑突刺"]}
+	caster.moves = DataDB.enemies["blood-knight"].moves
+	await battle._perform_enemy_turn(caster)
+	_check(battle.allies.any(func(actor): return actor.hp < 600),
+		"the Blood Knight's physical skill bypasses dodge")
+	for actor: Dictionary in battle.allies:
+		actor.hp = 600
+	caster.ai = {"sequence": ["大地震荡"]}
+	caster.moves = DataDB.enemies["alchemy-golem"].moves
+	await battle._perform_enemy_turn(caster)
+	_check(battle.allies.all(func(actor): return actor.hp == 504),
+		"the Alchemy Golem's physical area skill hits all allies")
+	battle.queue_free()
+	await get_tree().process_frame
+
+
 func _enemy_mp_limit() -> void:
 	GameState.new_game()
 	var battle := BATTLE.instantiate()
@@ -205,6 +259,12 @@ func _enemy_mp_limit() -> void:
 	await battle._perform_enemy_turn(enemy)
 	_check(enemy.hp == 1 and enemy.mp == 0 and battle.allies.any(func(a): return a.hp < 400),
 		"water bean at zero MP must use a normal attack instead of a fourth heal")
+	for ally in battle.allies:
+		ally.hp = 400
+		ally.dodge = 99
+	await battle._perform_enemy_turn(enemy)
+	_check(battle.allies.all(func(ally): return ally.hp == 400),
+		"a skill replaced for insufficient MP remains a dodgeable normal attack")
 	battle.queue_free()
 	await get_tree().process_frame
 

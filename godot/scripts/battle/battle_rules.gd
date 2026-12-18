@@ -157,17 +157,26 @@ static func roll_percent(rng: RandomNumberGenerator, percentage: int) -> bool:
 	return rng.randi_range(0, 99) < percentage
 
 
-static func calculate_damage(attacker: Dictionary, defender: Dictionary, power: float, magic: bool, rng: RandomNumberGenerator = new_rng(), source_element := "") -> Dictionary:
-	var resistances: Dictionary = defender.get("resistances", {})
+static func calculate_attack_damage(attacker: Dictionary, defender: Dictionary, rng: RandomNumberGenerator = new_rng()) -> Dictionary:
+	if roll_percent(rng, dodge_chance(defender)):
+		return {"amount": 0, "critical": false, "missed": true}
+	return _physical_damage(attacker, defender, 1.0, rng)
+
+
+static func calculate_skill_damage(attacker: Dictionary, defender: Dictionary, power: float, magic: bool, rng: RandomNumberGenerator = new_rng(), source_element := "") -> Dictionary:
 	if magic:
+		var resistances: Dictionary = defender.get("resistances", {})
 		# m.java::a(m,ad): multiply and divide in source order. Spell hits
 		# never consume the basic-attack hit, critical, or low-damage rolls.
 		var scaled_mag := int(effective_mag(attacker)) * roundi(power * 100.0) * 120 / 100
 		var raw := maxi(1, (scaled_mag - int(effective_mdef(defender)) * 144) / 100)
 		return {"amount": raw - raw * int(resistances.get(source_element, 0)) / 100, "critical": false}
 
-	if roll_percent(rng, dodge_chance(defender)):
-		return {"amount": 0, "critical": false, "missed": true}
+	return _physical_damage(attacker, defender, power, rng)
+
+
+static func _physical_damage(attacker: Dictionary, defender: Dictionary, power: float, rng: RandomNumberGenerator) -> Dictionary:
+	var resistances: Dictionary = defender.get("resistances", {})
 	var critical := roll_percent(rng, critical_chance(attacker))
 	# i.java passes 3 for a player's heavy strike, 2 for an enemy's.
 	var multiple := (2 if attacker.get("kind", "ally") == "enemy" else 3) if critical else 1

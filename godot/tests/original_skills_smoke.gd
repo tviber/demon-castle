@@ -79,7 +79,7 @@ func _check_walls(battle: Node) -> void:
 
 func _damage(attacker: Dictionary, target: Dictionary, magic: bool) -> int:
 	seed(141)
-	return int(BattleRules.calculate_damage(attacker, target.merged({"dodge": -1}, true), 1.0, magic)["amount"])
+	return int(BattleRules.calculate_skill_damage(attacker, target, 1.0, magic)["amount"])
 
 
 func _check_recovery(battle: Node) -> void:
