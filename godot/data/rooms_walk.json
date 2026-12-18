@@ -12114,7 +12114,96 @@
       ],
       "event_tile": null,
       "display_floor": 2,
-      "display_region": "castle"
+      "display_region": "castle",
+      "entry_patch": {
+        "scene": 25,
+        "flags": [
+          "original-event-80"
+        ],
+        "patches": [
+          [
+            21,
+            5,
+            28
+          ],
+          [
+            21,
+            6,
+            35
+          ],
+          [
+            21,
+            7,
+            42
+          ],
+          [
+            21,
+            8,
+            46
+          ],
+          [
+            20,
+            5,
+            27
+          ],
+          [
+            20,
+            6,
+            34
+          ],
+          [
+            20,
+            7,
+            41
+          ],
+          [
+            20,
+            8,
+            45
+          ],
+          [
+            19,
+            5,
+            43
+          ],
+          [
+            19,
+            6,
+            37
+          ],
+          [
+            19,
+            7,
+            38
+          ]
+        ],
+        "blocks": [
+          [
+            21,
+            8
+          ],
+          [
+            20,
+            6
+          ],
+          [
+            19,
+            8
+          ]
+        ],
+        "scenery": [
+          [
+            "bookcase-left",
+            20,
+            6
+          ],
+          [
+            "bookcase-right",
+            21,
+            6
+          ]
+        ]
+      }
     },
     "gallery-sanctum": {
       "id": "gallery-sanctum",

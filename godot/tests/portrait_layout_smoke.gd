@@ -232,8 +232,8 @@ func check_shop_sales(shop: Control) -> void:
 	var gear := "weapon-kong-moon"
 	var gear_name := str(DataDB.equipment[gear]["name"])
 	var potion_name := str(DataDB.items["potion"]["name"])
-	var potion_price := int(DataDB.items["potion"]["price"]) >> 1
-	var gear_price := int(DataDB.equipment[gear]["price"]) >> 1
+	var potion_price := 24 # Original red potion: 60% of 40.
+	var gear_price := 9000 # Original sword: 60% of 15000.
 	var original_gold := GameState.gold
 	var original_inventory := GameState.inventory.duplicate()
 	var original_bag := GameState.equipment_bag.duplicate()

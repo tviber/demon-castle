@@ -9,6 +9,7 @@ import re
 from collections import defaultdict, deque
 from pathlib import Path
 
+from build_room_scenery import PROFILES
 from scene_snapshot import read_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -351,26 +352,60 @@ def entry_patch(room, scene):
     # Existing thresholds project the source portals to the near edge of the
     # pruned component. Replay the art behind them, not new disconnected paths.
     # (scene, source tile) -> packed atlas index, as for bedroom_switch().
-    atlas = {4: {50: 283, 52: 285, 12: 0}, 10: {1: 131}}[scene["scene"]]
+    atlas = {
+        4: {50: 283, 52: 285, 12: 0},
+        10: {1: 131},
+        25: {16: 27, 17: 28, 24: 34, 25: 35, 32: 41, 33: 42, 40: 45, 41: 46,
+             96: 37, 97: 38, 98: 43},
+    }[scene["scene"]]
     maps = [c for c in scene["script"]["commands"] if c["op"] == "map"]
+    valid_collisions = (0,)
+    if scene["scene"] == 25:
+        # The return-book sprite and scene-entry replay must agree. Ignore
+        # original map commands for the distinct tabletop book (event 22).
+        shelf, = (p for p in scene["sprites"] if p["index"] == 6)
+        trigger, = (c for c in shelf["commands"] if c["op"] == "trigger")
+        event = int(trigger["args"][1])
+        if trigger["guards"] != ["item[39,1]"]:
+            raise ValueError("expected the original return-book item guard")
+        maps = [c for c in maps if c["guards"] == [f"event[{event}]"]]
+        sprite_maps = [c for c in shelf["commands"] if c["op"] == "map"]
+        if not maps or [c["args"] for c in maps] != [c["args"] for c in sprite_maps] or any(
+                c["guards"] != trigger["guards"] for c in sprite_maps):
+            raise ValueError("library shelf movement and entry replay disagree")
+        valid_collisions = (0, 8)
     guard, = {tuple(c["guards"]) for c in maps}
     match = re.fullmatch(r"event\[(\d+)\]", guard[0]) if len(guard) == 1 else None
     if not match:
         raise ValueError(f"unexpected map guard: {guard}")
     event = int(match[1])
-    cells = []
+    cells, blocks, rendered = [], [], {}
     for command in maps:
         layer, x, y, value = map(int, command["args"][1:])
         if layer == 0:
             cells.append([x, y, atlas[value]])
-        elif layer != 2 or value != 0:
+            rendered[x, y] = value
+        elif layer == 2 and value == 8 and value in valid_collisions:
+            blocks.append([x, y])
+        elif layer != 2 or value not in valid_collisions:
             raise ValueError(f"unsupported entry map command: {command}")
     flags = [f"original-event-{event}"]
     for portal in room["exits"]:
         lock = portal.get("unlock", {})
         if lock.get("originalTrigger") == event:
             flags.append(lock["flag"])  # old saves may contain just the lock
-    return {"scene": scene["scene"], "flags": flags, "patches": cells}
+    result = {"scene": scene["scene"], "flags": flags, "patches": cells}
+    if blocks:
+        result["blocks"] = blocks
+    replacement_props = [
+        [family, x, y] for family, (palette, chain, _) in PROFILES.items()
+        if palette == room["atlas_id"]
+        for x, y in sorted(rendered)
+        if all(rendered.get((x, y + i)) == tile for i, tile in enumerate(chain))
+    ]
+    if replacement_props:
+        result["scenery"] = replacement_props
+    return result
 
 
 def place(doc, services, source):
@@ -406,7 +441,7 @@ def place(doc, services, source):
             if event:
                 event["originalSourceScene"] = 114
                 event["source_ref"] = "hotspot:1"
-        if room["primary_scene"] in (4, 10):
+        if room["primary_scene"] in (4, 10, 25):
             scene = next(s for s in source["scenes"] if s["scene"] == room["primary_scene"])
             room["entry_patch"] = entry_patch(room, scene)
         if not assigned:

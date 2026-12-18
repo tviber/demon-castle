@@ -83,6 +83,23 @@ func _reset_paths() -> void:
 			_expect("same-map return uses original facing", GameState.player_direction == "down")
 
 
+const MERCHANT_SHOP := "scene-26-main"
+const OTHER_SHOP := "scene-50-main"
+
+func _exhaust_merchant() -> void:
+	for entry in DataDB.original_services.shops[MERCHANT_SHOP].stock:
+		GameState.flags[GameState.shop_purchase_key(MERCHANT_SHOP, int(entry.original_item_id))] = int(entry.limit)
+	GameState.flags[GameState.shop_purchase_key(OTHER_SHOP, 108)] = 1
+
+
+func _check_merchant_restock(restocked: bool) -> bool:
+	for entry in DataDB.original_services.shops[MERCHANT_SHOP].stock:
+		var key := GameState.shop_purchase_key(MERCHANT_SHOP, int(entry.original_item_id))
+		if int(GameState.flags.get(key, 0)) != (0 if restocked else int(entry.limit)):
+			return false
+	return GameState.flags[GameState.shop_purchase_key(OTHER_SHOP, 108)] == 1
+
+
 func _trial(route: Array) -> void:
 	var scene: int = route[1]
 	var edge: int = route[2]
@@ -104,7 +121,9 @@ func _trial(route: Array) -> void:
 	if not await _battle(route[4]):
 		return
 	_expect("fight starts on original outside hotspot", _where("orig-74", scene, edge, 7) and not GameState.flags.get(event_key, false))
+	_exhaust_merchant()
 	main._on_battle_finished({"fled": true})
+	_expect("trying to flee does not restock", _check_merchant_restock(false))
 	if not await _walk("D", "orig-74", scene, edge, 8):
 		return
 	_expect("failed attempt keeps the guard, event and mission available",
@@ -113,7 +132,8 @@ func _trial(route: Array) -> void:
 	if not await _battle(route[4]):
 		return
 	var gold := GameState.gold
-	main._on_battle_finished({"victory": true})
+	main._on_battle_finished({"victory": true, "encounter_id": route[4]})
+	_expect("trial victory restocks the merchant, not other shops", _check_merchant_restock(true))
 	_expect("source victory records mission and flag without remake gold bonus",
 		GameState.flags.get(event_key, false) and GameState.mission_state(mission) == 2 and GameState.gold == gold)
 	_expect("post-Dracula trial victory does not return to ending or title",
@@ -155,7 +175,9 @@ func _real_gate() -> void:
 	await _tap(KEY_UP)
 	if not await _battle("event-dread-lord"):
 		return
-	main._on_battle_finished({"victory": true})
+	_exhaust_merchant()
+	main._on_battle_finished({"victory": true, "encounter_id": "event-dread-lord"})
+	_expect("first guardian victory restocks the merchant", _check_merchant_restock(true))
 	_expect("victory clears all five sprites only for this visit", GameState.visit_flags.has("time-gate-dread-lords") and
 		world._interaction_at(Vector2i(5, 8)).is_empty() and world._interaction_at(Vector2i(9, 8)).is_empty())
 	if not await _walk("UU", "orig-74", 113, 7, 7):
@@ -187,8 +209,14 @@ func _real_gate() -> void:
 		return
 	if await _walk("U".repeat(15), "orig-74", 113, 7, 9):
 		await _tap(KEY_UP)
-		await _battle("event-dread-lord")
-		main._on_battle_finished({"fled": true})
+		if await _battle("event-dread-lord"):
+			_exhaust_merchant()
+			main._on_battle_finished({"victory": true, "encounter_id": "event-dread-lord"})
+			_expect("repeated guardian victory restocks again and survives reload",
+				_check_merchant_restock(true) and GameState.load_game() and _check_merchant_restock(true))
+			_exhaust_merchant()
+			main._on_battle_finished({"victory": true, "encounter_id": "event-dread-lord"})
+			_expect("same encounter without a maze boss event cannot restock", _check_merchant_restock(false))
 
 
 func _battle(id: String) -> bool:

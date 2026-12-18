@@ -19,6 +19,37 @@ def main():
     game = read_data("game_data.json")
     rooms = read_data("rooms_walk.json")["rooms"]
     catalog = game["items"] | game["equipment"]
+    # Numeric effect operands for the source-backed restorative/fruit items.
+    source_stats = {2: "hp", 4: "mp", 6: "atk", 7: "mag", 10: "spd"}
+    for item in game["items"].values():
+        if "originalItemId" not in item:
+            continue
+        row = source["tables"]["items"][str(item["originalItemId"])]
+        assert item["price"] == row["price"], (item["id"], "catalog price")
+        if not item.get("use"):
+            continue
+        mode, target, hp_kind, hp, mp_kind, mp, *extra = row["properties"]
+        recipient = "all-allies" if target == 37 else "ally"
+        if mode == 7:
+            expected = {"kind": "fruit", "target": recipient,
+                        "bonus": {source_stats[attr]: amount
+                                  for attr, amount in zip(extra[::2], extra[1::2], strict=True)}}
+        elif mode == 5:
+            expected = {"kind": "revive", "target": recipient, "power": hp / 100}
+        elif hp and mp:
+            assert hp_kind == mp_kind == 2, item["id"]
+            expected = {"kind": "bless" if recipient == "all-allies" else "restore",
+                        "target": recipient, "hp_pct": hp / 100, "mp_pct": mp / 100}
+        else:
+            amount, kind = (hp, hp_kind) if hp else (mp, mp_kind)
+            assert kind in (1, 2), item["id"]
+            if kind == 1:
+                expected = {"kind": "heal" if hp else "mana", "target": recipient, "power": amount}
+            else:
+                expected = {"kind": "restore", "target": recipient,
+                            "hp_pct" if hp else "mp_pct": amount / 100}
+        assert item["use"] == expected, (item["id"], item["use"], expected)
+
     enemies = game["enemies"]
     cutscenes = game["story"]["cutscenes"]
     checked = 0

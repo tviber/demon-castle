@@ -143,7 +143,7 @@ func _rebuild_room(preserve_roamers: bool = false) -> void:
 	exp._room_sprite.texture = DataDB.scene_art(str(exp.room.get("background", "")))
 	exp._room_sprite.position = Vector2.ZERO
 	_scenery.rebuild(exp.room, exp._room_sprite.texture)
-	_scenery.apply_map_patches(exp._rules.patches())
+	_scenery.apply_map_patches(exp._rules.patches(), exp._rules.scene_scenery())
 
 	_rebuild_markers()
 	if preserve_roamers:
@@ -198,7 +198,7 @@ func _rebuild_tile_patches() -> void:
 	if cells == _drawn_cells and (cells.is_empty() or is_instance_valid(_maze_tiles)):
 		return
 	_drawn_cells = cells
-	_scenery.apply_map_patches(cells)
+	_scenery.apply_map_patches(cells, exp._rules.scene_scenery())
 	if is_instance_valid(_maze_tiles):
 		_maze_tiles.get_parent().remove_child(_maze_tiles)
 		_maze_tiles.queue_free()

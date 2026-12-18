@@ -12,6 +12,9 @@ func _ready() -> void:
 	_check_starting_and_class_restricted_equipment()
 	_check_restorative_and_save_alias()
 	_check_fruits()
+	_check_experience_settlement()
+	await _check_original_recovery_rounding()
+	await _check_full_restore_above_9999()
 	await _check_battle_fruit()
 	GameState.clear_save()
 	for failure in failures:
@@ -78,8 +81,8 @@ func _check_restorative_and_save_alias() -> void:
 	kong["hp"] = 1
 	kong["mp"] = 0
 	_check(GameState.use_item_on_hero("golden-potion", "kong")["ok"], "Single-target restorative failed")
-	_check(kong["hp"] == 1 + roundi(0.6 * float(stats["hp"])), "Golden potion did not restore 60% max HP")
-	_check(kong["mp"] == roundi(0.6 * float(stats["mp"])), "Golden potion did not restore 60% max MP")
+	_check(kong["hp"] == 1 + int(stats["hp"]) * 60 / 100, "Golden potion did not restore 60% max HP")
+	_check(kong["mp"] == int(stats["mp"]) * 60 / 100, "Golden potion did not restore 60% max MP")
 	_check(GameState.item_count("golden-potion") == 0, "Successful golden potion use did not consume the item")
 	var saved: Dictionary = JSON.parse_string(GameState.export_save_json())
 	saved["version"] = 2
@@ -135,6 +138,118 @@ func _check_fruits() -> void:
 	GameState.inventory["wood-key"] = 1
 	_check(not GameState.use_item_on_hero("wood-key", "helen")["ok"] and GameState.item_count("wood-key") == 1,
 		"Story key became usable as a consumable")
+
+
+func _check_experience_settlement() -> void:
+	GameState.new_game()
+	var kong: Dictionary = GameState.party["kong"]
+	var helen: Dictionary = GameState.party["helen"]
+	_check(GameState.character_level_cap("kong") == 25 and GameState.character_level_cap("helen") == 25
+		and GameState.character_level_cap("william") == 20 and GameState.character_level_cap("simpe") == 20
+		and GameState.character_level_cap("barbara") == 20 and GameState.character_level_cap("asura") == 25,
+		"source fighter growth table caps changed")
+	var levels := GameState.add_experience(140)
+	_check(levels.size() == 2 and kong.level == 2 and kong.xp == 30 and helen.level == 2 and helen.xp == 30,
+		"one battle must level up each hero at most once, taking the previous threshold remainder")
+	GameState.add_experience(45)
+	_check(kong.level == 3 and kong.xp == 0, "remainder did not count toward the next level")
+	kong.level = 24
+	var last_threshold := GameState.xp_for_next_level(24, "kong")
+	GameState.add_experience(last_threshold + 14)
+	_check(kong.level == 25 and kong.xp == 14, "reaching the table cap lost earned remainder")
+	var william := GameState.recruit_hero("william", 22)
+	william.xp = 123
+	_check(GameState._apply_save_payload(GameState._build_save_payload().duplicate(true))
+		and GameState.party.william.level == 22 and GameState.party.william.xp == 123,
+		"legacy over-cap role did not survive save/load")
+	GameState.add_experience(50000)
+	_check(GameState.party.william.level == 22 and GameState.party.william.xp == 123
+		and GameState.party.kong.level == 25 and GameState.party.kong.xp == 14,
+		"cap removed existing progress or allowed further experience")
+
+
+func _check_original_recovery_rounding() -> void:
+	GameState.new_game()
+	var kong: Dictionary = GameState.party["kong"]
+	kong["fruit_bonus"] = {"hp": 5, "mp": 5}
+	var stats := GameState.effective_hero_stats("kong")
+	_check(stats.hp == 53 and stats.mp == 29, "recovery fixture lost odd maxima")
+	GameState.inventory["golden-potion"] = 2
+	GameState.inventory["revive-candle"] = 2
+	GameState.inventory["orig-item-110"] = 2
+	kong.hp = 1
+	kong.mp = 0
+	_check(GameState.use_item_on_hero("golden-potion", "kong").ok and kong.hp == 32 and kong.mp == 17,
+		"field golden potion rounded 60% up")
+	kong.hp = 0
+	_check(GameState.use_item_on_hero("revive-candle", "kong").ok and kong.hp == 10,
+		"field revival potion rounded 20% up")
+	kong.hp = 1
+	kong.mp = 0
+	_check(GameState.use_item_on_hero("orig-item-110", "kong").ok and kong.hp == 27 and kong.mp == 14,
+		"field party restoration rounded 50% up")
+
+	kong.hp = 1
+	kong.mp = 0
+	var battle := BATTLE.instantiate()
+	battle.setup("gate-patrol", {"pacing": 0.05})
+	add_child(battle)
+	battle.finished = true
+	var actor: Dictionary = battle.allies[1]
+	var target: Dictionary = battle.allies[0]
+	await battle._perform_item(actor, "golden-potion", target.uid)
+	_check(target.hp == 32 and target.mp == 17 and GameState.item_count("golden-potion") == 0,
+		"battle golden potion did not match field rounding")
+	target.hp = 0
+	await battle._perform_item(actor, "revive-candle", target.uid)
+	_check(target.hp == 10 and GameState.item_count("revive-candle") == 0,
+		"battle revival potion did not match field rounding")
+	target.hp = 0
+	await battle._resolve_revive_skill(DataDB.skills["blessing"], target.uid)
+	_check(target.hp == 10, "battle Blessing did not match field rounding")
+	target.hp = 40
+	await battle._resolve_revive_skill(DataDB.skills["blessing"], target.uid)
+	_check(target.hp == 40, "battle Blessing lowered the HP of a living target")
+	target.hp = 1
+	target.mp = 0
+	await battle._perform_item(actor, "orig-item-110", target.uid)
+	_check(target.hp == 27 and target.mp == 14 and GameState.item_count("orig-item-110") == 0,
+		"battle party restoration did not match field rounding")
+	battle.queue_free()
+	await get_tree().process_frame
+
+
+func _check_full_restore_above_9999() -> void:
+	GameState.new_game()
+	var kong: Dictionary = GameState.party["kong"]
+	kong.fruit_bonus = {"hp": 12000, "mp": 12000}
+	kong.hp = 1
+	kong.mp = 1
+	GameState.inventory["holy-water"] = 3
+	GameState.inventory["orig-item-109"] = 3
+	_check(GameState.use_item_on_hero("holy-water", "kong").ok and kong.hp == 12048 and kong.mp == 1,
+		"field holy water failed to restore 100% HP or changed MP")
+	_check(not GameState.use_item_on_hero("holy-water", "kong").ok and GameState.item_count("holy-water") == 2,
+		"field holy water was spent for an MP-only deficit")
+	_check(GameState.use_item_on_hero("orig-item-109", "kong").ok and kong.mp == 12024,
+		"field tears failed to restore 100% MP")
+	kong.hp = 1
+	kong.mp = 1
+	var battle := BATTLE.instantiate()
+	battle.setup("gate-patrol", {"pacing": 0.05})
+	add_child(battle)
+	battle.finished = true
+	var actor: Dictionary = battle.allies[1]
+	var target: Dictionary = battle.allies[0]
+	await battle._perform_item(actor, "holy-water", target.uid)
+	_check(target.hp == 12048 and target.mp == 1, "battle holy water failed to restore 100% HP")
+	await battle._perform_item(actor, "holy-water", target.uid)
+	_check(GameState.item_count("holy-water") == 1, "battle holy water was spent for an MP-only deficit")
+	await battle._perform_item(actor, "orig-item-109", target.uid)
+	_check(target.mp == 12024 and GameState.item_count("orig-item-109") == 1,
+		"battle tears failed to restore 100% MP")
+	battle.queue_free()
+	await get_tree().process_frame
 
 
 func _check_battle_fruit() -> void:
