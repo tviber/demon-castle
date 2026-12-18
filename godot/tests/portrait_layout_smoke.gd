@@ -186,6 +186,31 @@ func check_equipment_tabs(menu: Control) -> void:
 	var heroes := menu.find_child("HeroTabs", true, false) as Control
 	var categories := menu.find_child("EquipmentTabs", true, false) as Control
 	assert(is_instance_valid(heroes) and is_instance_valid(categories))
+	assert(not menu._nav_panel.visible and not menu._quick_save_button.visible)
+	check_bounds(button_in(menu, "返回菜单"))
+	var frame_rect: Rect2 = menu._frame_panel.get_global_rect()
+	var list_rect: Rect2 = menu._workspace.get_global_rect()
+	assert(list_rect.size.y >= frame_rect.size.y * 0.60, str(list_rect, frame_rect))
+	var last := 0
+	var current_id := str(GameState.party.kong.equipment.weapon)
+	assert(menu._content_box.get_child(0).get_meta("item_id") == current_id)
+	for row in menu._content_box.get_children():
+		if row == menu._content_box.get_child(0) or not row.has_meta("item_id"):
+			continue  # the current item has its own slot, independent of the bag order
+		var id := str(row.get_meta("item_id"))
+		assert(id != current_id)
+		var number := DataDB.catalog_item_number(id)
+		assert(number > last)
+		last = number
+	assert(last > 0)
+	print("PORTRAIT_EQUIPMENT_LIST_RATIO=", list_rect.size.y / frame_rect.size.y)
+	var large_size := get_window().size
+	get_window().size = Vector2i(412, 915)
+	await sample("compact-equipment-412")
+	check_bounds(button_in(menu, "返回菜单"))
+	assert(menu._workspace.size.y >= 260)
+	get_window().size = large_size
+	await sample("compact-equipment-restored")
 	assert(not menu._workspace.is_ancestor_of(heroes) and not menu._workspace.is_ancestor_of(categories))
 	for button: Button in heroes.find_children("*", "Button", true, false):
 		check_bounds(button)
@@ -221,6 +246,9 @@ func check_equipment_tabs(menu: Control) -> void:
 	assert(items_tab.has_focus() and categories == menu.find_child("EquipmentTabs", true, false))
 	assert(menu._layer == "items")
 	assert(not menu._workspace.is_ancestor_of(menu.find_child("EquipmentTabs", true, false)))
+	click(button_in(menu, "返回菜单"))
+	await sample("compact-menu-return")
+	assert(menu._layer == "main" and menu._nav_panel.visible)
 	assert(GameState._apply_save_payload(old))
 
 
@@ -337,8 +365,6 @@ func check_shop_sales(shop: Control) -> void:
 	assert(not shop._quantity_modal.visible and not GameState.inventory.has("potion"))
 	assert(GameState.gold == original_gold + 4 * potion_price and trades[0] == 2)
 	await sample("sell-single")
-	click(button_in(shop._category_tabs, "武器"))
-	await sample("sell-weapons-tab")
 	click(shop_sale_button(shop, gear_name))
 	await sample("sell-gear")
 	click(shop._quantity_all)
@@ -390,13 +416,15 @@ func check_compact_merchant(shop: Control) -> void:
 	var fruit := str(DataDB.original_item_target(17)["target_id"])
 	var sword := str(DataDB.original_item_target(151)["target_id"])
 	GameState.inventory.erase(fruit)
+	GameState.inventory["potion"] = 1
+	GameState.equipment_bag[sword] = 1
 	shop.open_shop("orig-51", "all", "商店精灵", "scene-51-main")
 	await sample("compact-shop-before-buy")
-	for tab_bar in [shop._mode_tabs, shop._category_tabs]:
-		assert(not shop._scroll.is_ancestor_of(tab_bar))
-		for tab: Button in tab_bar.find_children("*", "Button", true, false):
-			assert(tab.size.y >= 44)
-			check_bounds(tab)
+	assert(shop.find_child("ShopCategoryTabs", true, false) == null)
+	assert(not shop._scroll.is_ancestor_of(shop._mode_tabs))
+	for tab: Button in shop._mode_tabs.find_children("*", "Button", true, false):
+		assert(tab.size.y >= 44)
+		check_bounds(tab)
 	var fruit_row := merchant_row(shop, fruit)
 	var before_rect: Rect2 = shop._scroll.get_global_rect()
 	var before_height := fruit_row.size.y
@@ -404,20 +432,29 @@ func check_compact_merchant(shop: Control) -> void:
 	await sample("compact-shop-after-buy")
 	assert(GameState.gold == 681292 and GameState.item_count(fruit) == 1)
 	check_balance(shop)
-	assert(shop._category == "items")
 	assert(shop._scroll.get_global_rect().is_equal_approx(before_rect))
 	assert(is_equal_approx(merchant_row(shop, fruit).size.y, before_height))
 	assert(merchant_row(shop, fruit).find_children("*", "Label", true, false).any(
 		func(label: Label) -> bool: return "持有 1" in label.text))
 	assert("540000 G" in shop._feedback.text)
-	click(button_in(shop._category_tabs, "武器"))
 	await sample("compact-shop-cant-afford")
 	var sword_button := button_in(merchant_row(shop, sword), "金币不足")
+	shop._scroll.ensure_control_visible(sword_button)
+	shop._scroll.scroll_vertical += 6
+	await sample("compact-shop-sword")
 	assert(sword_button.disabled)
 	var prior := GameState.gold
 	var owned := int(GameState.equipment_bag.get(sword, 0))
 	click(sword_button)
 	assert(GameState.gold == prior and int(GameState.equipment_bag.get(sword, 0)) == owned)
+	click(button_in(shop._mode_tabs, "卖出"))
+	await sample("compact-mixed-sale")
+	assert(is_instance_valid(merchant_row(shop, "potion")) and is_instance_valid(merchant_row(shop, sword)))
+	var last := 0
+	for row in shop._stock_list.get_children():
+		var number := DataDB.catalog_item_number(str(row.get_meta("item_id")))
+		assert(number > last)
+		last = number
 	click(button_in(shop, "离开商店"))
 	GameState.gold = old_gold
 	GameState.inventory = old_bag
@@ -615,11 +652,13 @@ func run() -> void:
 	assert(world._overlay_open and world._active_overlay._menu_columns.vertical)
 	window.set_meta("test_dpi", 460)
 	window.size = Vector2i(922, 2048)
-	GameState.inventory = {"potion": 2, "golden-potion": 1}
+	GameState.inventory = {"golden-potion": 1, "potion": 2}
 	world._active_overlay._select_layer("items")
 	await sample("items")
 	var menu: Control = world._active_overlay
 	check_items(menu)
+	assert(str(menu._content_box.get_child(0).get_meta("item_id")) == "potion")
+	assert(menu._content_box.find_child("CatalogNumber", true, false).text == "#006")
 	window.size = Vector2i(1280, 720)
 	await sample("items-landscape")
 	check_items(menu)
@@ -649,6 +688,8 @@ func run() -> void:
 		menu._workspace.scroll_vertical += 6
 		await sample("scroll-" + caption)
 		check_bounds(action)
+	click(button_in(menu, "返回菜单"))
+	await sample("party-settings-return")
 	click(button_in(menu, "地图"))
 	await sample("menu-map")
 	map = world._active_overlay

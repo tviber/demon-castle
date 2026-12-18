@@ -45,28 +45,15 @@ func _build_main_overview() -> void:
 
 
 func _build_items_view() -> void:
-	var consumables: Array[String] = []
-	var key_items: Array[String] = []
-	for raw_id in GameState.inventory:
-		var item_id := str(raw_id)
+	var any := false
+	for item_id in DataDB.sorted_item_ids(GameState.inventory.keys()):
 		var item: Dictionary = DataDB.items.get(item_id, {})
 		if item.is_empty() or GameState.item_count(item_id) <= 0:
 			continue
-		if str(item.get("category", "")) == "consumable" and item.has("use"):
-			consumables.append(item_id)
-		else:
-			key_items.append(item_id)
-
-	exp._content_box.add_child(UIStyle.make_heading("消耗品", 17, UIStyle.GOLD_BRIGHT))
-	if consumables.is_empty():
-		exp._content_box.add_child(UIStyle.make_label("背包中暂无可用消耗品。", 15, UIStyle.TEXT_MUTED))
-	for item_id in consumables:
-		_add_item_row(item_id, true)
-
-	if not key_items.is_empty():
-		exp._content_box.add_child(UIStyle.make_heading("重要物品与圣印", 17, UIStyle.GOLD_BRIGHT))
-		for item_id in key_items:
-			_add_item_row(item_id, false)
+		any = true
+		_add_item_row(item_id, str(item.get("category", "")) == "consumable" and item.has("use"))
+	if not any:
+		exp._content_box.add_child(UIStyle.make_label("背包中暂无道具。", 15, UIStyle.TEXT_MUTED))
 
 
 func _add_item_row(item_id: String, usable: bool) -> void:
@@ -136,14 +123,18 @@ func _build_equipment_view() -> void:
 	var current_id := str(equipped.get(slot, ""))
 	var current: Dictionary = DataDB.equipment.get(current_id, {})
 
-	exp._content_box.add_child(UIStyle.make_heading("当前装备", 17, UIStyle.GOLD_BRIGHT))
+	var spare_count := int(GameState.equipment_bag.get(current_id, 0))
+	var current_status := "当前装备"
+	if spare_count > 0:
+		current_status += "\n备用 ×%d" % spare_count
 	exp._content_box.add_child(UIStyle.inventory_row(
-		current_id, str(current.get("name", "未装备")), exp._equipment_detail_text(current), ""
+		current_id, str(current.get("name", "未装备")), exp._equipment_detail_text(current), current_status, null, true
 	))
-	exp._content_box.add_child(UIStyle.make_heading("可更换装备", 17, UIStyle.GOLD_BRIGHT))
+	exp._content_box.add_child(UIStyle.make_label("可更换装备", 15, UIStyle.TEXT_MUTED))
 	var any := false
-	for raw_eq_id in DataDB.equipment:
-		var eq_id := str(raw_eq_id)
+	for eq_id in DataDB.sorted_item_ids(GameState.equipment_bag.keys()):
+		if eq_id == current_id:
+			continue
 		var count := int(GameState.equipment_bag.get(eq_id, 0))
 		var piece: Dictionary = DataDB.equipment.get(eq_id, {})
 		if count <= 0 or piece.is_empty() or UIStyle.inventory_category("equipment", piece) != slot or not DataDB.equipment_allowed(hero_id, eq_id):
@@ -154,9 +145,8 @@ func _build_equipment_view() -> void:
 		var parts: PackedStringArray = []
 		for change in changes:
 			parts.append("%s %+d%s" % [change["label"], int(change["value"]), change.get("suffix", "")])
-		var comparison := "属性不变" if parts.is_empty() else "换装后  %s" % "  ".join(parts)
-		var action := UIStyle.inventory_action("已装备" if eq_id == current_id else "装备")
-		action.disabled = eq_id == current_id
+		var comparison := "属性不变" if parts.is_empty() else "换装：%s" % "  ".join(parts)
+		var action := UIStyle.inventory_action("装备")
 		action.pressed.connect(exp._equip_from_row.bind(eq_id, hero_id, slot, exp._inventory_view_serial))
 		exp._content_box.add_child(UIStyle.inventory_row(
 			eq_id, str(piece.get("name", eq_id)), comparison if detail.is_empty() else "%s\n%s" % [detail, comparison], "×%d" % count, action

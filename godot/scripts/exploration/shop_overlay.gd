@@ -18,10 +18,8 @@ var _shop_mode := "all"
 var _shop_ref := ""
 var _scene_id := -1
 var _selling := false
-var _category := "items"
 var _mode_button: Button
 var _mode_tabs: VBoxContainer
-var _category_tabs: VBoxContainer
 var _scroll: ScrollContainer
 var _shop_panel: Control
 var _quantity_modal: Control
@@ -57,7 +55,6 @@ func open_shop(room_id: String = "", shop_mode: String = "all", title_text: Stri
 	_shop_ref = shop_ref
 	_selling = false
 	_shop_mode = shop_mode if not shop_mode.is_empty() else "all"
-	_category = _default_category(_purchase_rows())
 	if _title_label != null:
 		if not title_text.is_empty():
 			_title_label.text = title_text
@@ -103,9 +100,6 @@ func _build_interface() -> void:
 	_mode_tabs = VBoxContainer.new()
 	_mode_tabs.name = "ShopModeTabs"
 	content.add_child(_mode_tabs)
-	_category_tabs = VBoxContainer.new()
-	_category_tabs.name = "ShopCategoryTabs"
-	content.add_child(_category_tabs)
 	content.add_child(UIStyle.indigo_rule())
 
 	var scroll := ScrollContainer.new()
@@ -130,17 +124,6 @@ func _set_mode(mode: String) -> void:
 	if not _sale_offer.is_empty() or (mode == "sell") == _selling:
 		return
 	_selling = mode == "sell"
-	var rows := _sell_rows() if _selling else _purchase_rows()
-	if not rows.any(func(row: Dictionary) -> bool: return _row_category(row) == _category):
-		_category = _default_category(rows)
-	_feedback.text = ""
-	_refresh(false)
-
-
-func _set_category(category: String) -> void:
-	if not _sale_offer.is_empty() or category == _category or category not in ["weapon", "armor", "relic", "items"]:
-		return
-	_category = category
 	_feedback.text = ""
 	_refresh(false)
 
@@ -166,17 +149,8 @@ func _sell_rows() -> Array:
 	return rows
 
 
-func _row_category(row: Dictionary) -> String:
-	var kind := str(row.get("kind", "item"))
-	var catalog := DataDB.equipment if kind == "equipment" else DataDB.items
-	return UIStyle.inventory_category(kind, catalog.get(str(row.get("target_id", row.get("id", ""))), {}))
-
-
-func _default_category(rows: Array) -> String:
-	for category in ["items", "weapon", "armor", "relic"]:
-		if rows.any(func(row: Dictionary) -> bool: return _row_category(row) == category):
-			return category
-	return "items"
+func _row_id(row: Dictionary) -> String:
+	return str(row.get("target_id", row.get("id", "")))
 
 
 func _refresh(preserve_scroll := true) -> void:
@@ -188,15 +162,15 @@ func _refresh(preserve_scroll := true) -> void:
 	_rebuild_tabs()
 	UIStyle.clear_children(_stock_list)
 	var rows := _sell_rows() if _selling else _purchase_rows()
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return DataDB.catalog_item_precedes(_row_id(a), _row_id(b)))
 	for row in rows:
-		if _row_category(row) != _category:
-			continue
 		if _selling:
 			_add_sale_row(row)
 		else:
 			_add_purchase_row(row)
 	if _stock_list.get_child_count() == 0:
-		_stock_list.add_child(UIStyle.make_label("没有可卖的此类物品。" if _selling else "本店暂无此类商品。", 15, UIStyle.TEXT_MUTED))
+		_stock_list.add_child(UIStyle.make_label("没有可卖的物品。" if _selling else "本店暂无商品。", 15, UIStyle.TEXT_MUTED))
 	_scroll.scroll_vertical = scroll_position
 	_restore_scroll.call_deferred(_view_serial, scroll_position)
 
@@ -212,12 +186,9 @@ func _rebuild_tabs() -> void:
 	if _mode_tabs.get_child_count() == 0:
 		var entries := [{"id": "buy", "label": "购买"}, {"id": "sell", "label": "卖出"}]
 		_mode_tabs.add_child(UIStyle.inventory_tabs(entries, selected_mode, _set_mode))
-	if _category_tabs.get_child_count() == 0:
-		_category_tabs.add_child(UIStyle.inventory_tabs(UIStyle.inventory_categories(), _category, _set_category))
 	var mode_bar := _mode_tabs.get_child(0) as HBoxContainer
 	_mode_button = mode_bar.get_child(0 if _selling else 1) as Button
 	UIStyle.select_inventory_tab(mode_bar, selected_mode)
-	UIStyle.select_inventory_tab(_category_tabs.get_child(0) as HBoxContainer, _category)
 
 
 func _description(kind: String, definition: Dictionary) -> String:

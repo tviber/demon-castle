@@ -1787,14 +1787,14 @@ func _present_result(kind: String) -> void:
 			var equipment: Array = rewards.get("equipment", [])
 			if not drops.is_empty() or not equipment.is_empty():
 				var drop_parts: Array[String] = []
-				for item_id_variant in drops.keys():
-					var item_id := str(item_id_variant)
-					var item_def: Dictionary = DataDB.items.get(item_id, {})
-					drop_parts.append("%s ×%d" % [str(item_def.get("name", item_id)), int(drops[item_id_variant])])
-				for equipment_id_variant in equipment:
-					var equipment_id := str(equipment_id_variant)
-					var equipment_def: Dictionary = DataDB.equipment.get(equipment_id, {})
-					drop_parts.append(str(equipment_def.get("name", equipment_id)))
+				var totals := drops.duplicate()
+				for id in equipment:
+					totals[id] = int(totals.get(id, 0)) + 1
+				for id in DataDB.sorted_item_ids(totals.keys()):
+					var definition: Dictionary = DataDB.items.get(id, DataDB.equipment.get(id, {}))
+					var caption := str(definition.get("name", id))
+					var count := int(totals[id])
+					drop_parts.append("%s ×%d" % [caption, count] if count > 1 or drops.has(id) else caption)
 				body += "[center][color=#9fb8c8]掉落：%s[/color][/center]" % "、".join(drop_parts)
 		"scripted_defeat":
 			title = "黑夜吞噬"

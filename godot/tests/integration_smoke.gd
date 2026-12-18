@@ -1,6 +1,5 @@
 extends Node
 
-const UI_STYLE = preload("res://scripts/exploration/ui_style.gd")
 const SHOP_OVERLAY = preload("res://scripts/exploration/shop_overlay.gd")
 const PRAYER_OVERLAY = preload("res://scripts/exploration/prayer_overlay.gd")
 const BATTLE_RULES = preload("res://scripts/battle/battle_rules.gd")
@@ -296,14 +295,18 @@ func _check_shop_prices() -> void:
 		shop.open_shop(room, "all", "", ref)
 		var stock := DataDB.shop_stock_for_room(room, scene, ref)
 		_check(stock.resolved_stock_count == expected[scene].size(), "incorrect stock: " + ref)
+		var expected_numbers: Array = expected[scene].keys()
+		expected_numbers.sort()
+		var listed_numbers: Array = []
+		for row in shop._stock_list.get_children():
+			listed_numbers.append(DataDB.catalog_item_number(str(row.get_meta("item_id", ""))))
+		_check(listed_numbers == expected_numbers, "merchant list must sort mixed stock by catalog number")
 		for original_id in expected[scene]:
 			var target := DataDB.original_item_target(original_id)
 			var id: String = target.target_id
 			var price: int = expected[scene][original_id]
 			var bag := GameState.equipment_bag if target.kind == "equipment" else GameState.inventory
 			var before := int(bag.get(id, 0))
-			var catalog := DataDB.equipment if target.kind == "equipment" else DataDB.items
-			shop._set_category(UI_STYLE.inventory_category(target.kind, catalog[id]))
 			_check(shop._stock_list.find_children("*", "Label", true, false).any(
 				func(l): return l.text == "%d G" % price), "incorrect displayed price: " + id)
 			GameState.gold = price - 1

@@ -561,6 +561,29 @@ func canonical_item_id(item_id: String) -> String:
 	return str(aliases.get(item_id, item_id))
 
 
+# Use the shared, source catalog number, not dictionary insertion order.
+func catalog_item_number(id: String) -> int:
+	var key := canonical_item_id(id)
+	var definition: Dictionary = equipment.get(key, items.get(key, {}))
+	return int(definition.get("originalItemId", 0))
+
+
+func catalog_item_precedes(left: String, right: String) -> bool:
+	var a := catalog_item_number(left)
+	var b := catalog_item_number(right)
+	if a != b:
+		return a > 0 and (b <= 0 or a < b)
+	return left < right
+
+
+func sorted_item_ids(ids: Array) -> Array[String]:
+	var result: Array[String] = []
+	for id in ids:
+		result.append(str(id))
+	result.sort_custom(catalog_item_precedes)
+	return result
+
+
 func equipment_allowed(character_id: String, equipment_id: String) -> bool:
 	var character: Dictionary = characters.get(character_id, {})
 	var piece: Dictionary = equipment.get(equipment_id, {})

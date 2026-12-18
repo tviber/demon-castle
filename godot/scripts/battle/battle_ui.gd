@@ -723,8 +723,7 @@ func build_item_menu() -> void:
 	var gold_label := _make_label("金币  %d G" % GameState.gold, font_size(17, 16), HONEY)
 	var list := _item_list(gold_label, b._return_to_root)
 	var any := false
-	for item_id_variant in GameState.inventory.keys():
-		var item_id := str(item_id_variant)
+	for item_id in DataDB.sorted_item_ids(GameState.inventory.keys()):
 		var count := GameState.item_count(item_id)
 		if count <= 0:
 			continue
@@ -746,7 +745,7 @@ func build_item_menu() -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_constant_override("separation", 2)
 		item_row.add_child(info)
-		var name := _make_label("%s  ×%d" % [str(item.get("name", item_id)), count], font_size(17, 16), INK)
+		var name := _make_label("#%03d  %s  ×%d" % [DataDB.catalog_item_number(item_id), str(item.get("name", item_id)), count], font_size(17, 16), INK)
 		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(name)
 		var desc := _make_label(str(item.get("description", "")), font_size(14, 13), MUTED)
