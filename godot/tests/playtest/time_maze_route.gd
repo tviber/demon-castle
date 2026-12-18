@@ -170,6 +170,9 @@ func _real_gate() -> void:
 	_expect("the real gate has no illusion guards",
 		world._marker_layer.get_node_or_null("Encounter_timeGateGuardians") == null and
 		world._marker_layer.get_node_or_null("Encounter_time-gate-dragon-knight") == null)
+	var dread := world._marker_layer.get_node_or_null("Encounter_time-gate-dread-lords") as Node2D
+	_expect("the real gate shows one Dread Lord over five contact tiles",
+		dread != null and dread.visible and world._marker_layer.find_children("Encounter_time-gate-dread-lord*", "Node2D", false, false).size() == 1)
 	if not await _walk("U".repeat(15), "orig-74", 113, 7, 9):
 		return
 	await _tap(KEY_UP)
@@ -177,8 +180,10 @@ func _real_gate() -> void:
 		return
 	_exhaust_merchant()
 	main._on_battle_finished({"victory": true, "encounter_id": "event-dread-lord"})
+	var defeated := world._marker_layer.get_node_or_null("Encounter_time-gate-dread-lords") as Node2D
+	_expect("the grouped Dread Lord disappears after victory", defeated == null or not defeated.visible)
 	_expect("first guardian victory restocks the merchant", _check_merchant_restock(true))
-	_expect("victory clears all five sprites only for this visit", GameState.visit_flags.has("time-gate-dread-lords") and
+	_expect("victory clears all five contact tiles only for this visit", GameState.visit_flags.has("time-gate-dread-lords") and
 		world._interaction_at(Vector2i(5, 8)).is_empty() and world._interaction_at(Vector2i(9, 8)).is_empty())
 	if not await _walk("UU", "orig-74", 113, 7, 7):
 		return
@@ -207,6 +212,8 @@ func _real_gate() -> void:
 		return
 	if not await _walk("U", "orig-74", 113, 7, 24):
 		return
+	var respawned := world._marker_layer.get_node_or_null("Encounter_time-gate-dread-lords") as Node2D
+	_expect("the grouped Dread Lord returns on a new visit", respawned != null and respawned.visible)
 	if await _walk("U".repeat(15), "orig-74", 113, 7, 9):
 		await _tap(KEY_UP)
 		if await _battle("event-dread-lord"):

@@ -36569,6 +36569,11 @@
         "111111000111111",
         "111111000111111"
       ],
+      "encounter_marker_groups": {
+        "time-gate-dread-lords": {
+          "height_tiles": 5.25
+        }
+      },
       "interactables": [
         {
           "type": "battle",
